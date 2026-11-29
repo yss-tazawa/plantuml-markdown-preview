@@ -33,7 +33,8 @@ import { exportOutputPath, fileNameWithoutExtension } from './markdown-files.js'
 import { MERMAID_THEME_SET, type Config, type PdfPaperSize, type TableVerticalAlign, type TableWrap } from './config.js';
 import katexPlugin, { type MarkdownKatexOptions } from '@vscode/markdown-it-katex';
 import taskLists from 'markdown-it-task-lists';
-import { strikethroughPlugin, trimAutolinkTrailing, listLooseClassPlugin, footnotePlugin, alertPlugin } from './markdown-rules.js';
+import { strikethroughPlugin, trimAutolinkTrailing, listLooseClassPlugin, footnotePlugin, alertPlugin, tableScrollFramePlugin } from './markdown-rules.js';
+import { TABLE_SCROLL_FRAME_CLASS, TABLE_SCROLL_SCRIPT } from './table-scroll-script.js';
 import { loadingOverlayHtml } from './loading-overlay.js';
 import { shownScriptLoader } from './shown-script-loader.js';
 import { mermaidLoadErrorLiteral, SHOW_MERMAID_LOAD_ERROR_SCRIPT } from './mermaid-load-error.js';
@@ -215,6 +216,12 @@ export interface RenderOptions {
     loadingText?: string;
     /** Preview zoom (%) applied as CSS `zoom` on #preview-content (preview only; exports never pass it). */
     previewZoom?: number;
+    /**
+     * When true, a page with a table frame gets TABLE_SCROLL_SCRIPT before `</body>`: with the nonce in a
+     * Webview (the revision preview), allowed by its hash in the CSP otherwise (HTML export). The preview and
+     * the Reading View run the same rules in their own script, and PDF export leaves it out.
+     */
+    tableScrollScript?: boolean;
 }
 
 /**
@@ -281,6 +288,9 @@ function getOrCreateMd(config: Config, withSourceMap?: boolean): MarkdownIt {
     // GitHub-style alerts (> [!NOTE] etc.). Emits the same markup GitHub uses
     // (div.markdown-alert + p.markdown-alert-title); styled per theme in themes/base.ts.
     md.use(alertPlugin);
+    // Markdown tables in a table frame with a hidden scrollbar, for the edge shadows and the
+    // scrollbar held at the bottom of the view (see table-scroll-script.ts).
+    md.use(tableScrollFramePlugin);
 
     /**
      * Indented code block renderer: the same `<pre class="hljs"><code>` wrapper the
@@ -384,11 +394,11 @@ function getOrCreateMd(config: Config, withSourceMap?: boolean): MarkdownIt {
  * @param config - PlantUML and theme configuration.
  * @param options - Optional flags for source map, script injection, and CSP.
  * @param signal - Optional AbortSignal to cancel in-flight rendering processes.
- * @returns Object with bodyHtml (rendered HTML string) and hasMermaid flag.
+ * @returns Object with bodyHtml (rendered HTML string), hasMermaid flag and hasTableScrollFrame flag.
  */
 export async function renderBodyAsync(
     source: string, config: Config, options?: RenderOptions, signal?: AbortSignal
-): Promise<{ bodyHtml: string; hasMermaid: boolean }> {
+): Promise<{ bodyHtml: string; hasMermaid: boolean; hasTableScrollFrame: boolean }> {
     const blocks = extractPlantUmlBlocks(source);
     let preRenderedSvgs: Map<string, string> | undefined;
 
@@ -422,12 +432,12 @@ export async function renderBodyAsync(
     // If the signal fired during async rendering the preRenderedSvgs map may be
     // incomplete.  Proceeding to md.render() would cause the fence rule to fall
     // back to synchronous renderToSvg (spawnSync), freezing the extension host.
-    if (signal?.aborted) return { bodyHtml: '', hasMermaid: false };
+    if (signal?.aborted) return { bodyHtml: '', hasMermaid: false, hasTableScrollFrame: false };
 
     const md = getOrCreateMd(config, options?.sourceMap);
     const env: RenderEnv = { preRenderedSvgs, preRenderedD2Svgs, plantumlScale: config.plantumlScale, d2Scale: config.d2Scale };
     const bodyHtml = md.render(source, env);
-    return { bodyHtml, hasMermaid: bodyHtml.includes('mermaid-diagram') };
+    return { bodyHtml, hasMermaid: bodyHtml.includes('mermaid-diagram'), hasTableScrollFrame: bodyHtml.includes(TABLE_SCROLL_FRAME_CLASS) };
 }
 
 /**
@@ -456,9 +466,9 @@ export function handleExportEvent(source: string, config: Config): void {
  * @returns Complete HTML document string, or empty string if aborted.
  */
 export async function renderHtmlAsync(source: string, title: string, config: Config, options?: RenderOptions, signal?: AbortSignal): Promise<string> {
-    const { bodyHtml, hasMermaid } = await renderBodyAsync(source, config, options, signal);
+    const { bodyHtml, hasMermaid, hasTableScrollFrame } = await renderBodyAsync(source, config, options, signal);
     if (signal?.aborted) return '';
-    return buildHtml(title, bodyHtml, config.previewTheme, options, hasMermaid, config.tableVerticalAlign);
+    return buildHtml(title, bodyHtml, config.previewTheme, options, hasMermaid, config.tableVerticalAlign, hasTableScrollFrame);
 }
 
 /**
@@ -501,10 +511,11 @@ export async function exportToHtml(mdFilePath: string, config: Config, signal?: 
         htmlAlignment: config.htmlAlignment,
         fitToWidth,
         fitToWidthAlign,
-        // The responsive export (fitToWidth true) fits everything to the window, tables included.
+        // The full-width export (fitToWidth true) fits everything to the window, tables included.
         tableWrap: fitToWidth === true ? 'characters' : config.htmlTableWrap,
         katexCssHtml: config.enableMath ? await buildKatexCdnCssHtml() : '',
         enableMath: config.enableMath,
+        tableScrollScript: true,
     };
     const exportConfig = { ...config, previewTheme: resolveExportTheme(config.previewTheme) };
     const fullHtml = await renderHtmlAsync(source, fileNameWithoutExtension(mdFilePath), exportConfig, exportOptions, signal);
@@ -557,11 +568,14 @@ export function pdfPageCss(paperSize: PdfPaperSize, landscape: boolean): string 
  * diagrams, which the theme rule reaches too.
  * The body drops the preview's own padding, so the page margins of pdfPageCss are the only room
  * around the text and the content is exactly as wide as pdfContentWidthPx.
+ * Tables show no edge shadows and no scrollbar held at the bottom. The rule is also in the theme's
+ * `@media print`, but this CSS applies on screen too, where PDF_FIT_SCRIPT measures.
  * HTML export keeps the screen shapes (content-wide tables that scroll).
  */
 export const PDF_PRINT_CSS = 'body{padding:0}pre:not(.mermaid):not(:where(svg *)){white-space:pre-wrap;overflow-wrap:anywhere;overflow:visible}'
     + 'table:not(:where(svg *)){overflow:visible}table{word-break:normal}td.pdf-break:not(:where(svg *)){overflow-wrap:anywhere}'
-    + '.katex-display:not(:where(svg *)){overflow:visible}';
+    + '.katex-display:not(:where(svg *)){overflow:visible}'
+    + '.table-scroll-frame::before,.table-scroll-frame::after,.table-scroll-bar{display:none}';
 
 /**
  * Script run in the page before printing, evaluated with the printed content width in CSS
@@ -770,6 +784,25 @@ class CdpConnection {
 }
 
 /**
+ * Build the render options of the page the PDF is printed from: the fit-to-width HTML of the export,
+ * without TABLE_SCROLL_SCRIPT (paper shows no edge shadows and no scrollbar held at the bottom).
+ *
+ * @param config - PlantUML and theme configuration.
+ * @returns Render options for {@link renderHtmlAsync}.
+ */
+export async function pdfExportOptions(config: Config): Promise<RenderOptions> {
+    return {
+        mermaidTheme: config.mermaidTheme,
+        mermaidScale: config.mermaidScale,
+        htmlMaxWidth: 'none',
+        htmlAlignment: 'left',
+        fitToWidth: true,
+        katexCssHtml: config.enableMath ? await buildKatexCdnCssHtml() : '',
+        enableMath: config.enableMath,
+    };
+}
+
+/**
  * Export a Markdown file to PDF using Chrome DevTools Protocol.
  *
  * Launches Chrome/Edge/Chromium in headless mode with a remote debugging port,
@@ -793,15 +826,7 @@ export async function exportToPdf(mdFilePath: string, config: Config, signal?: A
     // Generate fit-to-width HTML to a temporary file
     const source = await fs.promises.readFile(mdFilePath, 'utf8');
     handleExportEvent(source, config);
-    const exportOptions: RenderOptions = {
-        mermaidTheme: config.mermaidTheme,
-        mermaidScale: config.mermaidScale,
-        htmlMaxWidth: 'none',
-        htmlAlignment: 'left',
-        fitToWidth: true,
-        katexCssHtml: config.enableMath ? await buildKatexCdnCssHtml() : '',
-        enableMath: config.enableMath,
-    };
+    const exportOptions = await pdfExportOptions(config);
     const exportConfig = { ...config, previewTheme: resolveExportTheme(config.previewTheme) };
     const fullHtml = await renderHtmlAsync(source, fileNameWithoutExtension(mdFilePath), exportConfig, exportOptions, signal);
     if (signal?.aborted || !fullHtml) throw new Error('Aborted');
@@ -940,8 +965,9 @@ function buildLayoutOverrideStyle(htmlMaxWidth?: string, htmlAlignment?: string)
  * with `keep-all`). `none` stops wrapping in cells (inline code included, which sets its own white-space)
  * and lets a table directly in the body grow to the right past the body, keeping its left edge on the
  * body's: up to 30px (the body's side padding) before the window's right edge. The body is centered in
- * the window, or on its left edge with `left`. Tables in lists and quotes keep the width of their box,
- * so that the page never scrolls sideways. Tables in diagrams are left alone.
+ * the window, or on its left edge with `left`. A Markdown table grows with its table frame, which is as
+ * wide as the table up to that width; a raw HTML table grows itself. Tables in lists and quotes keep the
+ * width of their box, so that the page never scrolls sideways. Tables in diagrams are left alone.
  *
  * @param [tableWrap] - The table wrapping mode; `words` or unset adds nothing.
  * @param [left] - Whether the body is on the left edge of the window rather than centered.
@@ -951,7 +977,8 @@ function buildTableWrapStyle(tableWrap?: TableWrap, left?: boolean): string {
     if (tableWrap === 'characters') return '\n  <style>table{word-break:normal}</style>';
     if (tableWrap !== 'none') return '';
     const room = left ? '100vw - 60px' : '(100vw + 100%) / 2 - 30px';
-    return `\n  <style>#preview-content > table{max-width:max(100%, calc(${room}))}`
+    return `\n  <style>#preview-content > .table-scroll-frame{width:max-content;max-width:max(100%, calc(${room}))}`
+        + `#preview-content > table{max-width:max(100%, calc(${room}))}`
         + 'table:not(:where(svg *)) :is(th, td){white-space:nowrap}'
         + 'table:not(:where(svg *)) :is(th, td) :is(code, tt){white-space:pre}</style>';
 }
@@ -1005,7 +1032,8 @@ async function buildKatexCdnCssHtml(): Promise<string> {
  * Assemble a complete HTML document from rendered body HTML.
  *
  * Inserts theme CSS via `<style id="theme-css">`, a CSP meta tag (nonce-based for the
- * Webview, script-src only for export), and optional script HTML before `</body>`.
+ * Webview, script-src only for export), the table script when asked for, and optional
+ * script HTML before `</body>`.
  *
  * @param title - Document title for the <title> tag.
  * @param body - Rendered HTML body content.
@@ -1013,9 +1041,10 @@ async function buildKatexCdnCssHtml(): Promise<string> {
  * @param [options] - CSP nonce, script HTML, and CSP source.
  * @param [hasMermaid] - Whether the body contains Mermaid diagrams.
  * @param [tableVerticalAlign] - Vertical alignment of table cells.
+ * @param [hasTableScrollFrame] - Whether the body contains table frames.
  * @returns Complete `<!DOCTYPE html>` document string.
  */
-function buildHtml(title: string, body: string, previewTheme?: string, options?: RenderOptions, hasMermaid?: boolean, tableVerticalAlign?: TableVerticalAlign): string {
+function buildHtml(title: string, body: string, previewTheme?: string, options?: RenderOptions, hasMermaid?: boolean, tableVerticalAlign?: TableVerticalAlign, hasTableScrollFrame?: boolean): string {
     const theme = PREVIEW_THEMES[previewTheme || ''] || PREVIEW_THEMES[DEFAULT_PREVIEW_THEME];
     const {
         scriptHtml, cspNonce, cspSource, lang, allowHttpImages,
@@ -1023,6 +1052,7 @@ function buildHtml(title: string, body: string, previewTheme?: string, options?:
         htmlMaxWidth, htmlAlignment,
         navTopTitle, navBottomTitle, navReloadTitle, navTocTitle,
         fitToWidth, fitToWidthAlign, tableWrap, katexCssHtml, enableMath, hideBodyInitially, loadingText, previewZoom,
+        tableScrollScript,
     } = options || {};
     // Written into the page so its first paint is already zoomed; 100% writes nothing.
     const zoomStyle = typeof previewZoom === 'number' && Number.isFinite(previewZoom) && previewZoom !== 100
@@ -1078,11 +1108,19 @@ function buildHtml(title: string, body: string, previewTheme?: string, options?:
         // HTML export: load from CDN
         mermaidHtml = `\n<script src="${mermaidCdnUrl()}"></script>\n<script>${mermaidInitScript}</script>`;
     }
-    // HTML/PDF export: only the two Mermaid scripts above may run (none without Mermaid), so scripts,
-    // event attributes and javascript: links in the Markdown and in diagram SVGs do not, as in the
-    // preview. Only scripts are restricted; images, fonts and media load as before.
-    const exportCspMeta = cspNonce ? '' : `\n  <meta http-equiv="Content-Security-Policy" content="script-src ${includeMermaid
-        ? `${mermaidCdnUrl()} 'sha256-${crypto.createHash('sha256').update(mermaidInitScript, 'utf8').digest('base64')}'`
+    // The table script goes in as it is, with no line break or space added, so that its hash matches.
+    const includeTableScroll = !!tableScrollScript && (hasTableScrollFrame ?? body.includes(TABLE_SCROLL_FRAME_CLASS));
+    const tableScrollHtml = includeTableScroll
+        ? `\n<script${cspNonce ? ` nonce="${cspNonce}"` : ''}>${TABLE_SCROLL_SCRIPT}</script>` : '';
+    // HTML/PDF export: only the two Mermaid scripts above and the table script may run (none without
+    // them), so scripts, event attributes and javascript: links in the Markdown and in diagram SVGs do
+    // not, as in the preview. Only scripts are restricted; images, fonts and media load as before.
+    const exportScriptSources = cspNonce ? [] : [
+        ...(includeMermaid ? [mermaidCdnUrl(), `'sha256-${crypto.createHash('sha256').update(mermaidInitScript, 'utf8').digest('base64')}'`] : []),
+        ...(includeTableScroll ? [`'sha256-${crypto.createHash('sha256').update(TABLE_SCROLL_SCRIPT, 'utf8').digest('base64')}'`] : []),
+    ];
+    const exportCspMeta = cspNonce ? '' : `\n  <meta http-equiv="Content-Security-Policy" content="script-src ${exportScriptSources.length
+        ? exportScriptSources.join(' ')
         : "'none'"};">`;
     return `<!DOCTYPE html>
 <html lang="${escapeHtml(lang || 'en')}">
@@ -1132,7 +1170,7 @@ ${cspNonce ? `<div id="nav-toolbar">
 ` : ''}<!-- NOTE: This ID is also referenced in src/webview/scroll-sync-webview.ts (applyPendingBodyUpdate). -->
 <div id="preview-content"${zoomStyle}>
 ${body}
-</div>${loadingText !== undefined ? `\n${loadingOverlayHtml(loadingText)}` : ''}${mermaidHtml}
+</div>${loadingText !== undefined ? `\n${loadingOverlayHtml(loadingText)}` : ''}${mermaidHtml}${tableScrollHtml}
 ${scriptHtml || ''}
 </body>
 </html>`;

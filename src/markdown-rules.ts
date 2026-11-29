@@ -8,10 +8,13 @@
  *   by blank lines (loose lists); render time only, the token stream is unchanged.
  * - footnotePlugin: GFM footnotes (`[^label]` / `[^label]: text`) laid out as on GitHub.
  * - alertPlugin: GitHub alerts (`> [!NOTE]` etc.) on quotes at the top level of the document.
+ * - tableScrollFramePlugin: puts each Markdown table in a table frame with a hidden scrollbar
+ *   (render time only; see table-scroll-script.ts).
  */
 
 import type MarkdownIt from 'markdown-it';
 import footnote from 'markdown-it-footnote';
+import { TABLE_SCROLL_BAR_HTML, TABLE_SCROLL_FRAME_CLASS } from './table-scroll-script.js';
 
 type Token = ReturnType<MarkdownIt['parse']>[number];
 type RuleInline = Parameters<MarkdownIt['inline']['ruler']['at']>[1];
@@ -514,4 +517,23 @@ const alertRule: RuleCore = (state) => {
  */
 export function alertPlugin(md: MarkdownIt): void {
     md.core.ruler.after('block', 'github_alert', alertRule);
+}
+
+/**
+ * Put each Markdown table in a table frame (`div.table-scroll-frame`): the table is its first child
+ * and a hidden scrollbar (`div.table-scroll-bar`) its second, for the edge shadows and the scrollbar
+ * held at the bottom of the view (table-scroll-script.ts). Render time only, so the token stream is
+ * unchanged; raw HTML tables are left as they are.
+ *
+ * @param md - markdown-it instance.
+ */
+export function tableScrollFramePlugin(md: MarkdownIt): void {
+    const tableOpen = md.renderer.rules.table_open;
+    md.renderer.rules.table_open = (tokens, idx, options, env, self) =>
+        `<div class="${TABLE_SCROLL_FRAME_CLASS}">\n`
+        + (tableOpen ? tableOpen(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options));
+    const tableClose = md.renderer.rules.table_close;
+    md.renderer.rules.table_close = (tokens, idx, options, env, self) =>
+        (tableClose ? tableClose(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options))
+        + `${TABLE_SCROLL_BAR_HTML}</div>\n`;
 }

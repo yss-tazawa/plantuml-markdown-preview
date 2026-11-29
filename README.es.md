@@ -185,7 +185,7 @@ Exporta tu documento Markdown a un único archivo HTML.
 - **Diagramas incluidos** — los diagramas PlantUML y D2 se incrustan como SVG integrados; los diagramas Mermaid y las fuentes matemáticas se cargan desde una CDN al abrir el archivo.
 - **Estilos incluidos** — los estilos de resaltado de sintaxis van dentro del archivo.
 - **Exportar y abrir** — exporta y abre el resultado en tu navegador con un solo comando.
-- **Tu diseño** — elige un ancho fijo de 640px a 1440px, centrado o alineado a la izquierda, o **Responsive**, que ocupa toda la ventana del navegador, reduce solo los diagramas que desbordarían y ajusta las tablas anchas a la ventana. Establece tu ancho y alineación habituales en la Configuración, o elige en cada exportación desde el menú.
+- **Tu diseño** — elige un ancho fijo de 640px a 1440px, centrado o alineado a la izquierda, o **Completo**, que ocupa toda la ventana del navegador, reduce solo los diagramas que desbordarían y ajusta las tablas anchas a la ventana. Establece tu ancho y alineación habituales en la Configuración, o elige en cada exportación desde el menú.
 
 ### Exportación a PDF
 
@@ -552,10 +552,11 @@ El submenú ofrece estas opciones de ancho:
 
 | Opción | Descripción |
 | ------ | ----------- |
-| Configuración actual | Exportar con la configuración actual (sin CSS responsive) |
+| Configuración actual | Exportar con la configuración actual (sin CSS de ancho completo) |
+| Completo | Cuerpo del ancho del viewport alineado a la izquierda; los diagramas se reducen solo si desbordan y las tablas anchas se ajustan |
 | 640px – 1440px | Ancho fijo del cuerpo en píxeles, centrado |
-| Responsive (izquierda) | Cuerpo del ancho del viewport alineado a la izquierda; los diagramas se reducen solo si desbordan y las tablas anchas se ajustan |
 | 640px – 1440px (izquierda) | Ancho fijo, alineado a la izquierda |
+| Configuración de exportación… | Abre la configuración con solo los ajustes de exportación HTML y PDF |
 
 El archivo HTML se guarda junto al archivo Markdown fuente.
 
@@ -563,6 +564,7 @@ El archivo HTML se guarda junto al archivo Markdown fuente.
 
 - **Menú contextual** — haz clic derecho en un archivo Markdown → **PlantUML Markdown Preview** → **Exportar como PDF** → **Vertical** u **Horizontal**.
 - **Vista previa** — haz clic derecho dentro de la vista previa → **Exportar como PDF** o **Exportar como PDF y abrir** → **Vertical** u **Horizontal**.
+- **Configuración de exportación…**, al final del submenú, abre la configuración con solo los ajustes de exportación HTML y PDF.
 
 El archivo PDF se guarda junto al archivo Markdown fuente. Se requiere Chrome, Edge o Chromium. El ajuste `pdfScale` (predeterminado 100%) controla la escala general del texto y los diagramas. El ajuste `pdfPaperSize` (predeterminado A4) elige el papel: A4, Letter, Legal, A3 o A5.
 
@@ -831,7 +833,7 @@ Todos los ajustes usan el prefijo `plantumlMarkdownPreview.`.
 | `d2Scale` | `"70%"` | Escala del diagrama D2. `"auto"` reduce solo los diagramas más anchos que la vista previa. Un porcentaje (50%–100%) renderiza a esa fracción del tamaño natural. |
 | `htmlMaxWidth` | `"960px"` | Ancho máximo del cuerpo del HTML exportado. Opciones: `"640px"` – `"1440px"`, o `"none"` para sin límite. |
 | `htmlAlignment` | `"center"` | Alineación del cuerpo del HTML. `"center"` (predeterminado) o `"left"`. |
-| `htmlTableWrap` | `"words"` | Cómo se dividen las celdas de las tablas en el HTML exportado. `"words"` (predeterminado) divide en los espacios sin partir las palabras en japonés, chino y coreano, así que las tablas anchas se desplazan horizontalmente. `"characters"` divide también esos idiomas entre caracteres, así que las tablas anchas caben en el ancho del cuerpo. `"none"` divide las líneas solo en `<br>`, y las tablas anchas se extienden a la derecha hasta el ancho de la ventana. La exportación Responsive siempre usa `"characters"`. |
+| `htmlTableWrap` | `"words"` | Cómo se dividen las celdas de las tablas en el HTML exportado. `"words"` (predeterminado) divide en los espacios sin partir las palabras en japonés, chino y coreano, así que las tablas anchas se desplazan horizontalmente. `"characters"` divide también esos idiomas entre caracteres, así que las tablas anchas caben en el ancho del cuerpo. `"none"` divide las líneas solo en `<br>`, y las tablas anchas se extienden a la derecha hasta el ancho de la ventana. La exportación a ancho completo siempre usa `"characters"`. |
 | `tableVerticalAlign` | `"middle"` | Alineación vertical del texto en las celdas de las tablas: `"top"`, `"middle"` (predeterminado, como en GitHub) o `"bottom"`. Se aplica a la vista previa de Markdown, la vista de lectura y la exportación a HTML y PDF, tanto a las tablas Markdown como a las tablas HTML. Las filas y celdas con un atributo `valign` mantienen su propia alineación. |
 | `pdfScale` | `100` | Escala (%) para exportación PDF. Escala texto y diagramas uniformemente. Rango: 10–200. |
 | `pdfPaperSize` | `"A4"` | Tamaño de papel para exportación PDF, tanto en vertical como en horizontal: `"A4"` (210 × 297 mm), `"Letter"` (8.5 × 11 in), `"Legal"` (8.5 × 14 in), `"A3"` (297 × 420 mm) o `"A5"` (148 × 210 mm). |

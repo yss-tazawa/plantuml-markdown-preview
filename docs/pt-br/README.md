@@ -185,7 +185,7 @@ Exporte seu documento Markdown para um único arquivo HTML.
 - **Diagramas incluídos** — diagramas PlantUML e D2 são incorporados como SVG inline; diagramas Mermaid e fontes de matemática são carregados de uma CDN quando o arquivo é aberto.
 - **Estilos incluídos** — os estilos de realce de sintaxe vão dentro do arquivo.
 - **Exportar e abrir** — exporte e abra o resultado no seu navegador com um único comando.
-- **Seu layout** — escolha uma largura fixa de 640px a 1440px, centralizada ou alinhada à esquerda, ou **Responsivo**, que ocupa a janela do navegador, reduz apenas os diagramas que transbordariam e ajusta as tabelas largas à janela. Defina sua largura e seu alinhamento habituais nas Configurações, ou escolha a cada exportação pelo menu.
+- **Seu layout** — escolha uma largura fixa de 640px a 1440px, centralizada ou alinhada à esquerda, ou **Total**, que ocupa a janela do navegador, reduz apenas os diagramas que transbordariam e ajusta as tabelas largas à janela. Defina sua largura e seu alinhamento habituais nas Configurações, ou escolha a cada exportação pelo menu.
 
 ### Exportação para PDF
 
@@ -552,10 +552,11 @@ O submenu oferece estas opções de largura:
 
 | Opção | Descrição |
 | ----- | --------- |
-| Configurações atuais | Exporta com a configuração atual (sem CSS responsivo) |
+| Configurações atuais | Exporta com a configuração atual (sem CSS de largura total) |
+| Total | Corpo com largura do viewport alinhado à esquerda; diagramas reduzidos apenas se transbordarem e tabelas largas ajustadas |
 | 640px – 1440px | Largura fixa do corpo em pixels, centralizado |
-| Responsivo (à esquerda) | Corpo com largura do viewport alinhado à esquerda; diagramas reduzidos apenas se transbordarem e tabelas largas ajustadas |
 | 640px – 1440px (à esquerda) | Largura fixa, alinhado à esquerda |
+| Configurações de exportação… | Abre as configurações com apenas as opções de exportação HTML e PDF |
 
 O arquivo HTML é salvo ao lado do arquivo Markdown de origem.
 
@@ -563,6 +564,7 @@ O arquivo HTML é salvo ao lado do arquivo Markdown de origem.
 
 - **Menu de contexto** — clique com o botão direito em um arquivo Markdown → **PlantUML Markdown Preview** → **Exportar como PDF** → **Retrato** ou **Paisagem**.
 - **Pré-visualização** — clique com o botão direito dentro da pré-visualização → **Exportar como PDF** ou **Exportar como PDF e abrir** → **Retrato** ou **Paisagem**.
+- **Configurações de exportação…**, no fim do submenu, abre as configurações com apenas as opções de exportação HTML e PDF.
 
 O arquivo PDF é salvo ao lado do arquivo Markdown de origem. É necessário ter Chrome, Edge ou Chromium.
 A configuração `pdfScale` (padrão 100%) controla a escala geral de texto e diagramas.
@@ -833,7 +835,7 @@ Todas as configurações usam o prefixo `plantumlMarkdownPreview.`.
 | `d2Scale` | `"70%"` | Escala do diagrama D2. `"auto"` reduz os diagramas mais largos que a pré-visualização. Uma porcentagem (50%–100%) renderiza nessa fração do tamanho natural. |
 | `htmlMaxWidth` | `"960px"` | Largura máxima do corpo do HTML exportado. Opções: `"640px"` – `"1440px"`, ou `"none"` para sem limite. |
 | `htmlAlignment` | `"center"` | Alinhamento do corpo do HTML. `"center"` (padrão) ou `"left"`. |
-| `htmlTableWrap` | `"words"` | Como as células das tabelas quebram linha no HTML exportado. `"words"` (padrão) quebra nos espaços sem partir palavras em japonês, chinês e coreano, então tabelas largas rolam horizontalmente. `"characters"` quebra também esses idiomas entre caracteres, então tabelas largas cabem na largura do corpo. `"none"` quebra linhas só em `<br>`, e tabelas largas se estendem para a direita até a largura da janela. A exportação Responsiva sempre usa `"characters"`. |
+| `htmlTableWrap` | `"words"` | Como as células das tabelas quebram linha no HTML exportado. `"words"` (padrão) quebra nos espaços sem partir palavras em japonês, chinês e coreano, então tabelas largas rolam horizontalmente. `"characters"` quebra também esses idiomas entre caracteres, então tabelas largas cabem na largura do corpo. `"none"` quebra linhas só em `<br>`, e tabelas largas se estendem para a direita até a largura da janela. A exportação em largura total sempre usa `"characters"`. |
 | `tableVerticalAlign` | `"middle"` | Alinhamento vertical do texto nas células das tabelas: `"top"`, `"middle"` (padrão, como no GitHub) ou `"bottom"`. Aplica-se à pré-visualização de Markdown, ao modo de leitura e à exportação para HTML e PDF, tanto às tabelas Markdown quanto às tabelas HTML. Linhas e células com um atributo `valign` mantêm o próprio alinhamento. |
 | `pdfScale` | `100` | Escala (%) para exportação PDF. Escala texto e diagramas uniformemente. Faixa: 10–200. |
 | `pdfPaperSize` | `"A4"` | Tamanho do papel para exportação PDF, tanto em retrato quanto em paisagem: `"A4"` (210 × 297 mm), `"Letter"` (8.5 × 11 in), `"Legal"` (8.5 × 14 in), `"A3"` (297 × 420 mm) ou `"A5"` (148 × 210 mm). |

@@ -6,6 +6,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- Markdown tables that scroll sideways now show a shadow on each side that has more to see, and a scrollbar that stays at the bottom of the view while the table's own scrollbar is below it, in the Markdown preview, Reading View, the preview of a Git revision and exported HTML. That scrollbar is also shown when macOS is set to show scrollbars only while scrolling. PDF export shows neither, and tables written as raw HTML are unchanged
+- **Export Settings…** at the end of the HTML and PDF export menus opens Settings showing only the HTML and PDF export settings
+
+### Changed
+
+- In the HTML export menus, **Responsive (Left-Aligned)** is now **Full** in all languages and comes right after **Current Settings**
+- Exported HTML with a Markdown table now contains a small script for the table shadows and the scrollbar. The Content Security Policy allows it by its hash, so scripts in your Markdown and in diagrams still do not run
+
 ## 0.9.5 - 2026-11-28
 
 ### Added

@@ -74,6 +74,8 @@ async function buildRenderOptions(
         mermaidScale: config.mermaidScale,
         katexCssHtml,
         enableMath: config.enableMath,
+        // The snapshot has no preview script, so it runs the exported page's table script (with the nonce).
+        tableScrollScript: true,
     };
 }
 
