@@ -16,6 +16,7 @@
 import { LOADING_OVERLAY_ID, loadingOverlayHtml } from '../loading-overlay.js';
 import { stepPreviewZoom, accumulateWheelZoom, snapPreviewZoom, DEFAULT_PREVIEW_ZOOM } from '../preview-zoom-levels.js';
 import { scrollIntoViewWithTopGap } from './jump-top-gap.js';
+import { refreshTableScroll } from './table-scroll-hint.js';
 
 declare function acquireVsCodeApi(): { postMessage(msg: unknown): void };
 
@@ -749,6 +750,8 @@ interface Anchor {
                             if (mDelta !== 0) window.scrollBy(0, mDelta);
                         }
                     }
+                    // The drawn diagrams may have moved the tables.
+                    refreshTableScroll(document.getElementById('preview-content'));
                 })().catch(function () { /* suppress unhandled rejection */ });
             } else if (Array.isArray(message.mermaid)) {
                 // Mermaid has not loaded yet (it is deferred): leave the new source in place
@@ -767,6 +770,8 @@ interface Anchor {
                 window.scrollTo({ top: savedScrollY, behavior: 'instant' });
             }
             anchors = null;
+            // The patched diagrams may have moved the tables.
+            refreshTableScroll(document.getElementById('preview-content'));
             updateDiagramCursors();
             notifyDiagramViewers();
         } else if (message && message.type === 'exportDiagramAsPng' && typeof message.svg === 'string') {
@@ -942,6 +947,8 @@ interface Anchor {
         // NOTE: This ID is defined in src/exporter.ts (buildHtml).
         const container = document.getElementById('preview-content');
         if (container) container.innerHTML = update.html;
+        // The tables were replaced: follow the new ones for their edge shadows and scrollbar.
+        refreshTableScroll(container);
 
         if (update.themeCss) {
             const styleEl = document.getElementById('theme-css');
@@ -951,10 +958,13 @@ interface Anchor {
         anchors = null;
 
         if (update.hasMermaid && typeof win.__renderMermaid === 'function') {
+            // The drawn diagrams may have moved the tables.
             win.__renderMermaid().then(function () {
+                refreshTableScroll(document.getElementById('preview-content'));
                 updateDiagramCursors();
                 notifyDiagramViewers();
             }).catch(function () {
+                refreshTableScroll(document.getElementById('preview-content'));
                 updateDiagramCursors();
                 notifyDiagramViewers();
             });
@@ -994,6 +1004,8 @@ interface Anchor {
      */
     function onImageSettled(): void {
         anchors = null;
+        // The image may have moved the tables.
+        refreshTableScroll(document.getElementById('preview-content'));
         // Re-sync scroll position so the viewport corrects for the layout shift
         if (lastSentLine >= 0 && lastMaxTopLine >= 0) {
             requestAnimationFrame(function () {
@@ -1016,6 +1028,8 @@ interface Anchor {
         }
     }
     observeImages();
+    // The page's tables, for their edge shadows and the scrollbar held at the bottom of the window.
+    refreshTableScroll(document.getElementById('preview-content'));
 
     // --- In-page links and the footnote jump frame ---
     // An in-page link (the TOC's too) jumps here with a gap above its target (jump-top-gap.ts), and the event
@@ -1216,6 +1230,8 @@ interface Anchor {
             if (hideAfterInitialRender) hideLoadingOverlay();
             if (win.__mermaidLoadError) vscode.postMessage({ type: 'mermaidLoadFailed' });
             showMermaidLoadError();
+            // The drawn diagrams may have moved the tables.
+            refreshTableScroll(document.getElementById('preview-content'));
             updateDiagramCursors();
             notifyDiagramViewers();
         };

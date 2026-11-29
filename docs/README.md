@@ -185,7 +185,7 @@ Export your Markdown document to a single HTML file.
 - **Diagrams included** — PlantUML and D2 diagrams are embedded as inline SVG; Mermaid diagrams and math fonts load from a CDN when the file is opened.
 - **Styles included** — syntax highlighting styles travel inside the file.
 - **Export and open** — export and open the result in your browser with one command.
-- **Your layout** — pick a fixed width from 640px to 1440px, centered or left-aligned, or **Responsive**, which fills the browser window, shrinks only the diagrams that would overflow, and fits wide tables to the window. Set your usual width and alignment in Settings, or choose per export from the menu.
+- **Your layout** — pick a fixed width from 640px to 1440px, centered or left-aligned, or **Full**, which fills the browser window, shrinks only the diagrams that would overflow, and fits wide tables to the window. Set your usual width and alignment in Settings, or choose per export from the menu.
 
 ### PDF Export
 
@@ -558,10 +558,11 @@ The submenu offers these width options:
 
 | Option | Description |
 | ------ | ----------- |
-| Current Settings | Export with the current configuration (no responsive CSS) |
+| Current Settings | Export with the current configuration (no full-width CSS) |
+| Full | Viewport-width body anchored to the left; diagrams shrink only if they overflow, and wide tables wrap to fit |
 | 640px – 1440px | Fixed body width in pixels, centered |
-| Responsive (Left-Aligned) | Viewport-width body anchored to the left; diagrams shrink only if they overflow, and wide tables wrap to fit |
 | 640px – 1440px (Left-Aligned) | Fixed width, left-aligned |
+| Export Settings… | Opens Settings showing only the HTML and PDF export settings |
 
 The HTML file is saved alongside the source Markdown file.
 
@@ -569,6 +570,7 @@ The HTML file is saved alongside the source Markdown file.
 
 - **Context menu** — right-click a Markdown file → **PlantUML Markdown Preview** → **Export as PDF** → **Portrait** or **Landscape**.
 - **Preview** — right-click inside the preview → **Export as PDF** or **Export as PDF & Open** → **Portrait** or **Landscape**.
+- **Export Settings…** at the end of the submenu opens Settings showing only the HTML and PDF export settings.
 
 The PDF file is saved alongside the source Markdown file. Chrome, Edge, or Chromium is required.
 The `pdfScale` setting (default 100%) controls the overall scale of text and diagrams.
@@ -839,7 +841,7 @@ All settings use the `plantumlMarkdownPreview.` prefix.
 | `d2Scale` | `"70%"` | D2 diagram scale. `"auto"` shrinks diagrams that are wider than the preview. A percentage (50%–100%) renders at that fraction of natural size. |
 | `htmlMaxWidth` | `"960px"` | Maximum width of the exported HTML body. Options: `"640px"` – `"1440px"`, or `"none"` for no limit. |
 | `htmlAlignment` | `"center"` | HTML body alignment. `"center"` (default) or `"left"`. |
-| `htmlTableWrap` | `"words"` | How table cells wrap in HTML export. `"words"` (default) wraps at spaces and keeps Japanese, Chinese and Korean words whole, so wide tables scroll sideways. `"characters"` also breaks those languages between characters, so wide tables fit the body width. `"none"` breaks lines only at `<br>`, and wide tables extend to the right up to the window width. Responsive export always uses `"characters"`. |
+| `htmlTableWrap` | `"words"` | How table cells wrap in HTML export. `"words"` (default) wraps at spaces and keeps Japanese, Chinese and Korean words whole, so wide tables scroll sideways. `"characters"` also breaks those languages between characters, so wide tables fit the body width. `"none"` breaks lines only at `<br>`, and wide tables extend to the right up to the window width. Full export always uses `"characters"`. |
 | `tableVerticalAlign` | `"middle"` | Vertical alignment of text in table cells: `"top"`, `"middle"` (default, as on GitHub), or `"bottom"`. Applies to the Markdown preview, Reading View, and HTML and PDF export, to Markdown tables and raw HTML tables alike. Rows and cells with a `valign` attribute keep their own alignment. |
 | `pdfScale` | `100` | PDF export scale (%). Scales text and diagrams uniformly. Range: 10–200. |
 | `pdfPaperSize` | `"A4"` | Paper size for PDF export, in both portrait and landscape: `"A4"` (210 × 297 mm), `"Letter"` (8.5 × 11 in), `"Legal"` (8.5 × 14 in), `"A3"` (297 × 420 mm), or `"A5"` (148 × 210 mm). |

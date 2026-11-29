@@ -168,6 +168,23 @@ export function buildAlertAccentCss(dark: boolean, scope = ''): string {
     ${scope}.markdown-alert-${type} > .markdown-alert-title { color: ${c[type]}; }`).join('');
 }
 
+/** Edge shadow color of a table that scrolls sideways, for light and dark backgrounds. */
+const TABLE_SCROLL_SHADOW = { light: 'rgba(31, 35, 40, 0.18)', dark: 'rgba(0, 0, 0, 0.6)' } as const;
+
+/**
+ * Build the edge shadow rules of tables that scroll sideways (`.table-scroll-frame`, table-scroll-script.ts).
+ *
+ * @param dark - True for the dark shadow color, false for the light one.
+ * @param [scope] - Selector prefix (e.g. `body.vscode-dark `) limiting where the rules apply.
+ * @returns CSS string with the left and right shadow rules.
+ */
+export function buildTableScrollShadowCss(dark: boolean, scope = ''): string {
+    const c = dark ? TABLE_SCROLL_SHADOW.dark : TABLE_SCROLL_SHADOW.light;
+    return `
+    ${scope}.table-scroll-frame::before { background: linear-gradient(to right, ${c}, transparent); }
+    ${scope}.table-scroll-frame::after { background: linear-gradient(to left, ${c}, transparent); }`;
+}
+
 /**
  * Build the CSS for GitHub-style alerts (`> [!NOTE]` etc.), theme-aware.
  * Structure matches the markup of alertPlugin (markdown-rules.ts); colors come from
@@ -343,6 +360,37 @@ export function buildThemeCss(p: ThemePalette): string {
        table whose header row is not in a <thead> (GitHub counts the header row there; a deliberate exception to GitHub).
        Rows in <thead> and <tfoot> are not striped. */
     tbody > tr:nth-child(even of :has(> td)) { background: ${p.trEvenBg}; }
+    /* A Markdown table sits in a table frame, with a scrollbar held at the bottom of the view after it (table-scroll-script.ts).
+       The frame takes the table's bottom margin, so that the scrollbar's sticky range ends at the table's bottom edge.
+       isolation keeps the z-index of the shadows and the scrollbar inside the frame. */
+    .table-scroll-frame { position: relative; isolation: isolate; margin: 0 0 16px; }
+    .table-scroll-frame > table { margin-bottom: 0; }
+    /* While the table has more to one side, a 24px shadow shows on that side. */
+    .table-scroll-frame::before, .table-scroll-frame::after {
+      content: ""; position: absolute; top: 0; bottom: 0; width: 24px;
+      pointer-events: none; opacity: 0; transition: opacity 120ms; z-index: 1;
+    }
+    .table-scroll-frame::before { left: 0; }
+    .table-scroll-frame::after { right: 0; }
+    .table-scroll-frame[data-table-more-left]::before, .table-scroll-frame[data-table-more-right]::after { opacity: 1; }${buildTableScrollShadowCss(isDarkBg(p.bg))}
+    /* The scrollbar is 0 high in the layout; its child sits on the bottom of the view and is what scrolls (12px with its top line).
+       ::-webkit-scrollbar draws it even where scrollbars overlay the content (macOS); scrollbar-color, which the preview
+       sets on body, would turn ::-webkit-scrollbar off, so it is reset. Other scrollbars keep their own look. */
+    .table-scroll-bar { position: sticky; bottom: 0; height: 0; z-index: 2; }
+    .table-scroll-bar[hidden] { display: none; }
+    .table-scroll-bar > div {
+      position: absolute; left: 0; right: 0; bottom: 0; overflow-x: auto; overflow-y: hidden;
+      background: ${p.bg}; border-top: 1px solid ${tableBorder}; scrollbar-color: auto;
+      /* Firefox ignores ::-webkit-scrollbar; with overlay scrollbars the bar still keeps its 12 px height. */
+      box-sizing: border-box; min-height: 12px;
+    }
+    .table-scroll-bar > div > div { height: 1px; }
+    .table-scroll-bar > div::-webkit-scrollbar { height: 10px; }
+    .table-scroll-bar > div::-webkit-scrollbar-track { background: transparent; }
+    .table-scroll-bar > div::-webkit-scrollbar-thumb { background: color-mix(in srgb, ${p.text} 35%, transparent); border-radius: 5px; border: 2px solid ${p.bg}; }
+    .table-scroll-bar > div::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, ${p.text} 55%, transparent); }
+    /* Paper shows no shadows and no scrollbar (PDF export, or printing an exported HTML file). */
+    @media print { .table-scroll-frame::before, .table-scroll-frame::after, .table-scroll-bar { display: none; } }
     blockquote {
       border-left: 0.25em solid ${p.blockquoteBorder};
       margin: 0 0 16px;

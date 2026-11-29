@@ -3,7 +3,7 @@
  * @description VS Code extension entry point.
  *
  * Responsibilities:
- * - Register commands: openPreview / exportHtml / exportHtmlAndOpen / exportHtmlWidth{640,768,960,1024,1200,1440}[AndOpen] / exportHtmlFitToWidthLeft[AndOpen] / exportHtmlWidth{640,768,960,1024,1200,1440}Left[AndOpen] / exportPdf / exportPdfAndOpen / changeTheme / openDiagramViewer / saveDiagramAsPng / saveDiagramAsSvg / copyDiagramAsPng / exportAllDiagramsAsSvg / exportAllDiagramsAsPng / goToIncludeFile / openIncludeSource / reopenAsSource / reopenAsReadingView / toggleReadingView / showPreviewToSide / showPreview / reopenAsPreview
+ * - Register commands: openPreview / exportHtml / exportHtmlAndOpen / exportHtmlWidth{640,768,960,1024,1200,1440}[AndOpen] / exportHtmlFitToWidthLeft[AndOpen] / exportHtmlWidth{640,768,960,1024,1200,1440}Left[AndOpen] / exportPdf / exportPdfAndOpen / openExportSettings / changeTheme / openDiagramViewer / saveDiagramAsPng / saveDiagramAsSvg / copyDiagramAsPng / exportAllDiagramsAsSvg / exportAllDiagramsAsPng / goToIncludeFile / openIncludeSource / reopenAsSource / reopenAsReadingView / toggleReadingView / showPreviewToSide / showPreview / reopenAsPreview
  * - Register the Reading View custom editors (src/preview-editor.ts)
  * - Stand in for the built-in Markdown preview entries while useAsDefaultPreview is on (src/default-preview.ts)
  * - Read VS Code settings (getConfig)
@@ -733,6 +733,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     const exportPdfLandscapeAndOpenCmd = registerExportCommand(
         'plantuml-markdown-preview.exportPdfLandscapeAndOpen', { pdf: true, landscape: true }, true
     );
+    /** Open the Settings editor filtered to the HTML and PDF export settings (the last item of the export submenus). */
+    const openExportSettingsCmd = vscode.commands.registerCommand('plantuml-markdown-preview.openExportSettings', () =>
+        vscode.commands.executeCommand('workbench.action.openSettings',
+            ['htmlMaxWidth', 'htmlAlignment', 'htmlTableWrap', 'pdfPaperSize', 'pdfScale']
+                .map(name => `@id:plantumlMarkdownPreview.${name}`).join(' '))
+    );
 
     /** Build a command that previews the active Markdown file at a fixed Git revision. */
     function registerRevisionPreviewCommand(id: string, revision: Revision): vscode.Disposable {
@@ -1149,7 +1155,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
         }
     );
 
-    context.subscriptions.push(exportCmd, exportAndOpenCmd, exportCurrentCmd, exportCurrentAndOpenCmd, ...exportHtmlWidthCmds, exportHtmlFitLeftCmd, exportHtmlFitLeftAndOpenCmd, ...exportHtmlWidthLeftCmds, exportPdfCmd, exportPdfAndOpenCmd, exportPdfLandscapeCmd, exportPdfLandscapeAndOpenCmd, previewCmd, revisionHeadCmd, revisionStagedCmd, pumlPreviewCmd, mermaidPreviewCmd, d2PreviewCmd, changeThemeCmd, openViewerCmd, savePngCmd, saveSvgCmd, copyPngCmd, exportAllSvgCmd, exportAllPngCmd, goToIncludeCmd, openIncludeSourceCmd, includeContextTracker, editorTracker, configWatcher);
+    context.subscriptions.push(exportCmd, exportAndOpenCmd, exportCurrentCmd, exportCurrentAndOpenCmd, ...exportHtmlWidthCmds, exportHtmlFitLeftCmd, exportHtmlFitLeftAndOpenCmd, ...exportHtmlWidthLeftCmds, exportPdfCmd, exportPdfAndOpenCmd, exportPdfLandscapeCmd, exportPdfLandscapeAndOpenCmd, openExportSettingsCmd, previewCmd, revisionHeadCmd, revisionStagedCmd, pumlPreviewCmd, mermaidPreviewCmd, d2PreviewCmd, changeThemeCmd, openViewerCmd, savePngCmd, saveSvgCmd, copyPngCmd, exportAllSvgCmd, exportAllPngCmd, goToIncludeCmd, openIncludeSourceCmd, includeContextTracker, editorTracker, configWatcher);
 
     // Start the local PlantUML server if local-server mode is selected.
     // prepareLocalServer() pre-creates the readyPromise so that any preview

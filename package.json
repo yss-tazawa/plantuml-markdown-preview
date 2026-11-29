@@ -2,7 +2,7 @@
   "name": "plantuml-markdown-preview",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "license": "MIT",
   "publisher": "yss-tazawa",
   "icon": "images/icon.png",
@@ -404,6 +404,11 @@
       {
         "command": "plantuml-markdown-preview.exportPdfLandscapeAndOpen",
         "title": "%command.exportPdfLandscapeAndOpen.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.openExportSettings",
+        "title": "%command.openExportSettings.title%",
         "category": "%command.category%"
       },
       {
@@ -878,7 +883,7 @@
         },
         {
           "command": "plantuml-markdown-preview.exportHtmlFitToWidthLeft",
-          "group": "2_left@1"
+          "group": "0_current@2"
         },
         {
           "command": "plantuml-markdown-preview.exportHtmlWidth640Left",
@@ -903,6 +908,10 @@
         {
           "command": "plantuml-markdown-preview.exportHtmlWidth1440Left",
           "group": "2_left@7"
+        },
+        {
+          "command": "plantuml-markdown-preview.openExportSettings",
+          "group": "3_settings@1"
         }
       ],
       "plantuml-markdown-preview.exportHtmlWidthAndOpenSubmenu": [
@@ -936,7 +945,7 @@
         },
         {
           "command": "plantuml-markdown-preview.exportHtmlFitToWidthLeftAndOpen",
-          "group": "2_left@1"
+          "group": "0_current@2"
         },
         {
           "command": "plantuml-markdown-preview.exportHtmlWidth640LeftAndOpen",
@@ -961,6 +970,10 @@
         {
           "command": "plantuml-markdown-preview.exportHtmlWidth1440LeftAndOpen",
           "group": "2_left@7"
+        },
+        {
+          "command": "plantuml-markdown-preview.openExportSettings",
+          "group": "3_settings@1"
         }
       ],
       "plantuml-markdown-preview.exportPdfSubmenu": [
@@ -971,6 +984,10 @@
         {
           "command": "plantuml-markdown-preview.exportPdfLandscape",
           "group": "1_orientation@2"
+        },
+        {
+          "command": "plantuml-markdown-preview.openExportSettings",
+          "group": "3_settings@1"
         }
       ],
       "plantuml-markdown-preview.exportPdfAndOpenSubmenu": [
@@ -981,6 +998,10 @@
         {
           "command": "plantuml-markdown-preview.exportPdfLandscapeAndOpen",
           "group": "1_orientation@2"
+        },
+        {
+          "command": "plantuml-markdown-preview.openExportSettings",
+          "group": "3_settings@1"
         }
       ],
       "modalEditor/editorTitle": [
