@@ -255,7 +255,7 @@ Renderiza un archivo Markdown tal como estaba en una revisión de Git, en un pan
 - **HEAD** — la última versión confirmada.
 - **Preparada** — la versión actualmente preparada para confirmar.
 - **Lado a lado** — se abre junto a tu vista previa actual, de modo que los diagramas antiguo y nuevo quedan visibles a la vez.
-- **Instantánea** — se renderiza una vez y no sigue las ediciones posteriores; un aviso en la parte superior lo indica.
+- **Instantánea** — no sigue las ediciones posteriores; un aviso en la parte superior lo indica. Se vuelve a renderizar cuando cambia la configuración, y cuando un commit mueve HEAD o `git add` cambia la versión preparada.
 - **Requiere Git** — el archivo debe estar versionado en un repositorio Git.
 
 ### Sincronización de desplazamiento bidireccional
@@ -541,7 +541,7 @@ Renderiza un archivo Markdown tal como estaba en una revisión de Git, junto a l
 - **Menú contextual** — haz clic derecho en un archivo Markdown en el Explorador o el editor → **PlantUML Markdown Preview** → **Abrir vista previa de la revisión HEAD al lado** / **Abrir vista previa de la revisión preparada al lado**.
 - **Paleta de comandos** — ejecuta `PlantUML Markdown Preview: Abrir vista previa de la revisión HEAD al lado` / `Abrir vista previa de la revisión preparada al lado`.
 
-Abre primero tu vista previa normal y luego la de la revisión: los dos paneles quedan uno al lado del otro. El panel de revisión es una instantánea fija y no se actualiza mientras editas.
+Abre primero tu vista previa normal y luego la de la revisión: los dos paneles quedan uno al lado del otro. El panel de revisión no se actualiza mientras editas, pero sí cuando cambia la configuración y cuando cambian HEAD o la versión preparada.
 
 ### Exportar a HTML
 
@@ -838,6 +838,7 @@ Todos los ajustes usan el prefijo `plantumlMarkdownPreview.`.
 | `pdfScale` | `100` | Escala (%) para exportación PDF. Escala texto y diagramas uniformemente. Rango: 10–200. |
 | `pdfPaperSize` | `"A4"` | Tamaño de papel para exportación PDF, tanto en vertical como en horizontal: `"A4"` (210 × 297 mm), `"Letter"` (8.5 × 11 in), `"Legal"` (8.5 × 14 in), `"A3"` (297 × 420 mm) o `"A5"` (148 × 210 mm). |
 | `enableMath` | `true` | Habilita el renderizado matemático de KaTeX. Soporta `$...$` (en línea) y `$$...$$` (en bloque). |
+| `showFrontMatter` | `true` | Muestra el front matter YAML del inicio de un archivo Markdown (las líneas desde el primer `---` hasta el `---` o `...` de cierre) en la vista previa de Markdown, la vista de lectura y la vista previa de revisiones de Git. Si está desactivado, no se muestra. La exportación a HTML y PDF nunca lo incluye. Los menús contextuales de la vista previa de Markdown, la vista de lectura y la vista previa de revisiones de Git, y la Paleta de comandos, también lo cambian: muestran **Ocultar front matter** mientras está activado y **Mostrar front matter** mientras está desactivado. |
 | `debounceNoDiagramChangeMs` | _(vacío)_ | Cuánto tiempo (ms) espera la vista previa después de que dejas de escribir antes de actualizarse, cuando no ha cambiado ningún diagrama. Déjalo vacío para usar el valor predeterminado del modo (Fast: 100, Secure: 100, Easy: 100). |
 | `debounceDiagramChangeMs` | _(vacío)_ | Cuánto tiempo (ms) espera la vista previa después de que dejas de escribir antes de volver a dibujar un diagrama modificado. Déjalo vacío para usar el valor predeterminado del modo (Fast: 100, Secure: 300, Easy: 300). |
 | `plantumlLocalServerStartMode` | `"lazy"` | Cuándo se inicia el servidor PlantUML local (solo modo Fast): `"on"` (al activarse la extensión), `"lazy"` (en el primer renderizado de un diagrama), `"off"` (nunca; se conecta a un servidor existente). Ver [Modo de inicio](#modo-fast-modo-de-inicio-del-servidor). |

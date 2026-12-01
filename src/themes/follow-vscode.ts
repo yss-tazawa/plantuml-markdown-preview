@@ -6,7 +6,7 @@
  * Markdown preview, with VS Code Light 2026 / Dark 2026 colors as fallbacks.
  * HTML/PDF export substitutes vscode-light-2026 or vscode-dark-2026.
  */
-import { buildThemeCss, buildAlertAccentCss, buildHljsTokenCss, buildTableScrollShadowCss, type ThemePalette } from './base.js';
+import { buildThemeCss, buildAlertAccentCss, buildFrontMatterAccentCss, buildHljsTokenCss, buildTableScrollShadowCss, type ThemePalette } from './base.js';
 import { palette as light } from './vscode-light-2026.js';
 import { palette as dark } from './vscode-dark-2026.js';
 
@@ -77,7 +77,7 @@ const darkTokens = dark.hljsTokens;
 const darkTokenCss = buildHljsTokenCss(darkTokens, `${DARK} `) +
     buildHljsTokenCss(darkTokens, `${HC_DARK} `);
 
-/** Rules choosing the dark fallbacks, syntax colors, borders, alert accents and table edge shadows per body class. */
+/** Rules choosing the dark fallbacks, syntax colors, borders, alert accents, front matter colors and table edge shadows per body class. */
 const switchCss = `
     ${DARK} { ${fallbacks(dark)} }
     ${HC_DARK} { ${fallbacks(HC_DARK_FALLBACK)} }${darkTokenCss}
@@ -85,7 +85,7 @@ const switchCss = `
     body.vscode-dark { --pmp-border: rgba(255, 255, 255, 0.18); --pmp-thBorder: rgba(255, 255, 255, 0.69); }
     body.vscode-high-contrast { --pmp-border: ${CONTRAST_BORDER}; --pmp-thBorder: ${CONTRAST_BORDER}; }
     ${buildAlertAccentCss(true, `${DARK} `)}
-    ${buildAlertAccentCss(true, `${HC_DARK} `)}${buildTableScrollShadowCss(true, `${DARK} `)}${buildTableScrollShadowCss(true, `${HC_DARK} `)}`;
+    ${buildAlertAccentCss(true, `${HC_DARK} `)}${buildFrontMatterAccentCss(true, `${DARK} `)}${buildFrontMatterAccentCss(true, `${HC_DARK} `)}${buildTableScrollShadowCss(true, `${DARK} `)}${buildTableScrollShadowCss(true, `${HC_DARK} `)}`;
 
 /** Background color for this theme (resolved by the webview). */
 export const bg = palette.bg;

@@ -44,7 +44,7 @@ import type { MermaidThemePost, MermaidSourcePost } from './src/mermaid-preview.
 import { openD2Preview, updateD2Config, getCurrentD2FilePath, disposeD2Preview, getD2PreviewPanel, changeD2Theme, getLastD2Render } from './src/d2-preview.js';
 import type { D2Render } from './src/d2-preview.js';
 import { initD2, disposeD2 } from './src/d2-renderer.js';
-import { openRevisionPreview, disposeRevisionPreviews, getOpenRevisionPreviews } from './src/revision-preview.js';
+import { openRevisionPreview, updateRevisionPreviewConfig, disposeRevisionPreviews, getOpenRevisionPreviews } from './src/revision-preview.js';
 import { HEAD_REVISION, STAGED_REVISION, type Revision } from './src/git.js';
 import { CONFIG_SECTION, MODE_PRESETS, OUTPUT_CHANNEL_NAME, isLazyDeferralActive, resolveAllowLocalImages, resolvePdfPaperSize, resolvePdfScale, resolveStartMode, resolveTableVerticalAlign, type Config, type Mode, type TableWrap } from './src/config.js';
 import { registerCompletionProviders } from './src/completion/register.js';
@@ -125,6 +125,7 @@ function getConfig(): Config {
         htmlTableWrap: cfg.get<TableWrap>('htmlTableWrap', 'words'),
         tableVerticalAlign: resolveTableVerticalAlign(cfg.get<string>('tableVerticalAlign', 'middle')),
         enableMath: cfg.get<boolean>('enableMath', true),
+        showFrontMatter: cfg.get<boolean>('showFrontMatter', true),
         pdfScale: resolvePdfScale(cfg.get<number>('pdfScale', 100)),
         pdfPaperSize: resolvePdfPaperSize(cfg.get<string>('pdfPaperSize', 'A4')),
         previewZoom: snapPreviewZoom(cfg.get<number>('previewZoom', DEFAULT_PREVIEW_ZOOM)),
@@ -739,6 +740,26 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
             ['htmlMaxWidth', 'htmlAlignment', 'htmlTableWrap', 'pdfPaperSize', 'pdfScale']
                 .map(name => `@id:plantumlMarkdownPreview.${name}`).join(' '))
     );
+    /**
+     * Build a command that sets the showFrontMatter setting (Show Front Matter and Hide Front Matter of the
+     * Markdown preview context menu), in the scope that currently decides it (a workspace value would hide a
+     * user value written underneath it).
+     */
+    function registerFrontMatterCommand(id: string, show: boolean): vscode.Disposable {
+        return vscode.commands.registerCommand(id, async () => {
+            const cfg = vscode.workspace.getConfiguration(CONFIG_SECTION);
+            const inspect = cfg.inspect<boolean>('showFrontMatter');
+            const target = inspect?.workspaceValue !== undefined
+                ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+            try {
+                await cfg.update('showFrontMatter', show, target);
+            } catch (err) {
+                void vscode.window.showErrorMessage(vscode.l10n.t('[PlantUML Markdown Preview] {0}', (err as Error).message));
+            }
+        });
+    }
+    const showFrontMatterCmd = registerFrontMatterCommand('plantuml-markdown-preview.showFrontMatter', true);
+    const hideFrontMatterCmd = registerFrontMatterCommand('plantuml-markdown-preview.hideFrontMatter', false);
 
     /** Build a command that previews the active Markdown file at a fixed Git revision. */
     function registerRevisionPreviewCommand(id: string, revision: Revision): vscode.Disposable {
@@ -758,7 +779,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
                 async () => {
                     // Before the render, which then waits for a start the event began.
                     handleOpenEvent(config);
-                    await openRevisionPreview(filePath, revision, config);
+                    await openRevisionPreview(filePath, revision, getConfig);
                 }
             );
         });
@@ -1049,6 +1070,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
             updatePumlConfig(config);
             updateMermaidConfig(config);
             updateD2Config(config);
+            updateRevisionPreviewConfig(config);
             for (const reading of allReadingViews()) {
                 if (reading.rendered) reading.view.updateConfig(config);
             }
@@ -1155,7 +1177,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
         }
     );
 
-    context.subscriptions.push(exportCmd, exportAndOpenCmd, exportCurrentCmd, exportCurrentAndOpenCmd, ...exportHtmlWidthCmds, exportHtmlFitLeftCmd, exportHtmlFitLeftAndOpenCmd, ...exportHtmlWidthLeftCmds, exportPdfCmd, exportPdfAndOpenCmd, exportPdfLandscapeCmd, exportPdfLandscapeAndOpenCmd, openExportSettingsCmd, previewCmd, revisionHeadCmd, revisionStagedCmd, pumlPreviewCmd, mermaidPreviewCmd, d2PreviewCmd, changeThemeCmd, openViewerCmd, savePngCmd, saveSvgCmd, copyPngCmd, exportAllSvgCmd, exportAllPngCmd, goToIncludeCmd, openIncludeSourceCmd, includeContextTracker, editorTracker, configWatcher);
+    context.subscriptions.push(exportCmd, exportAndOpenCmd, exportCurrentCmd, exportCurrentAndOpenCmd, ...exportHtmlWidthCmds, exportHtmlFitLeftCmd, exportHtmlFitLeftAndOpenCmd, ...exportHtmlWidthLeftCmds, exportPdfCmd, exportPdfAndOpenCmd, exportPdfLandscapeCmd, exportPdfLandscapeAndOpenCmd, openExportSettingsCmd, showFrontMatterCmd, hideFrontMatterCmd, previewCmd, revisionHeadCmd, revisionStagedCmd, pumlPreviewCmd, mermaidPreviewCmd, d2PreviewCmd, changeThemeCmd, openViewerCmd, savePngCmd, saveSvgCmd, copyPngCmd, exportAllSvgCmd, exportAllPngCmd, goToIncludeCmd, openIncludeSourceCmd, includeContextTracker, editorTracker, configWatcher);
 
     // Start the local PlantUML server if local-server mode is selected.
     // prepareLocalServer() pre-creates the readyPromise so that any preview
@@ -1395,6 +1417,7 @@ const builtInPreviewConfig: Config = {
     allowLocalImages: true,
     allowHttpImages: false,
     enableMath: true,
+    showFrontMatter: true,
     pdfScale: 100,
     pdfPaperSize: 'A4',
     previewZoom: DEFAULT_PREVIEW_ZOOM,

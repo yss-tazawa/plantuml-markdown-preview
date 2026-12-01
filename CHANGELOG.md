@@ -6,6 +6,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.9.8 - 2026-12-02
+
+### Added
+
+- YAML front matter at the top of a Markdown file is now shown as a block, with the same syntax highlighting as a `yaml` code block, in the Markdown preview, Reading View and the preview of a Git revision. Hide or show it from their right-click menus, from the Command Palette or with the `showFrontMatter` setting. HTML and PDF export leave it out
+
+### Changed
+
+- In the GitHub Light and GitHub Dark themes, syntax highlighting in code blocks now uses the colors of highlight.js's GitHub and GitHub Dark styles. Comments are no longer in italics, and function and class names are no longer bold
+
+### Fixed
+
+- YAML front matter is no longer shown as a horizontal rule and a heading, in the previews and in HTML and PDF export
+- The preview of a Git revision now updates when the settings change, and when HEAD or the staged version changes, instead of keeping what it showed when it opened
+
 ## 0.9.7 - 2026-12-01
 
 ### Changed

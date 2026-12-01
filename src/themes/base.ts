@@ -8,8 +8,9 @@
  * The block shapes (sizes, weights, spacing, borders, indents) follow GitHub; the
  * colors come from the palette.
  * Optional palette fields let a theme depart from the shared layout (table header
- * colors, code block border, title weight, link underline, comment and diff tokens,
- * per-token syntax colors); unset fields leave the output unchanged.
+ * colors, code block border, title and section weights, link underline, comment
+ * tokens and italics, diff tokens, per-token syntax colors); unset fields leave the
+ * output unchanged.
  */
 
 /**
@@ -93,13 +94,17 @@ export interface ThemePalette {
     thBorder?: string;
     /** Font weight of title / section / function tokens (defaults to `bold`). */
     hljsTitleWeight?: string;
+    /** Font weight of section tokens, set after the title rule (defaults to `hljsTitleWeight`). */
+    hljsSectionWeight?: string;
     /** Underline link tokens (defaults to false). */
     hljsLinkUnderline?: boolean;
     /**
-     * Token classes, without the `hljs-` prefix, that take `hljsComment` in italics
-     * (defaults to `comment`, `prolog`, `doctype` and `cdata`).
+     * Token classes, without the `hljs-` prefix, that take `hljsComment`, in italics unless
+     * `hljsCommentItalic` is false (defaults to `comment`, `prolog`, `doctype` and `cdata`).
      */
     hljsCommentTokens?: readonly string[];
+    /** Set comment tokens in italics (defaults to true). */
+    hljsCommentItalic?: boolean;
     /** Stretch addition / deletion tokens over the whole line (defaults to false). */
     hljsDiffFullLine?: boolean;
     /**
@@ -121,6 +126,9 @@ export function buildHljsTokenCss(tokens: Readonly<Record<string, string>>, scop
     return Object.entries(tokens)
         .map(([token, color]) => `\n    ${scope}.hljs-${token} { color: ${color}; }`).join('');
 }
+
+/** Font stack of the body text. */
+const BODY_FONT = "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 
 /** Monospace font stack for inline code, code blocks and `kbd`. */
 const MONO_FONT = "'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace";
@@ -166,6 +174,26 @@ export function buildAlertAccentCss(dark: boolean, scope = ''): string {
     return (Object.keys(c) as (keyof typeof c)[]).map(type => `
     ${scope}.markdown-alert-${type} { border-left-color: ${c[type]}; }
     ${scope}.markdown-alert-${type} > .markdown-alert-title { color: ${c[type]}; }`).join('');
+}
+
+/** Left line and label colors of the front matter block (`.preview-frontmatter`), for light and dark backgrounds. */
+const FRONT_MATTER_COLORS = {
+    light: { accent: '#d1d5da', label: '#8a929b' },
+    dark:  { accent: '#444444', label: '#8b8b8b' },
+} as const;
+
+/**
+ * Build the left line and label color rules of the front matter block (frontMatterPlugin, markdown-rules.ts).
+ *
+ * @param dark - True for the dark colors, false for the light ones.
+ * @param [scope] - Selector prefix (e.g. `body.vscode-dark `) limiting where the rules apply.
+ * @returns CSS string with the left line and label color rules.
+ */
+export function buildFrontMatterAccentCss(dark: boolean, scope = ''): string {
+    const c = dark ? FRONT_MATTER_COLORS.dark : FRONT_MATTER_COLORS.light;
+    return `
+    ${scope}.preview-frontmatter pre { border-left-color: ${c.accent}; }
+    ${scope}.preview-frontmatter pre::before { color: ${c.label}; }`;
 }
 
 /** Edge shadow color of a table that scrolls sideways, for light and dark backgrounds. */
@@ -246,7 +274,9 @@ export function buildThemeCss(p: ThemePalette): string {
     const hljsTitleWeight = p.hljsTitleWeight || 'bold';
     const hljsCommentSelector = (p.hljsCommentTokens ?? ['comment', 'prolog', 'doctype', 'cdata'])
         .map(token => `.hljs-${token}`).join(', ');
-    const hljsOverrides = (p.hljsLinkUnderline ? '\n    .hljs-link { text-decoration: underline; }' : '')
+    const hljsCommentStyle = p.hljsCommentItalic === false ? '' : ' font-style: italic;';
+    const hljsOverrides = (p.hljsSectionWeight ? `\n    .hljs-section { font-weight: ${p.hljsSectionWeight}; }` : '')
+        + (p.hljsLinkUnderline ? '\n    .hljs-link { text-decoration: underline; }' : '')
         + (p.hljsDiffFullLine ? '\n    .hljs-addition, .hljs-deletion { display: inline-block; width: 100%; }' : '')
         + buildHljsTokenCss(p.hljsTokens ?? {});
 
@@ -254,8 +284,7 @@ export function buildThemeCss(p: ThemePalette): string {
     *, *::before, *::after { box-sizing: border-box; }
     html { background-color: ${p.bg}; }
     body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-                   'Helvetica Neue', Arial, sans-serif;
+      font-family: ${BODY_FONT};
       font-size: 16px;
       max-width: 960px; /* matches GitHub / VS Code markdown preview width */
       margin: 0 auto;
@@ -401,6 +430,30 @@ export function buildThemeCss(p: ThemePalette): string {
     blockquote > :first-child { margin-top: 0; }
     blockquote > :last-child { margin-bottom: 0; }
     ${buildAlertCss(p.bg)}
+    /* YAML front matter (frontMatterPlugin): a code block with a 3px left line and a "Front Matter" label at the top right.
+       The YAML wraps at the block's edge. */
+    .preview-frontmatter { margin: 0 0 16px; }
+    .preview-frontmatter pre {
+      position: relative;
+      border: 1px solid ${preBorderColor ?? p.border};
+      border-left-width: 3px;
+      background: ${p.hljsBg};
+      margin: 0;
+      padding: 0.8em 1.2em;
+      font-size: 1em;
+      line-height: 1.45;
+    }
+    .preview-frontmatter pre code { font-size: 0.85em; color: ${hljsText}; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .preview-frontmatter pre::before {
+      content: "Front Matter";
+      position: absolute;
+      top: 4px;
+      right: 8px;
+      font-size: 0.7em;
+      font-family: ${BODY_FONT};
+      user-select: none;
+      pointer-events: none;
+    }${buildFrontMatterAccentCss(isDarkBg(p.bg))}
     hr { height: 0.125em; padding: 0; border: none; background-color: ${p.border}; margin: 24px 0; overflow: hidden; }
     details { margin: 0 0 16px; }
     details summary { cursor: pointer; }
@@ -461,7 +514,7 @@ export function buildThemeCss(p: ThemePalette): string {
     /* In print (PDF export, or printing an exported HTML file) the page margin takes the place of the room above the document. */
     @media print { body { padding-top: 0; } }
     .hljs { background: ${p.hljsBg}; color: ${hljsText}; }
-    ${hljsCommentSelector} { color: ${p.hljsComment}; font-style: italic; }
+    ${hljsCommentSelector} { color: ${p.hljsComment};${hljsCommentStyle} }
     .hljs-keyword, .hljs-selector-tag { color: ${p.hljsKeyword}; }
     .hljs-string, .hljs-doctag { color: ${p.hljsString}; }
     .hljs-number, .hljs-literal { color: ${p.hljsNumber}; }

@@ -255,7 +255,7 @@ Preview a Markdown file as it was at a Git revision, rendered, in a side panel �
 - **HEAD** — the last committed version.
 - **Staged** — the version currently staged for commit.
 - **Side by side** — it opens beside your current preview, so old and new diagrams are visible at once.
-- **Snapshot** — it renders once and does not follow later edits; a banner at the top says so.
+- **Snapshot** — it does not follow later edits; a banner at the top says so. It renders again when the settings change, and when a commit moves HEAD or `git add` changes the staged version.
 - **Git required** — the file must be tracked in a Git repository.
 
 ### Bidirectional Scroll Sync
@@ -547,7 +547,7 @@ Render a Markdown file as it was at a Git revision, beside the preview of your c
 - **Context menu** — right-click a Markdown file in the Explorer or editor → **PlantUML Markdown Preview** → **Open Preview of HEAD Revision to Side** / **Open Preview of Staged Revision to Side**.
 - **Command Palette** — run `PlantUML Markdown Preview: Open Preview of HEAD Revision to Side` / `Open Preview of Staged Revision to Side`.
 
-Open your normal preview first, then the revision preview: the two panels sit side by side. The revision panel is a fixed snapshot — it does not update as you edit.
+Open your normal preview first, then the revision preview: the two panels sit side by side. The revision panel does not update as you edit, but it updates when the settings change, and when HEAD or the staged version changes.
 
 ### Export to HTML
 
@@ -846,6 +846,7 @@ All settings use the `plantumlMarkdownPreview.` prefix.
 | `pdfScale` | `100` | PDF export scale (%). Scales text and diagrams uniformly. Range: 10–200. |
 | `pdfPaperSize` | `"A4"` | Paper size for PDF export, in both portrait and landscape: `"A4"` (210 × 297 mm), `"Letter"` (8.5 × 11 in), `"Legal"` (8.5 × 14 in), `"A3"` (297 × 420 mm), or `"A5"` (148 × 210 mm). |
 | `enableMath` | `true` | Enable KaTeX math rendering. Supports `$...$` (inline) and `$$...$$` (block). |
+| `showFrontMatter` | `true` | Show the YAML front matter at the top of a Markdown file (the lines from the first `---` to the closing `---` or `...`) in the Markdown preview, Reading View, and Git revision preview. When off, it is hidden. HTML and PDF export never include it. The right-click menus of the Markdown preview, Reading View, and Git revision preview and the Command Palette also switch it: **Hide Front Matter** is shown while it is on, and **Show Front Matter** while it is off. |
 | `debounceNoDiagramChangeMs` | _(empty)_ | How long (ms) the preview waits after you stop typing before updating, when no diagram changed. Leave empty to use the mode default (Fast: 100, Secure: 100, Easy: 100). |
 | `debounceDiagramChangeMs` | _(empty)_ | How long (ms) the preview waits after you stop typing before redrawing a changed diagram. Leave empty to use the mode default (Fast: 100, Secure: 300, Easy: 300). |
 | `plantumlLocalServerStartMode` | `"lazy"` | When to start the local PlantUML server (Fast mode only): `"on"` (at activation), `"lazy"` (at the first diagram render), `"off"` (never — connect to an existing server). See [Start Mode](#fast-mode-server-start-mode). |

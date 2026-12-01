@@ -40,7 +40,7 @@ const SYNC_MASTER_TIMEOUT_MS = 300;
 
 
 /** Property keys that affect rendering output. */
-const RENDER_KEYS = ['plantumlJarPath', 'javaPath', 'dotPath', 'plantumlTheme', 'plantumlScale', 'previewTheme', 'allowLocalImages', 'allowHttpImages', 'mode', 'plantumlServerUrl', 'plantumlLocalServerPort', 'mermaidTheme', 'mermaidScale', 'enableMath', 'tableVerticalAlign', 'plantumlIncludePath', 'd2Theme', 'd2Layout', 'd2Scale'] as const;
+export const RENDER_KEYS = ['plantumlJarPath', 'javaPath', 'dotPath', 'plantumlTheme', 'plantumlScale', 'previewTheme', 'allowLocalImages', 'allowHttpImages', 'mode', 'plantumlServerUrl', 'plantumlLocalServerPort', 'mermaidTheme', 'mermaidScale', 'enableMath', 'tableVerticalAlign', 'showFrontMatter', 'plantumlIncludePath', 'd2Theme', 'd2Layout', 'd2Scale'] as const;
 
 /** Source of preview ids; each PreviewManager takes the next one. */
 let previewIdSeq = 0;
@@ -914,6 +914,7 @@ export class PreviewManager implements vscode.Disposable {
                 const startsLoading = (loading || this.pageToken === null) && MERMAID_FENCE_TEST_RE.test(text);
                 const renderOptions = {
                     sourceMap: true,
+                    showFrontMatter: this.lastConfig.showFrontMatter,
                     scriptHtml: getScrollSyncScriptTag(this.lastScrollLine, this.lastMaxTopLine, nonce, vscode.l10n.t('Rendering...'), SYNC_MASTER_TIMEOUT_MS, scrollSyncUri, pageToken, this.lastAtBottom, this.enableDiagramViewer, startsLoading),
                     cspNonce: nonce,
                     cspSource: this.panel.webview.cspSource,
@@ -967,7 +968,7 @@ export class PreviewManager implements vscode.Disposable {
                     this.lastAtBottom = false;
                 }
             } else {
-                const renderOptions = { sourceMap: true };
+                const renderOptions = { sourceMap: true, showFrontMatter: this.lastConfig.showFrontMatter };
                 const { bodyHtml, hasMermaid } = await renderBodyAsync(text, this.lastConfig, renderOptions, signal);
                 if (!this.panel || !this.lastConfig || this.renderSeq !== mySeq || signal.aborted) return;
 

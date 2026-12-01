@@ -5,7 +5,7 @@
  * Used by the revision preview, which renders a past version of a Markdown file
  * side by side with the working tree. Shells out to `git` rather than depending on
  * the built-in Git extension: the extension may be disabled, and its API surface is
- * far larger than the two calls needed here.
+ * far larger than the few calls needed here.
  */
 import { execFile } from 'child_process';
 import fs from 'fs';
@@ -108,6 +108,40 @@ export async function readFileAtRevision(filePath: string, revision: Revision): 
     if (relative.startsWith('..') || path.isAbsolute(relative)) return null;
     try {
         return await git(['show', `${revision.ref}:${relative}`], root, MAX_BLOB_BYTES);
+    } catch {
+        return null;
+    }
+}
+
+/** Directories git keeps a working tree's state in. */
+export interface GitDirectories {
+    /** Holds HEAD and the index of this working tree (a linked worktree has its own). */
+    gitDir: string;
+    /** Holds the refs shared by every worktree of the repository. */
+    commonDir: string;
+}
+
+/**
+ * Find the directories git keeps a file's working-tree state in. Asking git rather than
+ * joining `.git` to the root covers a linked worktree and a submodule, where `.git` is a
+ * file pointing elsewhere.
+ *
+ * @param filePath - Absolute path to a file.
+ * @returns The directories, or null when the file is not in a repository.
+ */
+export async function findGitDirectories(filePath: string): Promise<GitDirectories | null> {
+    const cwd = path.dirname(filePath);
+    try {
+        const out = await git(['rev-parse', '--git-dir', '--git-common-dir'], cwd);
+        const [gitDir, commonDir] = out.split(/\r?\n/).map(line => line.trim());
+        if (!gitDir || !commonDir) return null;
+        // Both may be reported relative to the directory git ran in. Resolved like the
+        // repository root, so a watcher sees the same path the file system reports.
+        const resolve = (dir: string) => {
+            const absolute = path.resolve(cwd, dir);
+            return fs.promises.realpath(absolute).catch(() => absolute);
+        };
+        return { gitDir: await resolve(gitDir), commonDir: await resolve(commonDir) };
     } catch {
         return null;
     }
