@@ -873,14 +873,14 @@ export async function exportToPdf(mdFilePath: string, config: Config, signal?: A
 
     const tmpHtml = path.join(os.tmpdir(), `plantuml-md-preview-${Date.now()}.html`);
 
-    // Launch Chrome with remote debugging
+    // Launch Chrome with remote debugging on a blank page; the HTML is opened through CDP below
     const args = [
         '--headless',
         '--disable-gpu',
         '--remote-debugging-port=0',
         '--no-first-run',
         '--no-default-browser-check',
-        url.pathToFileURL(tmpHtml).href,
+        'about:blank',
     ];
 
     let proc: ReturnType<typeof spawn> | undefined;
@@ -921,6 +921,10 @@ export async function exportToPdf(mdFilePath: string, config: Config, signal?: A
         try {
             await cdp.send('Page.enable');
             await cdp.send('Runtime.enable');
+            // A URL given on the command line may still be loading while the page is about:blank,
+            // so the load wait below would end on about:blank and print a blank Letter page
+            const nav = await cdp.send('Page.navigate', { url: url.pathToFileURL(tmpHtml).href });
+            if (typeof nav.errorText === 'string') throw new Error(`Could not open the HTML for the PDF: ${nav.errorText}`);
             // Wait for page load and Mermaid rendering to complete
             await cdp.send('Runtime.evaluate', {
                 expression: 'new Promise(r => { if (document.readyState === "complete") r(); else window.addEventListener("load", r); })',
