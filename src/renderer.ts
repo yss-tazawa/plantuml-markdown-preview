@@ -11,9 +11,10 @@ import type { Options as MarkdownItOptions } from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs' with { "resolution-mode": "import" };
 import { renderToSvg } from './plantuml.js';
 import type { Config } from './config.js';
+import type { FrontMatterEnv } from './markdown-rules.js';
 
 /** Environment object passed to md.render() for pre-rendered diagram lookup. */
-export interface RenderEnv {
+export interface RenderEnv extends FrontMatterEnv {
     preRenderedSvgs?: Map<string, string>;
     preRenderedD2Svgs?: Map<string, string>;
     plantumlScale?: string;

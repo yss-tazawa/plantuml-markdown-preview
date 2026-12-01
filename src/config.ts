@@ -341,6 +341,8 @@ export interface Config {
     debounceDiagramChangeMs: number;
     /** When true, enable KaTeX math rendering ($...$ inline, $$...$$ block). */
     enableMath: boolean;
+    /** When true, show the YAML front matter in the preview, the Reading View and the revision preview (never in HTML/PDF export). */
+    showFrontMatter: boolean;
     /** Scale (%) of the PDF export, a whole number from 10 to 200, resolved by resolvePdfScale. Scales text and diagrams uniformly. */
     pdfScale: number;
     /** Paper size of the PDF export ('A4', 'Letter', 'Legal', 'A3' or 'A5'), resolved by resolvePdfPaperSize. */

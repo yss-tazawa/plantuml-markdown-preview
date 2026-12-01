@@ -34,7 +34,7 @@ import { exportOutputPath, fileNameWithoutExtension } from './markdown-files.js'
 import { MERMAID_THEME_SET, type Config, type PdfPaperSize, type TableVerticalAlign, type TableWrap } from './config.js';
 import katexPlugin, { type MarkdownKatexOptions } from '@vscode/markdown-it-katex';
 import taskLists from 'markdown-it-task-lists';
-import { strikethroughPlugin, trimAutolinkTrailing, listLooseClassPlugin, footnotePlugin, alertPlugin, tableScrollFramePlugin } from './markdown-rules.js';
+import { strikethroughPlugin, trimAutolinkTrailing, listLooseClassPlugin, footnotePlugin, alertPlugin, tableScrollFramePlugin, frontMatterPlugin } from './markdown-rules.js';
 import { TABLE_SCROLL_FRAME_CLASS, TABLE_SCROLL_SCRIPT } from './table-scroll-script.js';
 import { loadingOverlayHtml } from './loading-overlay.js';
 import { shownScriptLoader } from './shown-script-loader.js';
@@ -205,6 +205,8 @@ const MD_OPTIONS: MarkdownItOptions = {
 export interface RenderOptions {
     /** When true, add data-source-line attributes for scroll sync. */
     sourceMap?: boolean;
+    /** When true, render the YAML front matter (preview, Reading View and revision preview; exports never pass it). */
+    showFrontMatter?: boolean;
     /** HTML string appended before </body> (e.g. scroll sync script). */
     scriptHtml?: string;
     /** CSP nonce for authorizing inline scripts. */
@@ -328,6 +330,9 @@ function getOrCreateMd(config: Config, withSourceMap?: boolean): MarkdownIt {
     // Markdown tables in a table frame with a hidden scrollbar, for the edge shadows and the
     // scrollbar held at the bottom of the view (see table-scroll-script.ts).
     md.use(tableScrollFramePlugin);
+    // YAML front matter at the top of the document, shown only when RenderOptions.showFrontMatter is true
+    // and highlighted as a yaml code block (see markdown-rules.ts).
+    md.use(frontMatterPlugin);
 
     /**
      * Indented code block renderer: the same `<pre class="hljs"><code>` wrapper the
@@ -402,7 +407,7 @@ function getOrCreateMd(config: Config, withSourceMap?: boolean): MarkdownIt {
                         token.meta = token.meta || {};
                         token.meta.sourceLine = token.map[0];
                         token.meta.sourceLineEnd = token.map[1];
-                    } else if (token.nesting === 0 && token.type === 'hr') {
+                    } else if (token.nesting === 0 && (token.type === 'hr' || token.type === 'front_matter')) {
                         token.attrSet('data-source-line', String(token.map[0]));
                     }
                 }
@@ -436,6 +441,8 @@ function getOrCreateMd(config: Config, withSourceMap?: boolean): MarkdownIt {
 export async function renderBodyAsync(
     source: string, config: Config, options?: RenderOptions, signal?: AbortSignal
 ): Promise<{ bodyHtml: string; hasMermaid: boolean; hasTableScrollFrame: boolean }> {
+    // fs.readFile and git show keep a leading BOM, which would stop the front matter at the top from being read.
+    if (source.charCodeAt(0) === 0xFEFF) source = source.slice(1);
     const blocks = extractPlantUmlBlocks(source);
     let preRenderedSvgs: Map<string, string> | undefined;
 
@@ -472,7 +479,7 @@ export async function renderBodyAsync(
     if (signal?.aborted) return { bodyHtml: '', hasMermaid: false, hasTableScrollFrame: false };
 
     const md = getOrCreateMd(config, options?.sourceMap);
-    const env: RenderEnv = { preRenderedSvgs, preRenderedD2Svgs, plantumlScale: config.plantumlScale, d2Scale: config.d2Scale };
+    const env: RenderEnv = { preRenderedSvgs, preRenderedD2Svgs, plantumlScale: config.plantumlScale, d2Scale: config.d2Scale, showFrontMatter: options?.showFrontMatter };
     const bodyHtml = md.render(source, env);
     return { bodyHtml, hasMermaid: bodyHtml.includes('mermaid-diagram'), hasTableScrollFrame: bodyHtml.includes(TABLE_SCROLL_FRAME_CLASS) };
 }

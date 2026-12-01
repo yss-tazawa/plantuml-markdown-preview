@@ -10,6 +10,8 @@
  * - alertPlugin: GitHub alerts (`> [!NOTE]` etc.) on quotes at the top level of the document.
  * - tableScrollFramePlugin: puts each Markdown table in a table frame with a hidden scrollbar
  *   (render time only; see table-scroll-script.ts).
+ * - frontMatterPlugin: the YAML front matter at the top of the document, rendered as a block of its
+ *   own or not at all, instead of a horizontal rule, a setext heading and paragraphs.
  */
 
 import type MarkdownIt from 'markdown-it';
@@ -536,4 +538,98 @@ export function tableScrollFramePlugin(md: MarkdownIt): void {
     md.renderer.rules.table_close = (tokens, idx, options, env, self) =>
         (tableClose ? tableClose(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options))
         + `${TABLE_SCROLL_BAR_HTML}</div>\n`;
+}
+
+type RuleBlock = Parameters<MarkdownIt['block']['ruler']['before']>[2];
+
+const DASH = 0x2d;
+const DOT = 0x2e;
+/** Fewest marker characters on the opening and closing lines of the front matter. */
+const FRONT_MATTER_MIN_MARKERS = 3;
+
+/** Render environment field read by the front matter renderer. */
+export interface FrontMatterEnv {
+    /** When true, the front matter is rendered; otherwise it renders nothing. */
+    showFrontMatter?: boolean;
+}
+
+/**
+ * Whether line `line` is made of at least three `ch` characters, with nothing but spaces or tabs after them.
+ *
+ * @param state - markdown-it block state.
+ * @param line - Line number.
+ * @param ch - Character code of the marker.
+ * @returns True for a marker line.
+ */
+function isFrontMatterMarkerLine(state: Parameters<RuleBlock>[0], line: number, ch: number): boolean {
+    const start = state.bMarks[line]! + state.tShift[line]!;
+    const max = state.eMarks[line]!;
+    let pos = start;
+    while (pos < max && state.src.charCodeAt(pos) === ch) pos++;
+    return pos - start >= FRONT_MATTER_MIN_MARKERS && state.skipSpaces(pos) >= max;
+}
+
+/**
+ * Block rule that reads the YAML front matter at the top of the document into one `front_matter`
+ * token: an opening line of three or more `-` on the first line, then the YAML, then a closing line
+ * of `---` or `...`. Without a closing line the lines stay Markdown. A line indented by four or more
+ * spaces does not close it. The token keeps the lines it spans, so the later blocks keep their own lines.
+ *
+ * @param state - markdown-it block state.
+ * @param startLine - First line to read.
+ * @param endLine - Line after the last one to read.
+ * @param silent - When true, only report whether the rule matches.
+ * @returns True when the front matter was read.
+ */
+const frontMatterRule: RuleBlock = (state, startLine, endLine, silent) => {
+    // Only the first line of the document opens the front matter, outside a blockquote or a list, and only without indentation.
+    if (startLine !== 0 || state.parentType !== 'root' || state.blkIndent !== 0 || state.tShift[startLine] !== 0) return false;
+    if (state.src.charCodeAt(state.bMarks[startLine]!) !== DASH) return false;
+    if (!isFrontMatterMarkerLine(state, startLine, DASH)) return false;
+    if (silent) return true;
+
+    let closeLine = -1;
+    for (let line = startLine + 1; line < endLine; line++) {
+        // A line indented by four or more spaces is code, not the closing line.
+        if (state.sCount[line]! - state.blkIndent >= 4) continue;
+        const ch = state.src.charCodeAt(state.bMarks[line]! + state.tShift[line]!);
+        if ((ch === DASH || ch === DOT) && isFrontMatterMarkerLine(state, line, ch)) {
+            closeLine = line;
+            break;
+        }
+    }
+    if (closeLine < 0) return false;
+
+    const token = state.push('front_matter', '', 0);
+    token.block = true;
+    token.map = [startLine, closeLine + 1];
+    token.meta = state.src.slice(state.bMarks[startLine + 1]!, state.bMarks[closeLine]!).replace(/\r?\n$/, '');
+    state.line = closeLine + 1;
+    return true;
+};
+
+/**
+ * YAML front matter (`---` ... `---` at the top of the document), read as one block so that it is not
+ * rendered as a horizontal rule, a setext heading and paragraphs. When `env.showFrontMatter` is true it
+ * renders as `div.preview-frontmatter` holding the YAML as a `yaml` code block, with the token's
+ * attributes (the source line, when the source map is on); otherwise it renders nothing.
+ *
+ * @param md - markdown-it instance.
+ */
+export function frontMatterPlugin(md: MarkdownIt): void {
+    md.block.ruler.before('table', 'front_matter', frontMatterRule, {
+        alt: ['paragraph', 'reference', 'blockquote', 'list'],
+    });
+    md.renderer.rules.front_matter = (tokens, idx, options, env, self) => {
+        if (!(env as FrontMatterEnv | undefined)?.showFrontMatter) return '';
+        const token = tokens[idx]!;
+        const yaml = token.meta as string;
+        // Highlight the YAML as a yaml fence; like markdown-it's fence rule, an empty result is escaped and a result
+        // starting with `<pre` is used as is.
+        const highlighted = options.highlight?.(yaml, 'yaml', '') || md.utils.escapeHtml(yaml);
+        const pre = highlighted.startsWith('<pre')
+            ? highlighted
+            : `<pre><code class="language-yaml">${highlighted}</code></pre>`;
+        return `<div class="preview-frontmatter"${self.renderAttrs(token)}>${pre}</div>\n`;
+    };
 }
