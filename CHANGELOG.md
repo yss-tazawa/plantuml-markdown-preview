@@ -6,6 +6,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.9.7 - 2026-12-01
+
+### Changed
+
+- The extension starts faster. Syntax highlighting for a language is now loaded when a code block first uses that language, instead of at startup for all languages. All supported languages still get highlighting
+
+### Fixed
+
+- PDF export no longer produces a PDF with only a blank page instead of your document
+
 ## 0.9.6 - 2026-11-29
 
 ### Added
