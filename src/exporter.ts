@@ -20,7 +20,8 @@ import crypto from 'crypto';
 import { spawn } from 'child_process';
 import http from 'http';
 import MarkdownIt, { type Options as MarkdownItOptions } from 'markdown-it';
-import hljs from 'highlight.js';
+import hljs from 'highlight.js/lib/core';
+import { HLJS_ALIASES, HLJS_GRAMMAR_DEPS, HLJS_GRAMMAR_LOADERS } from './hljs-languages.js';
 import { plantumlPlugin, type RenderEnv } from './renderer.js';
 import * as vscode from 'vscode';
 import { renderAllLocal } from './plantuml.js';
@@ -115,6 +116,37 @@ export function resolveExportTheme(themeName: string, kind?: vscode.ColorThemeKi
         : 'vscode-dark-2026';
 }
 
+/** Grammars registered in highlight.js so far. */
+const registeredGrammars = new Set<string>();
+
+/**
+ * The grammars a fence language needs: its own grammar first, then the ones it embeds
+ * through subLanguage. The language is looked up case-insensitively and only among the
+ * table's own keys (`constructor` and `__proto__` are not languages).
+ *
+ * @param lang - Language identifier from the fence info string.
+ * @returns The grammar names, or null when the language is not in the table.
+ */
+export function grammarsFor(lang: string): readonly string[] | null {
+    const key = lang.toLowerCase();
+    if (!Object.prototype.hasOwnProperty.call(HLJS_ALIASES, key)) return null;
+    return HLJS_GRAMMAR_DEPS[HLJS_ALIASES[key]] ?? null;
+}
+
+/**
+ * Load and register each grammar not registered yet.
+ *
+ * @param grammars - Grammar names from {@link grammarsFor}.
+ * @throws When loading or registering a grammar fails.
+ */
+function registerGrammars(grammars: readonly string[]): void {
+    for (const name of grammars) {
+        if (registeredGrammars.has(name)) continue;
+        hljs.registerLanguage(name, HLJS_GRAMMAR_LOADERS[name]());
+        registeredGrammars.add(name);
+    }
+}
+
 // -----------------------------------------------------------------------
 // markdown-it instance cache (reused as long as jarPath + javaPath + dotPath stay the same)
 // -----------------------------------------------------------------------
@@ -140,23 +172,28 @@ const MD_OPTIONS: MarkdownItOptions = {
     /**
      * Syntax-highlight a fenced code block using highlight.js.
      *
-     * Returns highlighted HTML when the language is recognized by highlight.js,
-     * and otherwise (no language, an unknown one, or a highlight.js failure) the
-     * escaped code in the same wrapper, so every code block gets the `.hljs`
-     * background and text color of the theme.
+     * Returns highlighted HTML when the language is in the language table of
+     * src/hljs-languages.ts, and otherwise (no language, an unknown one, or a failure
+     * to load, register or run a grammar) the escaped code in the same wrapper, so every
+     * code block gets the `.hljs` background and text color of the theme.
+     * The grammars the language needs are loaded and registered on the first fence that
+     * uses the language, so no grammars are loaded for a document without code blocks.
      *
      * @param str - Raw code block content to highlight.
      * @param lang - Language identifier from the fence info string (e.g. 'typescript', 'python').
      * @returns HTML wrapped in `<pre class="hljs"><code>`.
      */
     highlight(str, lang) {
-        if (lang && hljs.getLanguage(lang)) {
+        const grammars = lang ? grammarsFor(lang) : null;
+        if (grammars) {
             try {
+                registerGrammars(grammars);
+                // highlight.js lets a later language take over an alias, so pass the grammar name from the table
                 return `<pre class="hljs"><code class="language-${escapeHtml(lang)}">` +
-                    hljs.highlight(str, { language: lang, ignoreIllegals: true }).value +
+                    hljs.highlight(str, { language: grammars[0], ignoreIllegals: true }).value +
                     '</code></pre>';
             } catch {
-                // Fall through to the plain wrapper on highlight.js failure
+                // Fall through to the plain wrapper on a grammar or highlight.js failure
             }
         }
         const langClass = lang ? ` class="language-${escapeHtml(lang)}"` : '';
