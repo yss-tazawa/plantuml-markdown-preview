@@ -12,6 +12,8 @@
   "command.exportHtmlAndOpen.title": "HTML としてエクスポートして開く",
   "command.exportHtmlCurrentSettings.title": "現在の設定",
   "command.exportHtmlCurrentSettingsAndOpen.title": "現在の設定",
+  "command.exportHtmlCurrentLayout.title": "現在の状態",
+  "command.exportHtmlCurrentLayoutAndOpen.title": "現在の状態",
   "command.exportHtmlWidth640.title": "640px",
   "command.exportHtmlWidth640AndOpen.title": "640px",
   "command.exportHtmlWidth768.title": "768px",
@@ -59,6 +61,8 @@
   "command.hideFrontMatter.title": "フロントマターを非表示",
   "command.alignTableCellsTop.title": "表の縦位置を上詰めにする",
   "command.alignTableCellsMiddle.title": "表の縦位置を中央にする",
+  "command.useFullTextWidth.title": "本文を全幅で表示",
+  "command.useFixedTextWidth.title": "本文を固定幅で表示",
   "command.goToIncludeFile.title": "インクルードファイルに移動",
   "command.openIncludeSource.title": "インクルードソースを開く",
   "command.reopenAsSource.title": "ソースに切り替える",
@@ -201,5 +205,8 @@
   "configuration.enableDiagramViewer.description": "プレビュー内のダイアグラムを右クリックしてパン＆ズームビューアで開く機能を有効にします。（プレビューを開き直す必要があります）",
   "configuration.retainPreviewContext.description": "タブが非表示のときプレビュー内容を保持します。タブ切替時の再描画を防ぎますが、メモリ使用量が増えます。設定を反映させるには、プレビューの場合はプレビューを閉じて再度開いてください。参照ビューの場合は VS Code を再起動するか、ウィンドウを再読み込みしてください。",
   "configuration.useAsDefaultPreview.description": "VS Code 標準の Markdown プレビューのボタン・右クリックの項目・ショートカット（Ctrl+Shift+V・Ctrl+K V）でこの拡張機能を開きます。VS Code 1.119 より前はショートカットだけです。既定: true",
-  "configuration.previewZoom.description": "Markdown のプレビューと参照ビューのズーム（%）。すべてで共通です。プレビューでの Ctrl+マウスホイール（Mac では Cmd+マウスホイール）やステータスバーからも変更できます。HTML・PDF のエクスポートには影響しません。既定: 100"
+  "configuration.previewZoom.description": "Markdown のプレビュー、参照ビュー、Git リビジョンのプレビューのズーム（%）。すべてで共通です。プレビューでの Ctrl+マウスホイール（Mac では Cmd+マウスホイール）やステータスバーからも変更できます。HTML・PDF のエクスポートには影響しません。既定: 100",
+  "configuration.previewTextWidth.description": "Markdown のプレビュー、参照ビュー、Git リビジョンのプレビューの本文の幅。プレビューの右クリックのメニューからも切り替えられます。PDF のエクスポートには影響しません。既定: fixed",
+  "configuration.previewTextWidth.fixed": "Fixed — 本文を固定の幅で中央に表示します。幅は、HTML エクスポートの幅（640～1440 px）のうち、プレビューに収まる最大の幅です（既定）",
+  "configuration.previewTextWidth.full": "Full — 本文をプレビューの幅全体に表示します"
 }

@@ -27,6 +27,8 @@ import { prepareLocalServer, startLocalServer, stopLocalServer, restartLocalServ
 import type { LocalServerState, LocalServerDiagnostics } from './src/local-server.js';
 import { createStatusBarItem, updateStatusBar, showModeQuickPick, SELECT_MODE_COMMAND } from './src/status-bar.js';
 import { initPreviewZoom, applyPreviewZoomSetting, getPreviewZoomStatus } from './src/preview-zoom.js';
+import { initPreviewTextWidth, applyPreviewTextWidthSetting, getPreviewTextWidthStatus, getCurrentTextColumn } from './src/preview-text-width.js';
+import { currentLayoutExportOptions } from './src/text-column.js';
 import { snapPreviewZoom, DEFAULT_PREVIEW_ZOOM } from './src/preview-zoom-levels.js';
 import { PreviewManager } from './src/preview.js';
 import { execJava, extractPlantUmlBlocks, findLiveSourceDocument, isLiveSourceUri } from './src/utils.js';
@@ -44,9 +46,9 @@ import type { MermaidThemePost, MermaidSourcePost } from './src/mermaid-preview.
 import { openD2Preview, updateD2Config, getCurrentD2FilePath, disposeD2Preview, getD2PreviewPanel, changeD2Theme, getLastD2Render } from './src/d2-preview.js';
 import type { D2Render } from './src/d2-preview.js';
 import { initD2, disposeD2 } from './src/d2-renderer.js';
-import { openRevisionPreview, updateRevisionPreviewConfig, disposeRevisionPreviews, getOpenRevisionPreviews } from './src/revision-preview.js';
+import { openRevisionPreview, updateRevisionPreviewConfig, disposeRevisionPreviews, getOpenRevisionPreviews, getActiveRevisionPreview, changeActiveRevisionTheme } from './src/revision-preview.js';
 import { HEAD_REVISION, STAGED_REVISION, type Revision } from './src/git.js';
-import { CONFIG_SECTION, MODE_PRESETS, OUTPUT_CHANNEL_NAME, isLazyDeferralActive, resolveAllowLocalImages, resolvePdfPaperSize, resolvePdfScale, resolveStartMode, resolveTableVerticalAlign, type Config, type Mode, type TableVerticalAlign, type TableWrap } from './src/config.js';
+import { CONFIG_SECTION, MODE_PRESETS, OUTPUT_CHANNEL_NAME, isLazyDeferralActive, resolveAllowLocalImages, resolvePdfPaperSize, resolvePdfScale, resolveStartMode, resolveTableVerticalAlign, resolvePreviewTextWidth, DEFAULT_PREVIEW_TEXT_WIDTH, type Config, type Mode, type PreviewTextWidth, type TableVerticalAlign, type TableWrap } from './src/config.js';
 import { registerCompletionProviders } from './src/completion/register.js';
 import { registerColorProviders } from './src/color/register.js';
 import { rewriteLegacyAllowLocalImages } from './src/allow-local-images-legacy.js';
@@ -129,6 +131,7 @@ function getConfig(): Config {
         pdfScale: resolvePdfScale(cfg.get<number>('pdfScale', 100)),
         pdfPaperSize: resolvePdfPaperSize(cfg.get<string>('pdfPaperSize', 'A4')),
         previewZoom: snapPreviewZoom(cfg.get<number>('previewZoom', DEFAULT_PREVIEW_ZOOM)),
+        previewTextWidth: resolvePreviewTextWidth(cfg.get<string>('previewTextWidth', DEFAULT_PREVIEW_TEXT_WIDTH)),
         plantumlIncludePath: cfg.get<string>('plantumlIncludePath', ''),
         d2Theme: cfg.get<string>('d2Theme', 'Neutral Default'),
         d2Layout: cfg.get<string>('d2Layout', 'dagre'),
@@ -255,6 +258,26 @@ function resolveD2Path(uri?: vscode.Uri): string | null {
 }
 
 /**
+ * The file an export command acts on. With no file given and a revision preview in front (its
+ * right-click menu, the Command Palette), the file that preview shows and its content at the revision.
+ *
+ * @param [uri] - URI passed from a command invocation.
+ * @returns The file, or null when there is none, and the Markdown to export in place of the file's; for a revision
+ *   preview whose revision does not have the file, the reason in place of the file.
+ */
+function resolveExportTarget(uri?: vscode.Uri): { filePath: string | null; text?: string; missing?: string } {
+    const revision = uri?.fsPath ? undefined : getActiveRevisionPreview();
+    if (revision?.content === null) {
+        return { filePath: null, missing: vscode.l10n.t('{0} does not exist at {1}.', path.basename(revision.filePath), revision.label) };
+    }
+    if (revision) return { filePath: revision.filePath, text: revision.content };
+    return { filePath: resolveMarkdownPath(uri) };
+}
+
+/** Options of an export command: PDF, fit to width and its alignment, orientation. */
+type ExportOptions = { fitToWidth?: boolean | number; fitToWidthAlign?: 'center' | 'left'; pdf?: boolean; landscape?: boolean };
+
+/**
  * Validate the Markdown file path, verify jarPath setting, and run export.
  *
  * Shows user-facing error messages when validation fails (not Markdown, jarPath not set).
@@ -263,8 +286,12 @@ function resolveD2Path(uri?: vscode.Uri): string | null {
  * @param [options] - Export options (fitToWidth, pdf).
  * @returns Absolute path of the generated file (HTML or PDF), or null on failure.
  */
-async function runExport(uri?: vscode.Uri, options?: { fitToWidth?: boolean | number; fitToWidthAlign?: 'center' | 'left'; pdf?: boolean; landscape?: boolean }): Promise<string | null> {
-    const filePath = resolveMarkdownPath(uri);
+async function runExport(uri?: vscode.Uri, options?: ExportOptions): Promise<string | null> {
+    const { filePath, text, missing } = resolveExportTarget(uri);
+    if (missing) {
+        vscode.window.showErrorMessage(vscode.l10n.t('Export failed: {0}', missing));
+        return null;
+    }
     if (!filePath) {
         showNoFileError(uri, vscode.l10n.t('No Markdown file is selected.'));
         return null;
@@ -299,9 +326,9 @@ async function runExport(uri?: vscode.Uri, options?: { fitToWidth?: boolean | nu
             },
             async () => {
                 if (options?.pdf) {
-                    return await exportToPdf(filePath, config, undefined, options?.landscape);
+                    return await exportToPdf(filePath, config, undefined, options?.landscape, text);
                 }
-                return await exportToHtml(filePath, config, undefined, options?.fitToWidth, options?.fitToWidthAlign);
+                return await exportToHtml(filePath, config, undefined, options?.fitToWidth, options?.fitToWidthAlign, text);
             }
         );
     } catch (err) {
@@ -500,6 +527,8 @@ export interface TestHooks {
     getReplacingBuiltin(): Promise<boolean>;
     /** The shared preview zoom level, whether its status bar item is shown, and its text. */
     getPreviewZoomStatus(): { zoom: number; shown: boolean; text: string };
+    /** The text width setting, whether the status bar item of the width of the text is shown, and its text. */
+    getPreviewTextWidthStatus(): { mode: 'fixed' | 'full'; shown: boolean; text: string };
 }
 
 /** One Reading View as {@link TestHooks.getEditorPreviews} reports it. */
@@ -602,6 +631,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     context.subscriptions.push(selectModeCmd);
     // Before the Reading Views register: one restored at startup builds its page with the level.
     initPreviewZoom(context, vscode.workspace.getConfiguration(CONFIG_SECTION).get<number>('previewZoom', DEFAULT_PREVIEW_ZOOM));
+    initPreviewTextWidth(context, resolvePreviewTextWidth(vscode.workspace.getConfiguration(CONFIG_SECTION).get<string>('previewTextWidth', DEFAULT_PREVIEW_TEXT_WIDTH)));
 
     registerReadingViews(context, { getConfig, handleOpenEvent, outputChannel: channel });
     context.subscriptions.push(
@@ -645,19 +675,21 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
      * Register an export command.
      *
      * @param id - Command ID.
-     * @param exportOptions - Options handed to the export (PDF, fit to width, orientation).
+     * @param exportOptions - Options handed to the export (PDF, fit to width, orientation), or a function
+     *   choosing them for the exported file when the command runs.
      * @param autoOpen - Whether to open the exported file in the default app.
      * @param showNotification - Notification shown after the export when not opened automatically.
      * @returns The command registration.
      */
     function registerExportCommand(
         id: string,
-        exportOptions: { fitToWidth?: boolean | number; fitToWidthAlign?: 'center' | 'left'; pdf?: boolean; landscape?: boolean } | undefined,
+        exportOptions: ExportOptions | undefined | ((filePath: string | null) => ExportOptions | undefined),
         autoOpen: boolean,
         showNotification?: (outputPath: string) => Thenable<void>
     ): vscode.Disposable {
         return vscode.commands.registerCommand(id, async (uri?: vscode.Uri) => {
-            const outputPath = await runExport(uri, exportOptions);
+            const options = typeof exportOptions === 'function' ? exportOptions(resolveExportTarget(uri).filePath) : exportOptions;
+            const outputPath = await runExport(uri, options);
             if (!outputPath) return;
             if (autoOpen) {
                 openInDefaultApp(outputPath);
@@ -706,6 +738,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     );
     const exportCurrentAndOpenCmd = registerExportCommand(
         'plantuml-markdown-preview.exportHtmlCurrentSettingsAndOpen', undefined, true
+    );
+    // Current Layout: the width of the text the preview, Reading View or revision preview showing the file has now.
+    const currentLayoutOptions = (filePath: string | null) =>
+        currentLayoutExportOptions(filePath ? getCurrentTextColumn(filePath) : undefined);
+    const exportCurrentLayoutCmd = registerExportCommand(
+        'plantuml-markdown-preview.exportHtmlCurrentLayout', currentLayoutOptions, false, notifyHtmlExported
+    );
+    const exportCurrentLayoutAndOpenCmd = registerExportCommand(
+        'plantuml-markdown-preview.exportHtmlCurrentLayoutAndOpen', currentLayoutOptions, true
     );
     const widthValues = [640, 768, 960, 1024, 1200, 1440] as const;
     const exportHtmlWidthCmds = widthValues.flatMap(w => [
@@ -780,6 +821,26 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     }
     const alignTableCellsTopCmd = registerTableVerticalAlignCommand('plantuml-markdown-preview.alignTableCellsTop', 'top');
     const alignTableCellsMiddleCmd = registerTableVerticalAlignCommand('plantuml-markdown-preview.alignTableCellsMiddle', 'middle');
+    /**
+     * Build a command that sets the previewTextWidth setting (Use Full Text Width and Use Fixed Text Width of the
+     * Markdown preview context menu), in the scope that currently decides it (a workspace value would hide a user
+     * value written underneath it).
+     */
+    function registerTextWidthCommand(id: string, width: PreviewTextWidth): vscode.Disposable {
+        return vscode.commands.registerCommand(id, async () => {
+            const cfg = vscode.workspace.getConfiguration(CONFIG_SECTION);
+            const inspect = cfg.inspect<string>('previewTextWidth');
+            const target = inspect?.workspaceValue !== undefined
+                ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+            try {
+                await cfg.update('previewTextWidth', width, target);
+            } catch (err) {
+                void vscode.window.showErrorMessage(vscode.l10n.t('[PlantUML Markdown Preview] {0}', (err as Error).message));
+            }
+        });
+    }
+    const useFullTextWidthCmd = registerTextWidthCommand('plantuml-markdown-preview.useFullTextWidth', 'full');
+    const useFixedTextWidthCmd = registerTextWidthCommand('plantuml-markdown-preview.useFixedTextWidth', 'fixed');
 
     /** Build a command that previews the active Markdown file at a fixed Git revision. */
     function registerRevisionPreviewCommand(id: string, revision: Revision): vscode.Disposable {
@@ -915,6 +976,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
                 else showNoticeError();
                 return;
             }
+            if (changeActiveRevisionTheme()) return;
             if (getD2PreviewPanel()?.active) {
                 void changeD2Theme();
             } else if (getMermaidPreviewPanel()?.active) {
@@ -930,6 +992,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     /** Dispatch a save/copy diagram command to the appropriate webview panel. */
     function handleDiagramCommand(action: 'save' | 'copy', format: 'png' | 'svg'): void {
         const msgType = action === 'copy' ? 'copyDiagram' : 'exportDiagram';
+        const revision = getActiveRevisionPreview();
+        if (revision) {
+            diagramAction(action, format, revision.panel);
+            return;
+        }
         const reading = getActiveReadingView();
         if (reading) {
             if (!reading.rendered) {
@@ -969,20 +1036,27 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
 
     /** Run bulk export for a given format. */
     async function runBulkExport(uri: vscode.Uri | undefined, format: 'svg' | 'png'): Promise<void> {
-        const filePath = resolveMarkdownPath(uri);
+        // A revision preview in front and no file given (its right-click menu, the Command Palette): its diagrams, named after the file it shows.
+        const revision = uri?.fsPath ? undefined : getActiveRevisionPreview();
+        const filePath = revision ? revision.filePath : resolveMarkdownPath(uri);
         if (!filePath) {
             showNoFileError(uri, vscode.l10n.t('No Markdown file is selected.'));
             return;
         }
         // The diagrams come from the Reading View in front when it shows the file,
         // from the preview otherwise.
-        const view = markdownViewShowing(getActiveReadingView(), filePath);
-        const panel = view ? view.panel() : previewManager.getPanel();
+        const view = revision ? undefined : markdownViewShowing(getActiveReadingView(), filePath);
+        const panel = revision ? revision.panel : view ? view.panel() : previewManager.getPanel();
         if (!panel) {
             vscode.window.showErrorMessage(vscode.l10n.t('No preview is open. Open a preview first.'));
             return;
         }
-        const renderedText = view ? view.getLastRenderedText() : previewManager.getLastRenderedText();
+        // The error page of a revision preview has no script to answer with the diagrams.
+        if (revision?.showsError) {
+            vscode.window.showErrorMessage(vscode.l10n.t('Export failed: {0}', vscode.l10n.t('No diagrams found in this file.')));
+            return;
+        }
+        const renderedText = revision ? revision.content : view ? view.getLastRenderedText() : previewManager.getLastRenderedText();
         if (renderedText !== null) handleExportEvent(renderedText, getConfig());
         try {
             const result = await vscode.window.withProgress(
@@ -1086,6 +1160,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
             lastKnownConfig = config;
 
             if (event.affectsConfiguration(`${CONFIG_SECTION}.previewZoom`)) applyPreviewZoomSetting(config.previewZoom);
+            if (event.affectsConfiguration(`${CONFIG_SECTION}.previewTextWidth`)) applyPreviewTextWidthSetting(config.previewTextWidth);
             previewManager.updateConfig(config);
             updatePumlConfig(config);
             updateMermaidConfig(config);
@@ -1149,11 +1224,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
             /** Nothing usable is right-clicked: say how to pick a diagram. */
             const noDiagram = () => vscode.window.showWarningMessage(vscode.l10n.t('No diagram selected. Right-click a diagram first.'));
             const noInclude = () => vscode.window.showInformationMessage(vscode.l10n.t('This diagram has no !include directives.'));
-            // Only a diagram right-clicked in the Markdown Reading View in front, or in the
-            // preview when no Reading View is in front.
+            // Only a diagram right-clicked in the revision preview or the Markdown Reading View in
+            // front, or in the preview when neither is in front.
             const ctx = getPendingDiagramContext();
+            const revision = getActiveRevisionPreview();
             const view = reading?.rendered && reading.view.kind === 'markdown' ? reading.view : null;
-            if (!ctx || (reading && !view) || !(view ?? previewManager).ownsPendingDiagram()) {
+            const owned = revision ? ctx?.owner === revision.id : !(reading && !view) && (view ?? previewManager).ownsPendingDiagram();
+            if (!ctx || !owned) {
                 noDiagram();
                 return;
             }
@@ -1162,10 +1239,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
                 noInclude();
                 return;
             }
-            const filePath = view ? view.filePath() : previewManager.getCurrentFilePath();
+            const filePath = revision ? revision.filePath : view ? view.filePath() : previewManager.getCurrentFilePath();
             // The diagram's number counts the diagrams of the text the view rendered, which is
-            // there even after the source tab is closed.
-            const text = view ? view.getLastRenderedText() : previewManager.getLastRenderedText();
+            // there even after the source tab is closed (the content at the revision for a revision preview).
+            const text = revision ? revision.content : view ? view.getLastRenderedText() : previewManager.getLastRenderedText();
             const block = text == null ? undefined : extractPlantUmlBlocks(text)[ctx.plantumlIndex];
             if (!filePath || !block) {
                 noDiagram();
@@ -1197,7 +1274,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
         }
     );
 
-    context.subscriptions.push(exportCmd, exportAndOpenCmd, exportCurrentCmd, exportCurrentAndOpenCmd, ...exportHtmlWidthCmds, exportHtmlFitLeftCmd, exportHtmlFitLeftAndOpenCmd, ...exportHtmlWidthLeftCmds, exportPdfCmd, exportPdfAndOpenCmd, exportPdfLandscapeCmd, exportPdfLandscapeAndOpenCmd, openExportSettingsCmd, showFrontMatterCmd, hideFrontMatterCmd, alignTableCellsTopCmd, alignTableCellsMiddleCmd, previewCmd, revisionHeadCmd, revisionStagedCmd, pumlPreviewCmd, mermaidPreviewCmd, d2PreviewCmd, changeThemeCmd, openViewerCmd, savePngCmd, saveSvgCmd, copyPngCmd, exportAllSvgCmd, exportAllPngCmd, goToIncludeCmd, openIncludeSourceCmd, includeContextTracker, editorTracker, configWatcher);
+    context.subscriptions.push(exportCmd, exportAndOpenCmd, exportCurrentCmd, exportCurrentAndOpenCmd, exportCurrentLayoutCmd, exportCurrentLayoutAndOpenCmd, ...exportHtmlWidthCmds, exportHtmlFitLeftCmd, exportHtmlFitLeftAndOpenCmd, ...exportHtmlWidthLeftCmds, exportPdfCmd, exportPdfAndOpenCmd, exportPdfLandscapeCmd, exportPdfLandscapeAndOpenCmd, openExportSettingsCmd, showFrontMatterCmd, hideFrontMatterCmd, alignTableCellsTopCmd, alignTableCellsMiddleCmd, useFullTextWidthCmd, useFixedTextWidthCmd, previewCmd, revisionHeadCmd, revisionStagedCmd, pumlPreviewCmd, mermaidPreviewCmd, d2PreviewCmd, changeThemeCmd, openViewerCmd, savePngCmd, saveSvgCmd, copyPngCmd, exportAllSvgCmd, exportAllPngCmd, goToIncludeCmd, openIncludeSourceCmd, includeContextTracker, editorTracker, configWatcher);
 
     // Start the local PlantUML server if local-server mode is selected.
     // prepareLocalServer() pre-creates the readyPromise so that any preview
@@ -1281,6 +1358,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
             getCanSwitchInPlace: () => canSwitchInPlace(),
             getReplacingBuiltin: () => isReplacingBuiltin(),
             getPreviewZoomStatus: () => getPreviewZoomStatus(),
+            getPreviewTextWidthStatus: () => getPreviewTextWidthStatus(),
         },
     };
 }
@@ -1441,6 +1519,7 @@ const builtInPreviewConfig: Config = {
     pdfScale: 100,
     pdfPaperSize: 'A4',
     previewZoom: DEFAULT_PREVIEW_ZOOM,
+    previewTextWidth: DEFAULT_PREVIEW_TEXT_WIDTH,
     plantumlIncludePath: '',
     d2Theme: 'Neutral Default',
     d2Layout: 'dagre',

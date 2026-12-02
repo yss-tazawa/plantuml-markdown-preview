@@ -28,6 +28,8 @@ import type { AdoptedPanel, MarkdownReadingView } from './reading-view.js';
 import { takeSourcePosition, takeSourceMovedByReadingView } from './reading-view-position.js';
 import { LOADING_OVERLAY_ID } from './loading-overlay.js';
 import { trackZoomPanel, handleZoomChanged, getPreviewZoom, postPreviewZoom } from './preview-zoom.js';
+import { trackTextWidthPanel, handleTextColumnChanged, getPreviewTextWidth, postPreviewTextWidth } from './preview-text-width.js';
+import type { PreviewTextWidth } from './config.js';
 
 /** Config keys that affect &lt;head&gt; content and require a full HTML reload. */
 const HEAD_KEYS = new Set(['allowLocalImages', 'allowHttpImages', 'mermaidScale', 'enableMath', 'tableVerticalAlign']);
@@ -36,14 +38,23 @@ const HEAD_KEYS = new Set(['allowLocalImages', 'allowHttpImages', 'mermaidScale'
 type SyncMaster = 'none' | 'editor' | 'preview';
 
 /** Timeout (ms) for auto-resetting syncMaster to 'none'. Shared with scroll-sync.ts. */
-const SYNC_MASTER_TIMEOUT_MS = 300;
+export const SYNC_MASTER_TIMEOUT_MS = 300;
 
 
 /** Property keys that affect rendering output. */
 export const RENDER_KEYS = ['plantumlJarPath', 'javaPath', 'dotPath', 'plantumlTheme', 'plantumlScale', 'previewTheme', 'allowLocalImages', 'allowHttpImages', 'mode', 'plantumlServerUrl', 'plantumlLocalServerPort', 'mermaidTheme', 'mermaidScale', 'enableMath', 'tableVerticalAlign', 'showFrontMatter', 'plantumlIncludePath', 'd2Theme', 'd2Layout', 'd2Scale'] as const;
 
-/** Source of preview ids; each PreviewManager takes the next one. */
+/** Source of preview ids; each PreviewManager and each revision preview takes the next one. */
 let previewIdSeq = 0;
+
+/**
+ * Take the next preview id, which owns the diagram viewers opened from that preview.
+ *
+ * @returns The id.
+ */
+export function nextPreviewId(): number {
+    return ++previewIdSeq;
+}
 
 // =====================================================================
 // PreviewManager class
@@ -61,7 +72,7 @@ export class PreviewManager implements vscode.Disposable {
     // -- injected dependencies ----------------------------------------
     private readonly outputChannel: vscode.OutputChannel;
     /** Identifies this preview to the diagram viewers it opens. */
-    private readonly id = ++previewIdSeq;
+    private readonly id = nextPreviewId();
     /** True when the panel was handed over by VS Code rather than created here. */
     private readonly adopted: boolean;
 
@@ -79,6 +90,8 @@ export class PreviewManager implements vscode.Disposable {
     private viewStateDisposable: vscode.Disposable | null = null;
     /** Keeps the panel among the webviews that follow the shared zoom level. */
     private zoomTracking: vscode.Disposable | null = null;
+    /** Keeps the panel among the webviews that follow the text width setting and report their column. */
+    private textWidthTracking: vscode.Disposable | null = null;
 
     // -- timers / async -----------------------------------------------
     private debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -114,6 +127,8 @@ export class PreviewManager implements vscode.Disposable {
     private pageSeq = 0;
     /** Zoom (%) the page last assigned to `webview.html` was built with. */
     private pageZoom = 100;
+    /** Text width setting the page last assigned to `webview.html` was built with. */
+    private pageTextWidth: PreviewTextWidth = 'fixed';
     private enableDiagramViewer = true;
 
     // -- include tracking ---------------------------------------------
@@ -340,6 +355,7 @@ export class PreviewManager implements vscode.Disposable {
             if (this.disposeDisposable) { this.disposeDisposable.dispose(); this.disposeDisposable = null; }
             if (this.viewStateDisposable) { this.viewStateDisposable.dispose(); this.viewStateDisposable = null; }
             if (this.zoomTracking) { this.zoomTracking.dispose(); this.zoomTracking = null; }
+            if (this.textWidthTracking) { this.textWidthTracking.dispose(); this.textWidthTracking = null; }
         }
         if (this.messageDisposable) { this.messageDisposable.dispose(); this.messageDisposable = null; }
         if (this.saveDisposable) { this.saveDisposable.dispose(); this.saveDisposable = null; }
@@ -502,6 +518,8 @@ export class PreviewManager implements vscode.Disposable {
                 this.handleWebviewReady(message.token);
             } else if (message.type === 'zoomChanged') {
                 if (this.panel) handleZoomChanged(this.panel, message.zoom);
+            } else if (message.type === 'textColumnChanged') {
+                if (this.panel) handleTextColumnChanged(this.panel, message.column, message.width);
             } else if (message.type === 'mermaidLoadFailed') {
                 this.outputChannel.appendLine(`[preview] Could not load the Mermaid library for ${this.currentFilePath ?? 'the page'}`);
                 // A body update keeps the page without the library: the next reload builds a new page.
@@ -541,6 +559,8 @@ export class PreviewManager implements vscode.Disposable {
         if (this.pageToken === null || token !== this.pageToken) return;
         // The page shows the zoom it was built with; the level may have changed since.
         if (this.panel && getPreviewZoom() !== this.pageZoom) postPreviewZoom(this.panel);
+        // The same for the text width setting.
+        if (this.panel && getPreviewTextWidth() !== this.pageTextWidth) postPreviewTextWidth(this.panel, true);
         if (!this.webviewLoaded) { this.webviewLoaded = true; return; }
         // A full rebuild is in progress, or deferred until the panel is shown
         // (pendingShowRender); the page it assigns brings the current state.
@@ -932,6 +952,8 @@ export class PreviewManager implements vscode.Disposable {
                     hideBodyInitially: this.lastScrollLine > 0 || this.lastAtBottom,
                     loadingText: startsLoading ? vscode.l10n.t('Rendering...') : undefined,
                     previewZoom: getPreviewZoom(),
+                    previewTextWidth: getPreviewTextWidth(),
+                    textWidthFullLabel: vscode.l10n.t('Full'),
                 };
 
                 const html = await renderHtmlAsync(text, this.makeTitle(), this.lastConfig, renderOptions, signal);
@@ -948,6 +970,7 @@ export class PreviewManager implements vscode.Disposable {
                 }
                 this.setWebviewHtml(finalHtml, pageToken);
                 this.pageZoom = renderOptions.previewZoom;
+                this.pageTextWidth = renderOptions.previewTextWidth;
                 this.lastRenderedHtml = finalHtml;
                 this.initialHtmlSet = true;
                 this.initialHtmlHadMermaid = finalHtml.includes('__renderMermaid');
@@ -1238,6 +1261,8 @@ export class PreviewManager implements vscode.Disposable {
         this.disposeDisposable = this.panel.onDidDispose(() => this.adopted ? this.dispose() : this.resetState());
         if (this.zoomTracking) { this.zoomTracking.dispose(); this.zoomTracking = null; }
         this.zoomTracking = trackZoomPanel(this.panel);
+        if (this.textWidthTracking) { this.textWidthTracking.dispose(); this.textWidthTracking = null; }
+        this.textWidthTracking = trackTextWidthPanel(this.panel, () => this.currentFilePath);
         this.viewStateDisposable = this.panel.onDidChangeViewState(() => {
             if (!this.panel) return;
             if (!this.panel.visible) {
@@ -1410,57 +1435,7 @@ export class PreviewManager implements vscode.Disposable {
     /** Show a theme QuickPick and apply the selected theme. */
     async changeTheme(): Promise<void> {
         if (!this.panel) return;
-
-        const currentPreviewTheme = this.lastConfig ? this.lastConfig.previewTheme : 'github-light';
-        const currentPlantumlTheme = this.lastConfig ? this.lastConfig.plantumlTheme : 'default';
-        const currentMermaidTheme = this.lastConfig ? this.lastConfig.mermaidTheme : 'default';
-        const currentD2Theme = this.lastConfig ? this.lastConfig.d2Theme : 'Neutral Default';
-
-        const plantumlThemes = await vscode.window.withProgress(
-            { location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Fetching PlantUML theme list...') },
-            () => listThemesAsync(this.lastConfig || { plantumlJarPath: '', javaPath: 'java', plantumlIncludePath: '' })
-        );
-        if (!this.panel) return;
-
-        const items = [
-            { label: vscode.l10n.t('Preview Theme (Follow VS Code Color Theme)'), kind: vscode.QuickPickItemKind.Separator },
-            ...buildThemeItems(VSCODE_THEME_KEYS, 'preview' as const, currentPreviewTheme),
-            { label: vscode.l10n.t('Preview Theme (Light)'), kind: vscode.QuickPickItemKind.Separator },
-            ...buildThemeItems(LIGHT_THEME_KEYS, 'preview' as const, currentPreviewTheme),
-            { label: vscode.l10n.t('Preview Theme (Dark)'), kind: vscode.QuickPickItemKind.Separator },
-            ...buildThemeItems(DARK_THEME_KEYS, 'preview' as const, currentPreviewTheme),
-            { label: vscode.l10n.t('PlantUML Theme'), kind: vscode.QuickPickItemKind.Separator },
-            ...buildThemeItems(['default', ...plantumlThemes], 'plantuml' as const, currentPlantumlTheme),
-            { label: vscode.l10n.t('Mermaid Theme'), kind: vscode.QuickPickItemKind.Separator },
-            ...buildThemeItems([...MERMAID_THEME_KEYS], 'mermaid' as const, currentMermaidTheme),
-            { label: vscode.l10n.t('D2 Theme'), kind: vscode.QuickPickItemKind.Separator },
-            ...buildThemeItems([...D2_THEME_KEYS], 'd2' as const, currentD2Theme),
-        ];
-
-        const selected = await showThemeQuickPick(items, vscode.l10n.t('Select theme'), 'preview', currentPreviewTheme);
-        if (!this.panel) return;
-
-        if (!selected || !('category' in selected)) return;
-
-        const cfg = vscode.workspace.getConfiguration(CONFIG_SECTION);
-
-        try {
-            if (selected.category === 'preview') {
-                if (selected.themeKey === currentPreviewTheme) return;
-                await cfg.update('previewTheme', selected.themeKey, vscode.ConfigurationTarget.Global);
-            } else if (selected.category === 'plantuml') {
-                if (selected.themeKey === currentPlantumlTheme) return;
-                await cfg.update('plantumlTheme', selected.themeKey, vscode.ConfigurationTarget.Global);
-            } else if (selected.category === 'mermaid') {
-                if (selected.themeKey === currentMermaidTheme) return;
-                await cfg.update('mermaidTheme', selected.themeKey, vscode.ConfigurationTarget.Global);
-            } else if (selected.category === 'd2') {
-                if (selected.themeKey === currentD2Theme) return;
-                await cfg.update('d2Theme', selected.themeKey, vscode.ConfigurationTarget.Global);
-            }
-        } catch (err) {
-            vscode.window.showErrorMessage(vscode.l10n.t('[PlantUML Markdown Preview] {0}', (err as Error).message));
-        }
+        await changeMarkdownTheme(this.lastConfig, () => !!this.panel);
     }
 
     /**
@@ -1506,4 +1481,64 @@ export function createMarkdownReadingView(adopted: AdoptedPanel, config: Config,
         dispatchWebviewMessage: (message) => manager.dispatchWebviewMessageForTest(message),
         dispose: () => manager.dispose(),
     };
+}
+
+/**
+ * Show a theme QuickPick and apply the selected theme (the preview, a Reading View or a
+ * revision preview in front).
+ *
+ * @param lastConfig - Settings the view last rendered with, or null.
+ * @param isOpen - Whether the view is still open; a view closed meanwhile applies nothing.
+ */
+export async function changeMarkdownTheme(lastConfig: Config | null, isOpen: () => boolean): Promise<void> {
+    const currentPreviewTheme = lastConfig ? lastConfig.previewTheme : 'github-light';
+    const currentPlantumlTheme = lastConfig ? lastConfig.plantumlTheme : 'default';
+    const currentMermaidTheme = lastConfig ? lastConfig.mermaidTheme : 'default';
+    const currentD2Theme = lastConfig ? lastConfig.d2Theme : 'Neutral Default';
+
+    const plantumlThemes = await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Fetching PlantUML theme list...') },
+        () => listThemesAsync(lastConfig || { plantumlJarPath: '', javaPath: 'java', plantumlIncludePath: '' })
+    );
+    if (!isOpen()) return;
+
+    const items = [
+        { label: vscode.l10n.t('Preview Theme (Follow VS Code Color Theme)'), kind: vscode.QuickPickItemKind.Separator },
+        ...buildThemeItems(VSCODE_THEME_KEYS, 'preview' as const, currentPreviewTheme),
+        { label: vscode.l10n.t('Preview Theme (Light)'), kind: vscode.QuickPickItemKind.Separator },
+        ...buildThemeItems(LIGHT_THEME_KEYS, 'preview' as const, currentPreviewTheme),
+        { label: vscode.l10n.t('Preview Theme (Dark)'), kind: vscode.QuickPickItemKind.Separator },
+        ...buildThemeItems(DARK_THEME_KEYS, 'preview' as const, currentPreviewTheme),
+        { label: vscode.l10n.t('PlantUML Theme'), kind: vscode.QuickPickItemKind.Separator },
+        ...buildThemeItems(['default', ...plantumlThemes], 'plantuml' as const, currentPlantumlTheme),
+        { label: vscode.l10n.t('Mermaid Theme'), kind: vscode.QuickPickItemKind.Separator },
+        ...buildThemeItems([...MERMAID_THEME_KEYS], 'mermaid' as const, currentMermaidTheme),
+        { label: vscode.l10n.t('D2 Theme'), kind: vscode.QuickPickItemKind.Separator },
+        ...buildThemeItems([...D2_THEME_KEYS], 'd2' as const, currentD2Theme),
+    ];
+
+    const selected = await showThemeQuickPick(items, vscode.l10n.t('Select theme'), 'preview', currentPreviewTheme);
+    if (!isOpen()) return;
+
+    if (!selected || !('category' in selected)) return;
+
+    const cfg = vscode.workspace.getConfiguration(CONFIG_SECTION);
+
+    try {
+        if (selected.category === 'preview') {
+            if (selected.themeKey === currentPreviewTheme) return;
+            await cfg.update('previewTheme', selected.themeKey, vscode.ConfigurationTarget.Global);
+        } else if (selected.category === 'plantuml') {
+            if (selected.themeKey === currentPlantumlTheme) return;
+            await cfg.update('plantumlTheme', selected.themeKey, vscode.ConfigurationTarget.Global);
+        } else if (selected.category === 'mermaid') {
+            if (selected.themeKey === currentMermaidTheme) return;
+            await cfg.update('mermaidTheme', selected.themeKey, vscode.ConfigurationTarget.Global);
+        } else if (selected.category === 'd2') {
+            if (selected.themeKey === currentD2Theme) return;
+            await cfg.update('d2Theme', selected.themeKey, vscode.ConfigurationTarget.Global);
+        }
+    } catch (err) {
+        vscode.window.showErrorMessage(vscode.l10n.t('[PlantUML Markdown Preview] {0}', (err as Error).message));
+    }
 }

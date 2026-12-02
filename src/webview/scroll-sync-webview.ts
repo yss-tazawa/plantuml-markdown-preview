@@ -15,6 +15,11 @@
 
 import { LOADING_OVERLAY_ID, loadingOverlayHtml } from '../loading-overlay.js';
 import { stepPreviewZoom, accumulateWheelZoom, snapPreviewZoom, DEFAULT_PREVIEW_ZOOM } from '../preview-zoom-levels.js';
+import {
+    createTextColumnWatch, textWidthValue, PREVIEW_ZOOM_VAR, TEXT_COLUMN_ATTR, TEXT_COLUMN_SCRIPT_ID, TEXT_COLUMN_VAR,
+    type TextColumn, type TextColumnBadge, type TextColumnCause,
+} from '../text-column.js';
+import type { PreviewTextWidth } from '../config.js';
 import { scrollIntoViewWithTopGap } from './jump-top-gap.js';
 import { refreshTableScroll } from './table-scroll-hint.js';
 
@@ -401,6 +406,15 @@ interface Anchor {
         const line = anc ? pixelToLine(anc, window.scrollY + window.innerHeight / 2) : -1;
         container.style.zoom = next === 100 ? '' : String(next / 100);
         currentZoom = next;
+        // The side padding follows the zoom, and the text column is chosen again for it; the
+        // line kept in place below is the one for both changes.
+        if (next === 100) document.documentElement.style.removeProperty(PREVIEW_ZOOM_VAR);
+        else document.documentElement.style.setProperty(PREVIEW_ZOOM_VAR, String(next / 100));
+        if (textColumnWatch && textWidthMode) {
+            textColumnWatch.measure(textWidthMode, window.innerWidth, next, 'zoom');
+            writeTextColumn(textColumnWatch.current());
+            reportTextColumn();
+        }
         // A style change is not a childList mutation: the observer keeps the old anchors.
         anchors = null;
         // The initial restore runs after this and measures the zoomed layout itself.
@@ -409,6 +423,137 @@ interface Anchor {
         if (line >= 0) scrollToSourceLine(line, lastMaxTopLine, atBottom, true);
         return true;
     }
+
+    // --- Text column ---
+
+    /** The `<head>` script that set the first column (buildHtml); null on a page without a text column. */
+    const textColumnScript = document.getElementById(TEXT_COLUMN_SCRIPT_ID);
+    /** The `previewTextWidth` setting, or null on a page without a text column. */
+    let textWidthMode: PreviewTextWidth | null = !textColumnScript ? null
+        : textColumnScript.dataset.mode === 'full' ? 'full' : 'fixed';
+    /** Text the width badge shows for full width. */
+    const FULL_WIDTH_LABEL = textColumnScript?.dataset.fullLabel ?? '';
+    /** The column and width last posted with textColumnChanged. */
+    let reportedTextColumn = '';
+    /** The width badge on show, or null. */
+    let textColumnBadgeEl: HTMLElement | null = null;
+
+    /**
+     * Read the column the `<head>` script set on `<html>`.
+     * @returns The step, or `full` when none is set.
+     */
+    function readInitialTextColumn(): TextColumn {
+        const step = Number(document.documentElement.getAttribute(TEXT_COLUMN_ATTR));
+        return step > 0 ? step : 'full';
+    }
+
+    /**
+     * Set the column on `<html>` for the current zoom: the step and its on-screen width,
+     * or neither for full width.
+     * @param column - The column.
+     * @returns True when the attribute or the width changed.
+     */
+    function writeTextColumn(column: TextColumn): boolean {
+        const root = document.documentElement;
+        const before = root.getAttribute(TEXT_COLUMN_ATTR) + '|' + root.style.getPropertyValue(TEXT_COLUMN_VAR);
+        if (typeof column === 'number') {
+            root.setAttribute(TEXT_COLUMN_ATTR, String(column));
+            root.style.setProperty(TEXT_COLUMN_VAR, column * currentZoom / 100 + 'px');
+        } else {
+            root.removeAttribute(TEXT_COLUMN_ATTR);
+            root.style.removeProperty(TEXT_COLUMN_VAR);
+        }
+        return root.getAttribute(TEXT_COLUMN_ATTR) + '|' + root.style.getPropertyValue(TEXT_COLUMN_VAR) !== before;
+    }
+
+    /**
+     * Set the column and keep the source line at the top of the view there. At the top, and
+     * before the initial restore (which measures the new layout itself), the view stays.
+     * The editor is not scrolled.
+     * @param column - The column.
+     */
+    function setTextColumnKeepingTop(column: TextColumn): void {
+        const anc = window.scrollY === 0 || initialRestorePending ? null : ensureAnchors(lastMaxTopLine);
+        const line = anc ? pixelToLine(anc, window.scrollY) : -1;
+        if (!writeTextColumn(column)) return;
+        // A style change is not a childList mutation: the observer keeps the old anchors.
+        anchors = null;
+        if (line < 0) return;
+        const next = ensureAnchors(lastMaxTopLine);
+        if (!next) return;
+        setSyncMaster('editor');
+        if (smoothScrollTimer) { clearTimeout(smoothScrollTimer); smoothScrollTimer = null; }
+        expectingScrollEvent = true;
+        window.scrollTo({ top: Math.round(lineToPixel(next, line)), behavior: 'instant' });
+        requestAnimationFrame(function () { expectingScrollEvent = false; });
+        // A body update and a settled image put this line back in the middle of the view.
+        lastSentLine = Math.round(pixelToLine(next, window.scrollY + window.innerHeight / 2));
+    }
+
+    /**
+     * Show the width badge in the middle of the view, outside #preview-content (no zoom),
+     * or remove it.
+     * @param badge - The badge, or null to remove it.
+     */
+    function showTextColumnBadge(badge: TextColumnBadge | null): void {
+        if (!badge) {
+            if (textColumnBadgeEl) { textColumnBadgeEl.remove(); textColumnBadgeEl = null; }
+            return;
+        }
+        if (!textColumnBadgeEl) {
+            textColumnBadgeEl = document.createElement('div');
+            textColumnBadgeEl.className = 'pmp-text-column-badge';
+            textColumnBadgeEl.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(textColumnBadgeEl);
+        }
+        textColumnBadgeEl.classList.toggle('pmp-text-column-badge-leaving', !badge.visible);
+        const value = document.createElement('div');
+        value.className = 'pmp-text-column-badge-value';
+        if (typeof badge.column === 'number') {
+            const unit = document.createElement('span');
+            unit.className = 'pmp-text-column-badge-unit';
+            unit.textContent = ' px';
+            value.append(String(badge.column), unit);
+        } else {
+            value.textContent = FULL_WIDTH_LABEL;
+        }
+        const dimension = document.createElement('div');
+        dimension.className = 'pmp-text-column-badge-dimension';
+        for (const part of ['tick', 'arrow-left', 'line', 'arrow-right', 'tick']) {
+            const span = document.createElement('span');
+            span.className = 'pmp-text-column-badge-' + part;
+            dimension.appendChild(span);
+        }
+        textColumnBadgeEl.replaceChildren(value, dimension);
+    }
+
+    /** Post the column and the width of the text (textWidthValue) when either changed. */
+    function reportTextColumn(): void {
+        if (!textColumnWatch || !(window.innerWidth > 0)) return;
+        const current = textColumnWatch.current();
+        const column = typeof current === 'number' ? current : 'full';
+        const width = textWidthValue(current, document.documentElement.clientWidth, currentZoom);
+        const key = column + '|' + width;
+        if (key === reportedTextColumn) return;
+        reportedTextColumn = key;
+        vscode.postMessage({ type: 'textColumnChanged', column: column, width: width });
+    }
+
+    /**
+     * Choose the column again and report it.
+     * @param cause - Why it is chosen again.
+     */
+    function measureTextColumn(cause: TextColumnCause): void {
+        if (!textColumnWatch || !textWidthMode) return;
+        textColumnWatch.measure(textWidthMode, window.innerWidth, currentZoom, cause);
+        reportTextColumn();
+    }
+
+    /** Follows the column of a page with one; applyZoom sets the column itself. */
+    const textColumnWatch = textWidthMode === null ? null : createTextColumnWatch({
+        apply: function (column, cause) { if (cause !== 'zoom') setTextColumnKeepingTop(column); },
+        badge: showTextColumnBadge,
+    }, readInitialTextColumn());
 
     /**
      * Export all diagrams from the preview as SVG or PNG.
@@ -782,15 +927,22 @@ interface Anchor {
             exportAllDiagramsFromWebview(message.format);
         } else if (message && message.type === 'setZoom' && typeof message.zoom === 'number') {
             applyZoom(message.zoom);
+        } else if (message && message.type === 'setTextWidth' && (message.mode === 'fixed' || message.mode === 'full')) {
+            if (textColumnWatch && message.mode !== textWidthMode) {
+                textWidthMode = message.mode;
+                measureTextColumn(message.loaded === true ? 'loaded' : 'setting');
+            }
         } else if (message && message.type === 'reportScrollPosition') {
             // Observation point for integration tests: where the view stands, in source
-            // lines (what the scroll sync works from), and the zoom.
+            // lines (what the scroll sync works from), the zoom, and the text column.
             const anc = ensureAnchors(lastMaxTopLine);
             vscode.postMessage({
                 type: 'scrollPosition',
                 line: anc ? pixelToLine(anc, window.scrollY + window.innerHeight / 2) : null,
+                topLine: anc ? pixelToLine(anc, window.scrollY) : null,
                 atBottom: window.scrollY + window.innerHeight >= document.body.scrollHeight - 2,
                 zoom: currentZoom,
+                textColumn: textColumnWatch ? textColumnWatch.current() : null,
             });
         }
     });
@@ -834,6 +986,27 @@ interface Anchor {
             if (syncMaster !== 'editor') previewSyncSource();
         }, 50);
     }, { passive: true });
+
+    /** Choose the text column again when the preview's width changes, and report the width of
+     *  the text, which also changes when a vertical scrollbar shows or hides. Written in the
+     *  next frame: writing in the notification raises ResizeObserver's loop error. */
+    if (textColumnWatch && typeof ResizeObserver !== 'undefined') {
+        let textColumnFrame = 0;
+        const textColumnObserver = new ResizeObserver(function () {
+            if (textColumnFrame !== 0) return;
+            textColumnFrame = requestAnimationFrame(function () {
+                textColumnFrame = 0;
+                // The text wraps at other places in a new width: the anchors are measured again.
+                anchors = null;
+                measureTextColumn('resize');
+            });
+        });
+        textColumnObserver.observe(document.documentElement);
+        window.addEventListener('unload', function () { textColumnObserver.disconnect(); });
+    }
+    // The page's first measurement (no badge). It changes the column the <head> script set
+    // only when the window's width changed since, and reports the column to the extension.
+    measureTextColumn('resize');
 
     /** Invalidate the anchor cache when DOM content changes (e.g. re-render, theme swap). */
     const observer = new MutationObserver(function () { anchors = null; });

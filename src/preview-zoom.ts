@@ -1,7 +1,7 @@
 /**
  * @module preview-zoom
- * @description The one zoom level shared by the Markdown preview and every Markdown
- * Reading View.
+ * @description The one zoom level shared by the Markdown preview, every Markdown
+ * Reading View and every revision preview.
  *
  * Key behaviors:
  * - Holds the level; the setting `previewZoom` stores it
@@ -24,7 +24,7 @@ const WRITE_DELAY_MS = 500;
 
 /** The current level (%). */
 let level = DEFAULT_PREVIEW_ZOOM;
-/** Panels of the preview and the Markdown Reading Views that draw a file. */
+/** Panels of the preview, the Markdown Reading Views that draw a file and the revision previews. */
 const panels = new Set<vscode.WebviewPanel>();
 /** Status bar item showing the level; null before {@link initPreviewZoom}. */
 let statusItem: vscode.StatusBarItem | null = null;
@@ -74,7 +74,7 @@ export function getPreviewZoom(): number {
 }
 
 /**
- * Track the panel of the preview or of a Markdown Reading View: it receives level
+ * Track the panel of the preview, of a Markdown Reading View or of a revision preview: it receives level
  * changes, and while it is visible the status bar shows the level.
  *
  * @param panel - The panel.

@@ -126,5 +126,7 @@
   "The diagram is not rendered, so it cannot be saved or copied.": "다이어그램이 렌더링되지 않아 저장하거나 복사할 수 없습니다.",
   "Failed to save diagram as PNG": "다이어그램을 PNG로 저장하지 못했습니다",
   "Preview Zoom": "미리보기 확대/축소",
-  "Select preview zoom": "미리보기 확대/축소 선택"
+  "Select preview zoom": "미리보기 확대/축소 선택",
+  "Text Width": "본문 너비",
+  "Full": "전체"
 }

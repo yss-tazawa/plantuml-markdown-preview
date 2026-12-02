@@ -176,7 +176,7 @@ The status bar shows the current rendering mode (Fast / Secure / Easy) and, in F
 - **One-click mode switch** — click the status bar item to pick a mode from a Quick Pick, without opening Settings.
 - **Also in the Command Palette** — the **Select Rendering Mode** command does the same.
 
-While a Markdown preview or Reading View is visible, the status bar also shows the preview zoom level. Click it to pick another level.
+While a Markdown preview, Reading View, or Git revision preview is visible, the status bar also shows the preview zoom level. Click it to pick another level. To its left, it shows the width of the text in the preview (e.g. `1200 px`).
 
 ### HTML Export
 
@@ -209,7 +209,8 @@ Export all diagrams from a Markdown file as individual PNG or SVG files.
 
 - **Go to top / Go to bottom** — buttons in the top-right corner of the preview take you there in one click.
 - **Table of Contents sidebar** — click the TOC button to list all headings, then click one to jump to it.
-- **Zoom** — `Ctrl`+mouse wheel (`Cmd`+mouse wheel on Mac) zooms the preview and Reading View from 50% to 200%; one level applies to all of them and is kept across restarts.
+- **Zoom** — `Ctrl`+mouse wheel (`Cmd`+mouse wheel on Mac) zooms the preview, Reading View, and Git revision preview from 50% to 200%; one level applies to all of them and is kept across restarts.
+- **Text width** — the text of the preview, Reading View, and Git revision preview is centered at a fixed width: the widest HTML export width (640px to 1440px) that fits the preview, or the full width below 640px and from 1680px (at 100% zoom). When the width changes, the new width shows for a moment in the middle of the preview. Right-click the preview → **Use Full Text Width** to let the text span the full width.
 
 ### Diagram Viewer
 
@@ -547,7 +548,7 @@ Render a Markdown file as it was at a Git revision, beside the preview of your c
 - **Context menu** — right-click a Markdown file in the Explorer or editor → **PlantUML Markdown Preview** → **Open Preview of HEAD Revision to Side** / **Open Preview of Staged Revision to Side**.
 - **Command Palette** — run `PlantUML Markdown Preview: Open Preview of HEAD Revision to Side` / `Open Preview of Staged Revision to Side`.
 
-Open your normal preview first, then the revision preview: the two panels sit side by side. The revision panel does not update as you edit, but it updates when the settings change, and when HEAD or the staged version changes.
+Open your normal preview first, then the revision preview: the two panels sit side by side. The revision panel does not update as you edit, but it updates when the settings change, and when HEAD or the staged version changes. Its right-click menu and title bar offer the same commands as the preview: open a diagram in the Diagram Viewer, save or copy it as PNG / SVG, export all diagrams, open an included file, export the content shown to HTML or PDF (to the same file as the export of the current version), and change the theme.
 
 ### Export to HTML
 
@@ -558,7 +559,7 @@ The submenu offers these width options:
 
 | Option | Description |
 | ------ | ----------- |
-| Current Settings | Export with the current configuration (no full-width CSS) |
+| Current Layout | Export at the width of the text in the preview, Reading View, or Git revision preview showing the file: the same fixed width, centered, or Full. When none shows the file, export with the current settings (no full-width CSS) |
 | Full | Viewport-width body anchored to the left; diagrams shrink only if they overflow, and wide tables wrap to fit |
 | 640px – 1440px | Fixed body width in pixels, centered |
 | 640px – 1440px (Left-Aligned) | Fixed width, left-aligned |
@@ -596,6 +597,7 @@ A save dialog lets you name the output folder (default: `{filename}_diagrams`). 
 - **Reload** — click the ↻ button to refresh the preview and clear its caches.
 - **Table of Contents** — click the TOC button in the top-right corner of the preview to list all headings, then click one to jump to it.
 - **Zoom** — hold `Ctrl` (`Cmd` on Mac) and turn the mouse wheel over the preview, or click the zoom level in the status bar and pick a level; HTML and PDF export are not affected.
+- **Text width** — right-click the preview → **Use Full Text Width** or **Use Fixed Text Width**; PDF export is not affected.
 
 ### Change Theme
 
@@ -831,7 +833,8 @@ All settings use the `plantumlMarkdownPreview.` prefix.
 | `allowLocalImages` | `"mode-default"` | Resolve relative image paths (e.g. `![](./image.png)`) in the preview. `"mode-default"` uses the mode preset (Fast: on, Secure: off, Easy: on). `"on"` / `"off"` to override. |
 | `allowHttpImages` | `false` | Allow loading images over HTTP (unencrypted) in the preview. Useful for intranet or local development servers. |
 | `previewTheme` | `"github-light"` | Preview theme (see [Themes](#themes)) |
-| `previewZoom` | `100` | Zoom (%) of the Markdown preview and Reading View, one level for all of them. 50 to 200 in steps of 5. Can also be changed with `Ctrl`+mouse wheel (`Cmd`+mouse wheel on Mac) or from the status bar. Does not affect HTML or PDF export. |
+| `previewZoom` | `100` | Zoom (%) of the Markdown preview, Reading View, and Git revision preview, one level for all of them. 50 to 200 in steps of 5. Can also be changed with `Ctrl`+mouse wheel (`Cmd`+mouse wheel on Mac) or from the status bar. Does not affect HTML or PDF export. |
+| `previewTextWidth` | `"fixed"` | Width of the text in the Markdown preview, Reading View, and Git revision preview. `"fixed"` (default) centers the text at the widest HTML export width (640px to 1440px) that fits the preview, and spans the full width below 640px and from 1680px (at 100% zoom). `"full"` always spans the full width of the preview. The right-click menus of the Markdown preview, Reading View, and Git revision preview and the Command Palette also switch it: **Use Full Text Width** is shown while it is `"fixed"`, and **Use Fixed Text Width** while it is `"full"`. Does not affect PDF export. |
 | `plantumlTheme` | `"default"` | PlantUML diagram theme. `"default"` applies no theme. Other values (e.g. `"cyborg"`, `"mars"`) are passed as `-theme` to PlantUML CLI or injected as `!theme` directive in Easy mode. |
 | `mermaidTheme` | `"default"` | Mermaid diagram theme: `"default"`, `"dark"`, `"forest"`, `"neutral"`, or `"base"`. |
 | `plantumlScale` | `"100%"` | PlantUML diagram scale. `"auto"` shrinks diagrams that are wider than the preview. A percentage (70%–120%) renders at that fraction of natural size. |

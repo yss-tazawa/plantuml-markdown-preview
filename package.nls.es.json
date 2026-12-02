@@ -12,6 +12,8 @@
   "command.exportHtmlAndOpen.title": "Exportar como HTML y abrir",
   "command.exportHtmlCurrentSettings.title": "Configuración actual",
   "command.exportHtmlCurrentSettingsAndOpen.title": "Configuración actual",
+  "command.exportHtmlCurrentLayout.title": "Diseño actual",
+  "command.exportHtmlCurrentLayoutAndOpen.title": "Diseño actual",
   "command.exportHtmlWidth640.title": "640px",
   "command.exportHtmlWidth640AndOpen.title": "640px",
   "command.exportHtmlWidth768.title": "768px",
@@ -59,6 +61,8 @@
   "command.hideFrontMatter.title": "Ocultar front matter",
   "command.alignTableCellsTop.title": "Alinear celdas de tablas arriba",
   "command.alignTableCellsMiddle.title": "Alinear celdas de tablas en el medio",
+  "command.useFullTextWidth.title": "Mostrar el texto a ancho completo",
+  "command.useFixedTextWidth.title": "Mostrar el texto a ancho fijo",
   "command.goToIncludeFile.title": "Ir al archivo include",
   "command.openIncludeSource.title": "Abrir archivo de origen include",
   "command.reopenAsSource.title": "Cambiar al código fuente",
@@ -201,5 +205,8 @@
   "configuration.enableDiagramViewer.description": "Activar clic derecho en un diagrama de la vista previa para abrirlo en un visor de pan y zoom. (Requiere reabrir la vista previa)",
   "configuration.retainPreviewContext.description": "Retener el contenido de la vista previa cuando la pestaña está oculta. Evita el re-renderizado al cambiar de pestaña, pero usa más memoria. Para aplicar un cambio, cierra y vuelve a abrir la vista previa. Para la vista de lectura, reinicia VS Code o recarga la ventana.",
   "configuration.useAsDefaultPreview.description": "Abrir esta extensión con los botones, los elementos del menú contextual y los atajos estándar de vista previa de Markdown de VS Code (Ctrl+Shift+V / Ctrl+K V). Antes de VS Code 1.119, solo con los atajos. Predeterminado: true",
-  "configuration.previewZoom.description": "Zoom (%) de la vista previa de Markdown y de la vista de lectura, un único nivel para todas. También se puede cambiar con Ctrl+rueda del ratón (Cmd+rueda del ratón en Mac) en la vista previa, o desde la barra de estado. No afecta a la exportación a HTML ni a PDF. Predeterminado: 100"
+  "configuration.previewZoom.description": "Zoom (%) de la vista previa de Markdown, de la vista de lectura y de la vista previa de revisiones de Git, un único nivel para todas. También se puede cambiar con Ctrl+rueda del ratón (Cmd+rueda del ratón en Mac) en la vista previa, o desde la barra de estado. No afecta a la exportación a HTML ni a PDF. Predeterminado: 100",
+  "configuration.previewTextWidth.description": "Ancho del texto de la vista previa de Markdown, de la vista de lectura y de la vista previa de revisiones de Git. También se puede cambiar desde el menú contextual de la vista previa. No afecta a la exportación a PDF. Predeterminado: fixed",
+  "configuration.previewTextWidth.fixed": "Fixed — el texto se centra con un ancho fijo: el mayor ancho de exportación HTML (640–1440 px) que cabe en la vista previa (predeterminado)",
+  "configuration.previewTextWidth.full": "Full — el texto ocupa todo el ancho de la vista previa"
 }

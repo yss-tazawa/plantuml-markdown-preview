@@ -176,7 +176,7 @@ A barra de status mostra o modo de renderização atual (Fast / Secure / Easy) e
 - **Troca de modo com um clique** — clique no item da barra de status para escolher um modo em uma seleção rápida, sem abrir as Configurações.
 - **Também na Paleta de Comandos** — o comando **Selecionar modo de renderização** faz o mesmo.
 
-Enquanto uma pré-visualização de Markdown ou o modo de leitura estiver visível, a barra de status também mostra o nível de zoom da pré-visualização. Clique nele para escolher outro nível.
+Enquanto uma pré-visualização de Markdown, o modo de leitura ou uma pré-visualização de revisões do Git estiver visível, a barra de status também mostra o nível de zoom da pré-visualização. Clique nele para escolher outro nível. À esquerda dele, mostra a largura do texto da pré-visualização (por exemplo, `1200 px`).
 
 ### Exportação para HTML
 
@@ -209,7 +209,8 @@ Exporte todos os diagramas de um arquivo Markdown como arquivos PNG ou SVG indiv
 
 - **Ir para o topo / Ir para o final** — botões no canto superior direito da pré-visualização levam você até lá com um clique.
 - **Barra lateral de sumário** — clique no botão TOC para listar todos os títulos e depois clique em um deles para ir até ele.
-- **Zoom** — `Ctrl`+roda do mouse (`Cmd`+roda do mouse no Mac) aplica zoom na pré-visualização e no modo de leitura de 50% a 200%; um único nível vale para todos e é mantido entre reinicializações.
+- **Zoom** — `Ctrl`+roda do mouse (`Cmd`+roda do mouse no Mac) aplica zoom na pré-visualização, no modo de leitura e na pré-visualização de revisões do Git de 50% a 200%; um único nível vale para todos e é mantido entre reinicializações.
+- **Largura do texto** — o texto da pré-visualização, do modo de leitura e da pré-visualização de revisões do Git fica centralizado com largura fixa: a maior largura de exportação HTML (de 640px a 1440px) que cabe na pré-visualização, ou a largura total abaixo de 640px e a partir de 1680px (com zoom em 100%). Quando a largura muda, a nova largura aparece por um instante no meio da pré-visualização. Clique com o botão direito na pré-visualização → **Mostrar o texto em largura total** para que o texto ocupe toda a largura.
 
 ### Visualizador de Diagramas
 
@@ -541,7 +542,7 @@ Renderiza um arquivo Markdown como ele estava em uma revisão do Git, ao lado da
 - **Menu de contexto** — clique com o botão direito em um arquivo Markdown no Explorador ou no editor → **PlantUML Markdown Preview** → **Abrir pré-visualização da revisão HEAD ao lado** / **Abrir pré-visualização da revisão preparada ao lado**.
 - **Paleta de Comandos** — execute `PlantUML Markdown Preview: Abrir pré-visualização da revisão HEAD ao lado` / `Abrir pré-visualização da revisão preparada ao lado`.
 
-Abra primeiro a sua pré-visualização normal e depois a da revisão: os dois painéis ficam lado a lado. O painel da revisão não se atualiza enquanto você edita, mas se atualiza quando as configurações mudam e quando o HEAD ou a versão preparada mudam.
+Abra primeiro a sua pré-visualização normal e depois a da revisão: os dois painéis ficam lado a lado. O painel da revisão não se atualiza enquanto você edita, mas se atualiza quando as configurações mudam e quando o HEAD ou a versão preparada mudam. O menu de contexto e a barra de título oferecem os mesmos comandos da pré-visualização: abrir um diagrama no Visualizador de Diagramas, salvá-lo ou copiá-lo como PNG / SVG, exportar todos os diagramas, abrir um arquivo incluído, exportar o conteúdo exibido para HTML ou PDF (no mesmo arquivo da exportação da versão atual) e mudar o tema.
 
 ### Exportar para HTML
 
@@ -552,7 +553,7 @@ O submenu oferece estas opções de largura:
 
 | Opção | Descrição |
 | ----- | --------- |
-| Configurações atuais | Exporta com a configuração atual (sem CSS de largura total) |
+| Layout atual | Exporta com a largura do texto da pré-visualização, do modo de leitura ou da pré-visualização de revisões do Git que mostra o arquivo: a mesma largura fixa, centralizada, ou Total. Quando nenhum mostra o arquivo, exporta com a configuração atual (sem CSS de largura total) |
 | Total | Corpo com largura do viewport alinhado à esquerda; diagramas reduzidos apenas se transbordarem e tabelas largas ajustadas |
 | 640px – 1440px | Largura fixa do corpo em pixels, centralizado |
 | 640px – 1440px (à esquerda) | Largura fixa, alinhado à esquerda |
@@ -590,6 +591,7 @@ Uma caixa de diálogo de salvamento permite escolher o nome da pasta de saída (
 - **Recarregar** — clique no botão ↻ para atualizar a pré-visualização e limpar os caches.
 - **Sumário** — clique no botão TOC no canto superior direito da pré-visualização para listar todos os títulos e depois clique em um deles para ir até ele.
 - **Zoom** — segure `Ctrl` (`Cmd` no Mac) e gire a roda do mouse sobre a pré-visualização, ou clique no nível de zoom na barra de status e escolha um nível; a exportação para HTML e PDF não é afetada.
+- **Largura do texto** — clique com o botão direito na pré-visualização → **Mostrar o texto em largura total** ou **Mostrar o texto em largura fixa**; a exportação para PDF não é afetada.
 
 ### Mudar Tema
 
@@ -825,7 +827,8 @@ Todas as configurações usam o prefixo `plantumlMarkdownPreview.`.
 | `allowLocalImages` | `"mode-default"` | Resolve caminhos de imagem relativos (ex.: `![](./image.png)`) na pré-visualização. `"mode-default"` usa a predefinição do modo (Fast: ligado, Secure: desligado, Easy: ligado). `"on"` / `"off"` para sobrescrever. |
 | `allowHttpImages` | `false` | Permite carregar imagens via HTTP (não criptografado) na pré-visualização. Útil para intranet ou servidores de desenvolvimento local. |
 | `previewTheme` | `"github-light"` | Tema da pré-visualização (veja [Temas](#temas)) |
-| `previewZoom` | `100` | Zoom (%) da pré-visualização de Markdown e do modo de leitura, um único nível para todos. De 50 a 200 em passos de 5. Também pode ser alterado com `Ctrl`+roda do mouse (`Cmd`+roda do mouse no Mac) ou pela barra de status. Não afeta a exportação para HTML nem PDF. |
+| `previewZoom` | `100` | Zoom (%) da pré-visualização de Markdown, do modo de leitura e da pré-visualização de revisões do Git, um único nível para todos. De 50 a 200 em passos de 5. Também pode ser alterado com `Ctrl`+roda do mouse (`Cmd`+roda do mouse no Mac) ou pela barra de status. Não afeta a exportação para HTML nem PDF. |
+| `previewTextWidth` | `"fixed"` | Largura do texto da pré-visualização de Markdown, do modo de leitura e da pré-visualização de revisões do Git. `"fixed"` (padrão) centraliza o texto na maior largura de exportação HTML (de 640px a 1440px) que cabe na pré-visualização, e ocupa a largura total abaixo de 640px e a partir de 1680px (com zoom em 100%). `"full"` sempre ocupa toda a largura da pré-visualização. Os menus de contexto da pré-visualização de Markdown, do modo de leitura e da pré-visualização de revisões do Git, e a Paleta de Comandos, também o alternam: mostram **Mostrar o texto em largura total** enquanto é `"fixed"` e **Mostrar o texto em largura fixa** enquanto é `"full"`. Não afeta a exportação para PDF. |
 | `plantumlTheme` | `"default"` | Tema do diagrama PlantUML. `"default"` não aplica tema. Outros valores (ex.: `"cyborg"`, `"mars"`) são passados como `-theme` para a CLI do PlantUML ou injetados como diretiva `!theme` no modo Easy. |
 | `mermaidTheme` | `"default"` | Tema do diagrama Mermaid: `"default"`, `"dark"`, `"forest"`, `"neutral"` ou `"base"`. |
 | `plantumlScale` | `"100%"` | Escala do diagrama PlantUML. `"auto"` reduz os diagramas mais largos que a pré-visualização. Uma porcentagem (70%–120%) renderiza nessa fração do tamanho natural. |

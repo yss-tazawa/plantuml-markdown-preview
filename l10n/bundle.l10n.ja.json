@@ -126,5 +126,7 @@
   "The diagram is not rendered, so it cannot be saved or copied.": "ダイアグラムが描画されていないため、保存もコピーもできません。",
   "Failed to save diagram as PNG": "ダイアグラムの PNG での保存に失敗しました",
   "Preview Zoom": "プレビューのズーム",
-  "Select preview zoom": "プレビューのズームを選択"
+  "Select preview zoom": "プレビューのズームを選択",
+  "Text Width": "本文の幅",
+  "Full": "全幅"
 }

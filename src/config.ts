@@ -16,6 +16,9 @@ export type TableWrap = 'words' | 'characters' | 'none';
 /** Vertical alignment of table cells, exposed via the `tableVerticalAlign` setting. */
 export type TableVerticalAlign = 'top' | 'middle' | 'bottom';
 
+/** Text width of the Markdown preview, Reading View and revision preview, exposed via the `previewTextWidth` setting. */
+export type PreviewTextWidth = 'fixed' | 'full';
+
 /** Paper size of the PDF export, exposed via the `pdfPaperSize` setting. */
 export type PdfPaperSize = 'A4' | 'Letter' | 'Legal' | 'A3' | 'A5';
 
@@ -215,6 +218,21 @@ export function resolveTableVerticalAlign(value: string | undefined): TableVerti
     return DEFAULT_TABLE_VERTICAL_ALIGN;
 }
 
+/** Default text width of the Markdown preview, Reading View and revision preview (matches the package.json default). */
+export const DEFAULT_PREVIEW_TEXT_WIDTH: PreviewTextWidth = 'fixed';
+
+/**
+ * Resolve the `previewTextWidth` setting to one of the supported widths.
+ *
+ * Anything else (an uppercase `FULL`, a broken value) falls back to the default fixed width.
+ *
+ * @param value - User setting value.
+ * @returns The text width of the Markdown preview, Reading View and revision preview.
+ */
+export function resolvePreviewTextWidth(value: string | undefined): PreviewTextWidth {
+    return value === 'fixed' || value === 'full' ? value : DEFAULT_PREVIEW_TEXT_WIDTH;
+}
+
 /** Default scale (%) of the PDF export (matches the package.json default). */
 export const DEFAULT_PDF_SCALE = 100;
 
@@ -347,8 +365,10 @@ export interface Config {
     pdfScale: number;
     /** Paper size of the PDF export ('A4', 'Letter', 'Legal', 'A3' or 'A5'), resolved by resolvePdfPaperSize. */
     pdfPaperSize: PdfPaperSize;
-    /** Zoom (%) of the Markdown preview and Reading View, snapped to a level of PREVIEW_ZOOM_LEVELS. Display only. */
+    /** Zoom (%) of the Markdown preview, Reading View and revision preview, snapped to a level of PREVIEW_ZOOM_LEVELS. Display only. */
     previewZoom: number;
+    /** Text width of the Markdown preview, Reading View and revision preview ('fixed' or 'full'), resolved by resolvePreviewTextWidth. Display only. */
+    previewTextWidth: PreviewTextWidth;
     /** Base directory for PlantUML `!include` directives. Empty string = workspace root. */
     plantumlIncludePath: string;
     /** D2 diagram theme name (maps to a themeID internally). */

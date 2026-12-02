@@ -7,8 +7,10 @@
  *
  * Deliberately separate from PreviewManager. A revision does not follow the file being
  * edited: it has no editor to scroll with, and must not be confused with the working
- * tree. Keeping it apart means none of the live-preview machinery — scroll sync,
+ * tree. Keeping it apart means none of the live-preview machinery — editor scroll sync,
  * debounced re-render on edits, save and change handlers — applies or can regress.
+ * The page runs the preview's webview script, so the zoom, the text width, the width
+ * badge, the navigation buttons, the tables and the diagram viewer work as in the preview.
  * An open panel is rendered again only when the settings change or the revision itself
  * moves: a commit moves HEAD, and `git add` changes the index.
  */
@@ -18,7 +20,14 @@ import fs from 'fs';
 import { renderHtmlAsync } from './exporter.js';
 import { getNonce, escapeHtml, errorPage, resolveLocalImagePaths } from './utils.js';
 import { readFileAtRevision, findRepositoryRoot, findGitDirectories, isGitAvailable, type Revision } from './git.js';
-import { RENDER_KEYS } from './preview.js';
+import { RENDER_KEYS, SYNC_MASTER_TIMEOUT_MS, nextPreviewId, changeMarkdownTheme } from './preview.js';
+import { getScrollSyncScriptTag } from './scroll-sync.js';
+import { clearCache } from './plantuml.js';
+import { clearServerCache } from './plantuml-server.js';
+import { handleServerEvent } from './local-server.js';
+import { updateDiagramViewer, closeStaleViewers, disposeViewersOf, setPendingSaveDiagram, handlePngFromPreview, handleCopyResult } from './diagram-viewer.js';
+import { trackZoomPanel, handleZoomChanged, getPreviewZoom, postPreviewZoom } from './preview-zoom.js';
+import { trackTextWidthPanel, handleTextColumnChanged, getPreviewTextWidth, postPreviewTextWidth } from './preview-text-width.js';
 import type { Config } from './config.js';
 
 /** View type for the revision preview panels. */
@@ -31,6 +40,12 @@ const REFRESH_DELAY_MS = 300;
 /** One open file-at-revision panel. */
 interface RevisionPanel {
     panel: vscode.WebviewPanel;
+    /** Preview id owning the diagram viewers opened from this panel. */
+    id: number;
+    /** Whether its diagrams open in the diagram viewer (`enableDiagramViewer` when the panel opened). */
+    enableDiagramViewer: boolean;
+    /** Whether the panel shows an error page, which has no script. */
+    showsError: boolean;
     filePath: string;
     revision: Revision;
     /** Content at the revision last read, or null when the file does not exist there. */
@@ -72,12 +87,14 @@ function buildLocalResourceRoots(filePath: string, config: Config): vscode.Uri[]
     return roots;
 }
 
-/** Assemble the render options a webview needs (CSP, Mermaid, KaTeX). */
+/** Assemble the render options a webview needs (CSP, Mermaid, KaTeX, the preview's script). */
 async function buildRenderOptions(
-    panel: vscode.WebviewPanel, config: Config, nonce: string,
+    panel: vscode.WebviewPanel, config: Config, nonce: string, enableDiagramViewer: boolean,
 ): Promise<Record<string, unknown>> {
     const mermaidUri = panel.webview
         .asWebviewUri(vscode.Uri.file(path.join(__dirname, 'mermaid.min.js'))).toString();
+    const scrollSyncUri = panel.webview
+        .asWebviewUri(vscode.Uri.file(path.join(__dirname, 'scroll-sync-webview.js'))).toString();
 
     let katexCssHtml = '';
     if (config.enableMath) {
@@ -92,7 +109,10 @@ async function buildRenderOptions(
 
     return {
         showFrontMatter: config.showFrontMatter,
-        // No sourceMap: there is no editor to sync with, so line anchors serve no purpose.
+        // The line anchors keep the line in place when the zoom or the text column changes.
+        sourceMap: true,
+        // The preview's script, without an initial position (no editor).
+        scriptHtml: getScrollSyncScriptTag(-1, -1, nonce, vscode.l10n.t('Rendering...'), SYNC_MASTER_TIMEOUT_MS, scrollSyncUri, '', false, enableDiagramViewer),
         cspNonce: nonce,
         cspSource: panel.webview.cspSource,
         lang: vscode.env.language,
@@ -100,10 +120,15 @@ async function buildRenderOptions(
         mermaidScriptUri: mermaidUri,
         mermaidTheme: config.mermaidTheme,
         mermaidScale: config.mermaidScale,
+        navTopTitle: vscode.l10n.t('Go to top'),
+        navBottomTitle: vscode.l10n.t('Go to bottom'),
+        navReloadTitle: vscode.l10n.t('Reload'),
+        navTocTitle: vscode.l10n.t('Table of Contents'),
         katexCssHtml,
         enableMath: config.enableMath,
-        // The snapshot has no preview script, so it runs the exported page's table script (with the nonce).
-        tableScrollScript: true,
+        previewZoom: getPreviewZoom(),
+        previewTextWidth: getPreviewTextWidth(),
+        textWidthFullLabel: vscode.l10n.t('Full'),
     };
 }
 
@@ -148,13 +173,15 @@ async function renderPanel(entry: RevisionPanel, config: Config): Promise<void> 
     };
 
     let page: string;
+    let isErrorPage = false;
     if (content === null) {
         // The revision moved past the file (removed, or unstaged from the index).
         page = errorPage(vscode.l10n.t('{0} does not exist at {1}.', path.basename(filePath), revision.label));
+        isErrorPage = true;
     } else {
         try {
             const nonce = getNonce();
-            const options = await buildRenderOptions(panel, config, nonce);
+            const options = await buildRenderOptions(panel, config, nonce, entry.enableDiagramViewer);
             const title = makeTitle(filePath, revision);
             let html = await renderHtmlAsync(content, title, config, options);
             if (config.allowLocalImages) {
@@ -174,10 +201,75 @@ async function renderPanel(entry: RevisionPanel, config: Config): Promise<void> 
             page = html.replace(/<body([^>]*)>/, `<body$1>${revisionBanner(filePath, revision)}`);
         } catch (err) {
             page = errorPage((err as Error).message);
+            isErrorPage = true;
         }
     }
     if (entry.renderSeq !== mySeq || !isOpen(entry)) return;
+    // The error page has no script to update the viewers opened from the panel.
+    if (isErrorPage) disposeViewersOf(entry.id);
+    entry.showsError = isErrorPage;
     panel.webview.html = page;
+}
+
+/** A message the page's script posts (scroll-sync-webview.ts); the others are for the preview's editor sync. */
+interface PageMessage {
+    type?: string;
+    zoom?: unknown;
+    column?: unknown;
+    width?: unknown;
+    diagramIndex?: number;
+    svg?: string;
+    bgColor?: string;
+    count?: number;
+    diagramType?: string;
+    plantumlIndex?: number;
+    data?: string;
+    success?: boolean;
+}
+
+/**
+ * Handle a message from the page of a panel: a page load gets the current zoom and text
+ * width (the page ignores the ones it has), and the zoom, the column, the reload button
+ * and the diagram viewer are handled as in the preview.
+ *
+ * @param entry - Panel whose page posted the message.
+ * @param message - The message.
+ */
+function handlePageMessage(entry: RevisionPanel, message: PageMessage): void {
+    if (message.type === 'webviewReady') {
+        postPreviewZoom(entry.panel);
+        postPreviewTextWidth(entry.panel, true);
+    } else if (message.type === 'zoomChanged') {
+        handleZoomChanged(entry.panel, message.zoom);
+    } else if (message.type === 'textColumnChanged') {
+        handleTextColumnChanged(entry.panel, message.column, message.width);
+    } else if (message.type === 'reload') {
+        void reloadPanel(entry);
+    } else if (entry.enableDiagramViewer && message.type === 'updateDiagramViewer') {
+        updateDiagramViewer(entry.id, message.diagramIndex!, message.svg!, message.bgColor);
+    } else if (entry.enableDiagramViewer && message.type === 'diagramCount') {
+        closeStaleViewers(entry.id, message.count!);
+    } else if (entry.enableDiagramViewer && message.type === 'saveDiagramContext') {
+        setPendingSaveDiagram(entry.id, message.svg!, message.diagramIndex!, message.bgColor, message.diagramType, message.plantumlIndex);
+    } else if (entry.enableDiagramViewer && message.type === 'exportDiagramFromPreview') {
+        void handlePngFromPreview(message.data!);
+    } else if (entry.enableDiagramViewer && message.type === 'copyDiagramFromPreview') {
+        handleCopyResult(!!message.success);
+    }
+}
+
+/** Read the revision of `entry` again and render it, changed or not, with the diagram caches
+ *  cleared and a stopped local server started again (the page's reload button, as in the preview). */
+async function reloadPanel(entry: RevisionPanel): Promise<void> {
+    clearCache();
+    clearServerCache();
+    // Before the render: a server that stopped retrying starts again, and this render waits for that start.
+    if (lastConfig) handleServerEvent(lastConfig, { checkJava: true });
+    const mySeq = ++entry.readSeq;
+    const content = await readFileAtRevision(entry.filePath, entry.revision);
+    if (entry.readSeq !== mySeq || !isOpen(entry) || !lastConfig) return;
+    entry.content = content;
+    await renderPanel(entry, lastConfig);
 }
 
 /** Read the revision of `entry` again and render it when its content changed. */
@@ -287,13 +379,22 @@ export async function openRevisionPreview(
             },
         );
         const created: RevisionPanel = {
-            panel, filePath, revision, content, refreshTimer: null, readSeq: 0, renderSeq: 0, watchers: [],
+            panel, id: nextPreviewId(),
+            enableDiagramViewer: vscode.workspace.getConfiguration('plantumlMarkdownPreview').get<boolean>('enableDiagramViewer', true),
+            showsError: false,
+            filePath, revision, content, refreshTimer: null, readSeq: 0, renderSeq: 0, watchers: [],
         };
         panels.set(key, created);
         entry = created;
+        // The panel follows the shared zoom and text width, as the preview does.
+        trackZoomPanel(panel);
+        trackTextWidthPanel(panel, () => filePath);
+        const messages = panel.webview.onDidReceiveMessage((message: PageMessage) => handlePageMessage(created, message));
         // Only clear the entry if it still points at this panel, so a disposal can never
         // evict a newer panel that has since taken the key.
         panel.onDidDispose(() => {
+            messages.dispose();
+            disposeViewersOf(created.id);
             releasePanel(created);
             if (panels.get(key) === created) panels.delete(key);
         });
@@ -316,6 +417,35 @@ export function updateRevisionPreviewConfig(config: Config): void {
     lastConfig = config;
     if (previous && !RENDER_KEYS.some(key => previous[key] !== config[key])) return;
     for (const entry of panels.values()) void renderPanel(entry, config);
+}
+
+/**
+ * The revision preview in front, for the commands of its right-click menu and of the Command Palette.
+ *
+ * @returns Its preview id, its panel, the file it shows, the revision's label, the content at the revision and whether it
+ *   shows an error page, or undefined when none is active.
+ */
+export function getActiveRevisionPreview(): { id: number; panel: vscode.WebviewPanel; filePath: string; label: string; content: string | null; showsError: boolean } | undefined {
+    for (const entry of panels.values()) {
+        if (entry.panel.active) {
+            return { id: entry.id, panel: entry.panel, filePath: entry.filePath, label: entry.revision.label, content: entry.content, showsError: entry.showsError };
+        }
+    }
+    return undefined;
+}
+
+/**
+ * Show the theme QuickPick for the revision preview in front, as the preview's title bar button does.
+ *
+ * @returns False when no revision preview is active.
+ */
+export function changeActiveRevisionTheme(): boolean {
+    for (const entry of panels.values()) {
+        if (!entry.panel.active) continue;
+        void changeMarkdownTheme(lastConfig, () => isOpen(entry));
+        return true;
+    }
+    return false;
 }
 
 /** Title and markup of every open revision preview. Observation point for integration

@@ -126,5 +126,7 @@
   "The diagram is not rendered, so it cannot be saved or copied.": "图表未渲染，因此无法保存或复制。",
   "Failed to save diagram as PNG": "将图表保存为 PNG 失败",
   "Preview Zoom": "预览缩放",
-  "Select preview zoom": "选择预览缩放"
+  "Select preview zoom": "选择预览缩放",
+  "Text Width": "正文宽度",
+  "Full": "全宽"
 }
