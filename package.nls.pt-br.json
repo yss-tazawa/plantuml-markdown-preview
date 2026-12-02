@@ -57,6 +57,8 @@
   "command.selectPreviewZoom.title": "Selecionar zoom da pré-visualização",
   "command.showFrontMatter.title": "Mostrar front matter",
   "command.hideFrontMatter.title": "Ocultar front matter",
+  "command.alignTableCellsTop.title": "Alinhar células das tabelas ao topo",
+  "command.alignTableCellsMiddle.title": "Alinhar células das tabelas no meio",
   "command.goToIncludeFile.title": "Ir para o arquivo include",
   "command.openIncludeSource.title": "Abrir arquivo de origem include",
   "command.reopenAsSource.title": "Alternar para o código-fonte",

@@ -57,6 +57,8 @@
   "command.selectPreviewZoom.title": "미리보기 확대/축소 선택",
   "command.showFrontMatter.title": "Front Matter 표시",
   "command.hideFrontMatter.title": "Front Matter 숨기기",
+  "command.alignTableCellsTop.title": "표 셀 위쪽 정렬",
+  "command.alignTableCellsMiddle.title": "표 셀 세로 가운데 정렬",
   "command.goToIncludeFile.title": "Include 파일로 이동",
   "command.openIncludeSource.title": "Include 소스 열기",
   "command.reopenAsSource.title": "소스로 전환",

@@ -57,6 +57,8 @@
   "command.selectPreviewZoom.title": "选择预览缩放",
   "command.showFrontMatter.title": "显示 Front Matter",
   "command.hideFrontMatter.title": "隐藏 Front Matter",
+  "command.alignTableCellsTop.title": "表格单元格顶端对齐",
+  "command.alignTableCellsMiddle.title": "表格单元格垂直居中",
   "command.goToIncludeFile.title": "跳转到包含文件",
   "command.openIncludeSource.title": "打开包含源文件",
   "command.reopenAsSource.title": "切换到源代码",

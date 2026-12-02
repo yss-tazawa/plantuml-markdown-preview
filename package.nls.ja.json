@@ -57,6 +57,8 @@
   "command.selectPreviewZoom.title": "プレビューのズームを選択",
   "command.showFrontMatter.title": "フロントマターを表示",
   "command.hideFrontMatter.title": "フロントマターを非表示",
+  "command.alignTableCellsTop.title": "表の縦位置を上詰めにする",
+  "command.alignTableCellsMiddle.title": "表の縦位置を中央にする",
   "command.goToIncludeFile.title": "インクルードファイルに移動",
   "command.openIncludeSource.title": "インクルードソースを開く",
   "command.reopenAsSource.title": "ソースに切り替える",
