@@ -594,17 +594,19 @@ const PDF_PAPERS: Readonly<Record<PdfPaperSize, { readonly cssName: string; read
 };
 
 /**
- * Build the `@page` rule of the PDF: the paper, its orientation and the page margins.
+ * Build the `@page` rule of the PDF: the paper, its orientation, the page margins and their background.
  * printToPDF is called with preferCSSPageSize, so this rule alone decides the paper and the
- * orientation (printToPDF's own landscape flag has no effect then).
+ * orientation (printToPDF's own landscape flag has no effect then). Chrome leaves the page margins
+ * white unless the `@page` rule has a background, so a dark theme would get a white frame around each page.
  *
  * @param paperSize - Paper size to print on.
  * @param landscape - Whether the page is landscape.
+ * @param background - Background of the whole page, margins included: the theme's background color.
  * @returns The `@page` rule.
  */
-export function pdfPageCss(paperSize: PdfPaperSize, landscape: boolean): string {
+export function pdfPageCss(paperSize: PdfPaperSize, landscape: boolean, background: string): string {
     const size = PDF_PAPERS[paperSize].cssName + (landscape ? ' landscape' : '');
-    return `@page{size:${size};margin:${PDF_MARGIN_MM}mm}`;
+    return `@page{size:${size};margin:${PDF_MARGIN_MM}mm;background:${background}}`;
 }
 
 /**
@@ -883,7 +885,8 @@ export async function exportToPdf(mdFilePath: string, config: Config, signal?: A
     if (signal?.aborted || !fullHtml) throw new Error('Aborted');
 
     const isLandscape = landscape ?? false;
-    const printHtml = fullHtml.replace('</head>', `<style>${pdfPageCss(config.pdfPaperSize, isLandscape)}${PDF_PRINT_CSS}</style>\n</head>`);
+    const pageCss = pdfPageCss(config.pdfPaperSize, isLandscape, getThemeBgColor(exportConfig.previewTheme));
+    const printHtml = fullHtml.replace('</head>', `<style>${pageCss}${PDF_PRINT_CSS}</style>\n</head>`);
 
     const tmpHtml = path.join(os.tmpdir(), `plantuml-md-preview-${Date.now()}.html`);
 

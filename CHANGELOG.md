@@ -6,6 +6,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- PDF export with a dark theme (such as `github-dark`) no longer leaves a white frame around each page: the page margins now have the theme's background color
+- With a dark theme (such as `github-dark`), the scrollbars, checkboxes and form controls of the preview and of exported HTML are now drawn in dark colors
+
 ## 0.9.10 - 2026-12-02
 
 ### Added
