@@ -176,7 +176,7 @@ La barra de estado muestra el modo de renderizado actual (Fast / Secure / Easy) 
 - **Cambio de modo con un clic** — haz clic en el elemento de la barra de estado para elegir un modo en una selección rápida, sin abrir la Configuración.
 - **También en la Paleta de comandos** — el comando **Seleccionar modo de renderizado** hace lo mismo.
 
-Mientras haya una vista previa de Markdown o una vista de lectura visible, la barra de estado también muestra el nivel de zoom de la vista previa. Haz clic en él para elegir otro nivel.
+Mientras haya una vista previa de Markdown, una vista de lectura o una vista previa de revisiones de Git visible, la barra de estado también muestra el nivel de zoom de la vista previa. Haz clic en él para elegir otro nivel. A su izquierda, muestra el ancho del texto de la vista previa (p. ej., `1200 px`).
 
 ### Exportación HTML
 
@@ -209,7 +209,8 @@ Exporta todos los diagramas de un archivo Markdown como archivos PNG o SVG indiv
 
 - **Ir al inicio / Ir al final** — los botones de la esquina superior derecha de la vista previa te llevan allí con un clic.
 - **Barra lateral de Tabla de contenidos** — haz clic en el botón TOC para ver todos los encabezados y, luego, haz clic en uno para saltar a él.
-- **Zoom** — `Ctrl`+rueda del ratón (`Cmd`+rueda del ratón en Mac) amplía o reduce la vista previa y la vista de lectura del 50% al 200%; un único nivel se aplica a todas ellas y se conserva entre reinicios.
+- **Zoom** — `Ctrl`+rueda del ratón (`Cmd`+rueda del ratón en Mac) amplía o reduce la vista previa, la vista de lectura y la vista previa de revisiones de Git del 50% al 200%; un único nivel se aplica a todas ellas y se conserva entre reinicios.
+- **Ancho del texto** — el texto de la vista previa, de la vista de lectura y de la vista previa de revisiones de Git se centra con un ancho fijo: el mayor ancho de exportación HTML (de 640px a 1440px) que cabe en la vista previa, o todo el ancho por debajo de 640px y a partir de 1680px (con zoom al 100%). Cuando el ancho cambia, el nuevo ancho se muestra un momento en el centro de la vista previa. Haz clic derecho en la vista previa → **Mostrar el texto a ancho completo** para que el texto ocupe todo el ancho.
 
 ### Visor de diagramas (Diagram Viewer)
 
@@ -541,7 +542,7 @@ Renderiza un archivo Markdown tal como estaba en una revisión de Git, junto a l
 - **Menú contextual** — haz clic derecho en un archivo Markdown en el Explorador o el editor → **PlantUML Markdown Preview** → **Abrir vista previa de la revisión HEAD al lado** / **Abrir vista previa de la revisión preparada al lado**.
 - **Paleta de comandos** — ejecuta `PlantUML Markdown Preview: Abrir vista previa de la revisión HEAD al lado` / `Abrir vista previa de la revisión preparada al lado`.
 
-Abre primero tu vista previa normal y luego la de la revisión: los dos paneles quedan uno al lado del otro. El panel de revisión no se actualiza mientras editas, pero sí cuando cambia la configuración y cuando cambian HEAD o la versión preparada.
+Abre primero tu vista previa normal y luego la de la revisión: los dos paneles quedan uno al lado del otro. El panel de revisión no se actualiza mientras editas, pero sí cuando cambia la configuración y cuando cambian HEAD o la versión preparada. Su menú contextual y su barra de título ofrecen los mismos comandos que la vista previa: abrir un diagrama en el Visor de diagramas, guardarlo o copiarlo como PNG / SVG, exportar todos los diagramas, abrir un archivo incluido, exportar el contenido mostrado a HTML o PDF (al mismo archivo que la exportación de la versión actual) y cambiar el tema.
 
 ### Exportar a HTML
 
@@ -552,7 +553,7 @@ El submenú ofrece estas opciones de ancho:
 
 | Opción | Descripción |
 | ------ | ----------- |
-| Configuración actual | Exportar con la configuración actual (sin CSS de ancho completo) |
+| Diseño actual | Exportar con el ancho del texto de la vista previa, de la vista de lectura o de la vista previa de revisiones de Git que muestra el archivo: el mismo ancho fijo, centrado, o Completo. Si ninguna muestra el archivo, exportar con la configuración actual (sin CSS de ancho completo) |
 | Completo | Cuerpo del ancho del viewport alineado a la izquierda; los diagramas se reducen solo si desbordan y las tablas anchas se ajustan |
 | 640px – 1440px | Ancho fijo del cuerpo en píxeles, centrado |
 | 640px – 1440px (izquierda) | Ancho fijo, alineado a la izquierda |
@@ -588,6 +589,7 @@ Un diálogo de guardado te permite poner nombre a la carpeta de salida (predeter
 - **Recargar** — haz clic en el botón ↻ para actualizar la vista previa y vaciar sus cachés.
 - **Tabla de contenidos** — haz clic en el botón TOC de la esquina superior derecha de la vista previa para ver todos los encabezados y, luego, haz clic en uno para saltar a él.
 - **Zoom** — mantén presionada la tecla `Ctrl` (`Cmd` en Mac) y gira la rueda del ratón sobre la vista previa, o haz clic en el nivel de zoom de la barra de estado y elige un nivel; la exportación HTML y PDF no se ven afectadas.
+- **Ancho del texto** — haz clic derecho en la vista previa → **Mostrar el texto a ancho completo** o **Mostrar el texto a ancho fijo**; la exportación a PDF no se ve afectada.
 
 ### Cambiar tema
 
@@ -823,7 +825,8 @@ Todos los ajustes usan el prefijo `plantumlMarkdownPreview.`.
 | `allowLocalImages` | `"mode-default"` | Resuelve rutas de imágenes relativas (ej. `![](./image.png)`) en la vista previa. `"mode-default"` usa el preajuste del modo (Fast: activado, Secure: desactivado, Easy: activado). `"on"` / `"off"` para anular. |
 | `allowHttpImages` | `false` | Permite cargar imágenes por HTTP (no cifrado) en la vista previa. Útil para intranets o servidores de desarrollo locales. |
 | `previewTheme` | `"github-light"` | Tema de vista previa (ver [Temas](#temas)). |
-| `previewZoom` | `100` | Zoom (%) de la vista previa de Markdown y de la vista de lectura, un único nivel para todas. De 50 a 200 en pasos de 5. También se puede cambiar con `Ctrl`+rueda del ratón (`Cmd`+rueda del ratón en Mac) o desde la barra de estado. No afecta a la exportación HTML ni PDF. |
+| `previewZoom` | `100` | Zoom (%) de la vista previa de Markdown, de la vista de lectura y de la vista previa de revisiones de Git, un único nivel para todas. De 50 a 200 en pasos de 5. También se puede cambiar con `Ctrl`+rueda del ratón (`Cmd`+rueda del ratón en Mac) o desde la barra de estado. No afecta a la exportación HTML ni PDF. |
+| `previewTextWidth` | `"fixed"` | Ancho del texto de la vista previa de Markdown, de la vista de lectura y de la vista previa de revisiones de Git. `"fixed"` (predeterminado) centra el texto con el mayor ancho de exportación HTML (de 640px a 1440px) que cabe en la vista previa, y ocupa todo el ancho por debajo de 640px y a partir de 1680px (con zoom al 100%). `"full"` siempre ocupa todo el ancho de la vista previa. Los menús contextuales de la vista previa de Markdown, la vista de lectura y la vista previa de revisiones de Git, y la Paleta de comandos, también lo cambian: muestran **Mostrar el texto a ancho completo** mientras es `"fixed"` y **Mostrar el texto a ancho fijo** mientras es `"full"`. No afecta a la exportación a PDF. |
 | `plantumlTheme` | `"default"` | Tema del diagrama PlantUML. `"default"` no aplica tema. Otros valores (ej. `"cyborg"`, `"mars"`) se pasan como `-theme` a la CLI de PlantUML o se inyectan como directiva `!theme` en el modo Easy. |
 | `mermaidTheme` | `"default"` | Tema del diagrama Mermaid: `"default"`, `"dark"`, `"forest"`, `"neutral"` o `"base"`. |
 | `plantumlScale` | `"100%"` | Escala del diagrama PlantUML. `"auto"` reduce solo los diagramas más anchos que la vista previa. Un porcentaje (70%–120%) renderiza a esa fracción del tamaño natural. |

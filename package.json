@@ -2,7 +2,7 @@
   "name": "plantuml-markdown-preview",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.9.9",
+  "version": "0.9.10",
   "license": "MIT",
   "publisher": "yss-tazawa",
   "icon": "images/icon.png",
@@ -257,6 +257,16 @@
         "category": "%command.category%"
       },
       {
+        "command": "plantuml-markdown-preview.exportHtmlCurrentLayout",
+        "title": "%command.exportHtmlCurrentLayout.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.exportHtmlCurrentLayoutAndOpen",
+        "title": "%command.exportHtmlCurrentLayoutAndOpen.title%",
+        "category": "%command.category%"
+      },
+      {
         "command": "plantuml-markdown-preview.exportHtmlWidth640",
         "title": "%command.exportHtmlWidth640.title%",
         "category": "%command.category%"
@@ -478,6 +488,16 @@
         "category": "%command.category%"
       },
       {
+        "command": "plantuml-markdown-preview.useFullTextWidth",
+        "title": "%command.useFullTextWidth.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.useFixedTextWidth",
+        "title": "%command.useFixedTextWidth.title%",
+        "category": "%command.category%"
+      },
+      {
         "command": "plantuml-markdown-preview.goToIncludeFile",
         "title": "%command.goToIncludeFile.title%",
         "category": "%command.category%"
@@ -598,7 +618,15 @@
         },
         {
           "command": "plantuml-markdown-preview.alignTableCellsMiddle",
-          "when": "(config.plantumlMarkdownPreview.tableVerticalAlign == top || config.plantumlMarkdownPreview.tableVerticalAlign == bottom)"
+          "when": "config.plantumlMarkdownPreview.tableVerticalAlign =~ /^(top|bottom)$/"
+        },
+        {
+          "command": "plantuml-markdown-preview.useFullTextWidth",
+          "when": "config.plantumlMarkdownPreview.previewTextWidth != full"
+        },
+        {
+          "command": "plantuml-markdown-preview.useFixedTextWidth",
+          "when": "config.plantumlMarkdownPreview.previewTextWidth == full"
         }
       ],
       "explorer/context": [
@@ -663,7 +691,7 @@
       "editor/title": [
         {
           "command": "plantuml-markdown-preview.changeTheme",
-          "when": "activeWebviewPanelId =~ /^plantumlMarkdownPreview(Editor)?$/",
+          "when": "activeWebviewPanelId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/",
           "group": "navigation"
         },
         {
@@ -727,76 +755,86 @@
         {
           "command": "plantuml-markdown-preview.showFrontMatter",
           "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && config.plantumlMarkdownPreview.showFrontMatter == false",
-          "group": "b_view@1"
+          "group": "b_view@2"
         },
         {
           "command": "plantuml-markdown-preview.hideFrontMatter",
           "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && config.plantumlMarkdownPreview.showFrontMatter != false",
-          "group": "b_view@1"
+          "group": "b_view@2"
         },
         {
           "command": "plantuml-markdown-preview.alignTableCellsTop",
           "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && config.plantumlMarkdownPreview.tableVerticalAlign != top && config.plantumlMarkdownPreview.tableVerticalAlign != bottom",
-          "group": "b_view@2"
+          "group": "b_view@3"
         },
         {
           "command": "plantuml-markdown-preview.alignTableCellsMiddle",
-          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && (config.plantumlMarkdownPreview.tableVerticalAlign == top || config.plantumlMarkdownPreview.tableVerticalAlign == bottom)",
-          "group": "b_view@2"
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && config.plantumlMarkdownPreview.tableVerticalAlign =~ /^(top|bottom)$/",
+          "group": "b_view@3"
+        },
+        {
+          "command": "plantuml-markdown-preview.useFullTextWidth",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && config.plantumlMarkdownPreview.previewTextWidth != full",
+          "group": "b_view@1"
+        },
+        {
+          "command": "plantuml-markdown-preview.useFixedTextWidth",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && config.plantumlMarkdownPreview.previewTextWidth == full",
+          "group": "b_view@1"
         },
         {
           "submenu": "plantuml-markdown-preview.exportHtmlWidthSubmenu",
-          "when": "webviewId =~ /^plantumlMarkdownPreview(Editor)?$/",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/",
           "group": "c_export@1"
         },
         {
           "submenu": "plantuml-markdown-preview.exportHtmlWidthAndOpenSubmenu",
-          "when": "webviewId =~ /^plantumlMarkdownPreview(Editor)?$/",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/",
           "group": "c_export@2"
         },
         {
           "submenu": "plantuml-markdown-preview.exportPdfSubmenu",
-          "when": "webviewId =~ /^plantumlMarkdownPreview(Editor)?$/",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/",
           "group": "e_pdf@1"
         },
         {
           "submenu": "plantuml-markdown-preview.exportPdfAndOpenSubmenu",
-          "when": "webviewId =~ /^plantumlMarkdownPreview(Editor)?$/",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/",
           "group": "e_pdf@2"
         },
         {
           "command": "plantuml-markdown-preview.openDiagramViewer",
-          "when": "webviewId =~ /^plantumlMarkdownPreview(Editor)?$/ && webviewSection == 'diagram'",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && webviewSection == 'diagram'",
           "group": "a_viewer@1"
         },
         {
           "command": "plantuml-markdown-preview.openIncludeSource",
-          "when": "webviewId =~ /^plantumlMarkdownPreview(Editor)?$/ && webviewSection == 'diagram' && hasInclude",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && webviewSection == 'diagram' && hasInclude",
           "group": "a_viewer@2"
         },
         {
           "command": "plantuml-markdown-preview.copyDiagramAsPng",
-          "when": "webviewId =~ /^plantumlMarkdownPreview(Editor)?$/ && webviewSection == 'diagram'",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && webviewSection == 'diagram'",
           "group": "b_diagram@1"
         },
         {
           "command": "plantuml-markdown-preview.saveDiagramAsPng",
-          "when": "webviewId =~ /^plantumlMarkdownPreview(Editor)?$/ && webviewSection == 'diagram'",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && webviewSection == 'diagram'",
           "group": "f_save@1"
         },
         {
           "command": "plantuml-markdown-preview.saveDiagramAsSvg",
-          "when": "webviewId =~ /^plantumlMarkdownPreview(Editor)?$/ && webviewSection == 'diagram'",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && webviewSection == 'diagram'",
           "group": "f_save@1"
         },
         {
           "command": "plantuml-markdown-preview.exportAllDiagramsAsPng",
-          "when": "webviewId =~ /^plantumlMarkdownPreview(Editor)?$/",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/",
           "group": "g_bulk@1"
         },
         {
           "command": "plantuml-markdown-preview.exportAllDiagramsAsSvg",
-          "when": "webviewId =~ /^plantumlMarkdownPreview(Editor)?$/",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/",
           "group": "g_bulk@2"
         },
         {
@@ -910,7 +948,7 @@
       ],
       "plantuml-markdown-preview.exportHtmlWidthSubmenu": [
         {
-          "command": "plantuml-markdown-preview.exportHtmlCurrentSettings",
+          "command": "plantuml-markdown-preview.exportHtmlCurrentLayout",
           "group": "0_current@1"
         },
         {
@@ -972,7 +1010,7 @@
       ],
       "plantuml-markdown-preview.exportHtmlWidthAndOpenSubmenu": [
         {
-          "command": "plantuml-markdown-preview.exportHtmlCurrentSettingsAndOpen",
+          "command": "plantuml-markdown-preview.exportHtmlCurrentLayoutAndOpen",
           "group": "0_current@1"
         },
         {
@@ -1707,6 +1745,20 @@
             200
           ],
           "description": "%configuration.previewZoom.description%"
+        },
+        "plantumlMarkdownPreview.previewTextWidth": {
+          "order": 38,
+          "type": "string",
+          "default": "fixed",
+          "enum": [
+            "fixed",
+            "full"
+          ],
+          "enumDescriptions": [
+            "%configuration.previewTextWidth.fixed%",
+            "%configuration.previewTextWidth.full%"
+          ],
+          "description": "%configuration.previewTextWidth.description%"
         }
       }
     }

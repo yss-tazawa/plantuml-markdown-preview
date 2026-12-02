@@ -31,12 +31,13 @@ import { escapeHtml, extractPlantUmlBlocks, extractD2Blocks, errorHtml } from '.
 import { renderAllD2 } from './d2-renderer.js';
 import { findBrowser } from './browser-finder.js';
 import { exportOutputPath, fileNameWithoutExtension } from './markdown-files.js';
-import { MERMAID_THEME_SET, type Config, type PdfPaperSize, type TableVerticalAlign, type TableWrap } from './config.js';
+import { MERMAID_THEME_SET, type Config, type PdfPaperSize, type PreviewTextWidth, type TableVerticalAlign, type TableWrap } from './config.js';
 import katexPlugin, { type MarkdownKatexOptions } from '@vscode/markdown-it-katex';
 import taskLists from 'markdown-it-task-lists';
 import { strikethroughPlugin, trimAutolinkTrailing, listLooseClassPlugin, footnotePlugin, alertPlugin, tableScrollFramePlugin, frontMatterPlugin } from './markdown-rules.js';
 import { TABLE_SCROLL_FRAME_CLASS, TABLE_SCROLL_SCRIPT } from './table-scroll-script.js';
 import { loadingOverlayHtml } from './loading-overlay.js';
+import { PREVIEW_ZOOM_VAR, TEXT_COLUMN_SCRIPT_ID, textColumnInitScript } from './text-column.js';
 import { shownScriptLoader } from './shown-script-loader.js';
 import { mermaidLoadErrorLiteral, SHOW_MERMAID_LOAD_ERROR_SCRIPT } from './mermaid-load-error.js';
 import { JUMP_TOP_GAP } from './webview/jump-top-gap.js';
@@ -253,12 +254,16 @@ export interface RenderOptions {
     hideBodyInitially?: boolean;
     /** When set, the page starts under the loading overlay with this text, shown before its scripts load. */
     loadingText?: string;
-    /** Preview zoom (%) applied as CSS `zoom` on #preview-content (preview only; exports never pass it). */
+    /** Preview zoom (%) applied as CSS `zoom` on #preview-content (preview, Reading View and revision preview; exports never pass it). */
     previewZoom?: number;
+    /** Text width setting; the page starts in its column (preview, Reading View and revision preview; exports never pass it). */
+    previewTextWidth?: PreviewTextWidth;
+    /** Text the width badge shows for full width (preview, Reading View and revision preview). */
+    textWidthFullLabel?: string;
     /**
      * When true, a page with a table frame gets TABLE_SCROLL_SCRIPT before `</body>`: with the nonce in a
-     * Webview (the revision preview), allowed by its hash in the CSP otherwise (HTML export). The preview and
-     * the Reading View run the same rules in their own script, and PDF export leaves it out.
+     * Webview, allowed by its hash in the CSP otherwise (HTML export). The preview, the Reading View and the
+     * revision preview run the same rules in their own script, and PDF export leaves it out.
      */
     tableScrollScript?: boolean;
 }
@@ -542,11 +547,12 @@ function requireOutputPath(mdFilePath: string, extension: string): string {
  * @param [signal] - Optional AbortSignal to cancel in-flight rendering processes.
  * @param [fitToWidth] - When true, override diagram scales to auto and apply 100% fit-to-width layout. When a number, apply max-width in pixels.
  * @param [fitToWidthAlign] - Alignment when fitToWidth is a number. 'center' (default) or 'left'.
+ * @param [text] - Markdown to export in place of the file's (the content a revision preview shows).
  * @returns Absolute path of the generated HTML file.
  */
-export async function exportToHtml(mdFilePath: string, config: Config, signal?: AbortSignal, fitToWidth?: boolean | number, fitToWidthAlign?: 'center' | 'left'): Promise<string> {
+export async function exportToHtml(mdFilePath: string, config: Config, signal?: AbortSignal, fitToWidth?: boolean | number, fitToWidthAlign?: 'center' | 'left', text?: string): Promise<string> {
     const outputPath = requireOutputPath(mdFilePath, '.html');
-    const source = await fs.promises.readFile(mdFilePath, 'utf8');
+    const source = text ?? await fs.promises.readFile(mdFilePath, 'utf8');
     handleExportEvent(source, config);
     const exportOptions: RenderOptions = {
         mermaidTheme: config.mermaidTheme,
@@ -857,10 +863,11 @@ export async function pdfExportOptions(config: Config): Promise<RenderOptions> {
  * @param config - PlantUML and theme configuration.
  * @param [signal] - Optional AbortSignal to cancel in-flight rendering.
  * @param [landscape] - When true, use landscape orientation.
+ * @param [text] - Markdown to export in place of the file's (the content a revision preview shows).
  * @returns Absolute path of the generated PDF file.
  * @throws When no supported browser is found or when the browser process fails.
  */
-export async function exportToPdf(mdFilePath: string, config: Config, signal?: AbortSignal, landscape?: boolean): Promise<string> {
+export async function exportToPdf(mdFilePath: string, config: Config, signal?: AbortSignal, landscape?: boolean, text?: string): Promise<string> {
     const outputPath = requireOutputPath(mdFilePath, '.pdf');
     const browserPath = await findBrowser();
     if (!browserPath) {
@@ -868,7 +875,7 @@ export async function exportToPdf(mdFilePath: string, config: Config, signal?: A
     }
 
     // Generate fit-to-width HTML to a temporary file
-    const source = await fs.promises.readFile(mdFilePath, 'utf8');
+    const source = text ?? await fs.promises.readFile(mdFilePath, 'utf8');
     handleExportEvent(source, config);
     const exportOptions = await pdfExportOptions(config);
     const exportConfig = { ...config, previewTheme: resolveExportTheme(config.previewTheme) };
@@ -983,7 +990,7 @@ export async function exportToPdf(mdFilePath: string, config: Config, signal?: A
 }
 
 /**
- * In a page without the preview script (an export, a revision preview), an in-page link stops its target
+ * In a page without the preview script (an export), an in-page link stops its target
  * JUMP_TOP_GAP below the top, as the preview script does while it jumps (src/webview/jump-top-gap.ts).
  */
 const NO_SCRIPT_IN_PAGE_JUMP_STYLE = `
@@ -1100,11 +1107,18 @@ function buildHtml(title: string, body: string, previewTheme?: string, options?:
         htmlMaxWidth, htmlAlignment,
         navTopTitle, navBottomTitle, navReloadTitle, navTocTitle,
         fitToWidth, fitToWidthAlign, tableWrap, katexCssHtml, enableMath, hideBodyInitially, loadingText, previewZoom,
-        tableScrollScript,
+        previewTextWidth, textWidthFullLabel, tableScrollScript,
     } = options || {};
     // Written into the page so its first paint is already zoomed; 100% writes nothing.
     const zoomStyle = typeof previewZoom === 'number' && Number.isFinite(previewZoom) && previewZoom !== 100
         ? ` style="zoom:${previewZoom / 100}"` : '';
+    // The side padding of the preview's body follows the zoom; 100% writes nothing.
+    const zoomVarStyle = zoomStyle ? ` style="${PREVIEW_ZOOM_VAR}:${previewZoom! / 100}"` : '';
+    // Before the body: the first paint is already in the column (exports pass no setting).
+    const textColumnHtml = previewTextWidth && cspNonce
+        ? `\n  <script nonce="${cspNonce}" id="${TEXT_COLUMN_SCRIPT_ID}" data-mode="${previewTextWidth}" data-full-label="${escapeHtml(textWidthFullLabel ?? '')}">` +
+          `${previewTextWidth === 'fixed' ? textColumnInitScript(zoomStyle ? previewZoom! : 100) : ''}</script>`
+        : '';
     const fontSrc = enableMath && cspSource ? cspSource : "'none'";
     const cspMeta = cspNonce
         ? `\n  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src ${fontSrc}; img-src ${cspSource || "'self'"} https:${allowHttpImages ? ' http:' : ''} data:; script-src 'nonce-${cspNonce}'${cspSource ? ` ${cspSource}` : ''};">`
@@ -1149,7 +1163,7 @@ function buildHtml(title: string, body: string, previewTheme?: string, options?:
             shownScriptLoader(cspNonce, mermaidScriptUri,
                 `try{${mermaidInitScript}window.__renderMermaidDone.then(resolve,reject)}catch(e){${loadError}reject(e)}`,
                 `${loadError}reject(new Error('mermaid failed to load'))`) +
-            // The preview script also handles the failure; a page without it (a revision's snapshot) must not leave it unhandled.
+            // The preview script also handles the failure; this keeps it from being reported as unhandled.
             `});window.__renderMermaidDone.catch(function(){});`;
         mermaidHtml = `\n<script nonce="${cspNonce}">${SHOW_MERMAID_LOAD_ERROR_SCRIPT}${loader}</script>`;
     } else if (includeMermaid && !cspNonce) {
@@ -1171,14 +1185,14 @@ function buildHtml(title: string, body: string, previewTheme?: string, options?:
         ? exportScriptSources.join(' ')
         : "'none'"};">`;
     return `<!DOCTYPE html>
-<html lang="${escapeHtml(lang || 'en')}">
+<html lang="${escapeHtml(lang || 'en')}"${zoomVarStyle}>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">${cspMeta}${exportCspMeta}
   <title>${escapeHtml(title)}</title>
   <style id="theme-css">
 ${theme.css}
-  </style>${katexCssHtml || ''}${buildLayoutOverrideStyle(htmlMaxWidth, htmlAlignment)}${fitToWidth ? `
+  </style>${textColumnHtml}${katexCssHtml || ''}${buildLayoutOverrideStyle(htmlMaxWidth, htmlAlignment)}${fitToWidth ? `
   <style>${typeof fitToWidth === 'number' ? `body{max-width:${fitToWidth}px;margin:${fitToWidthAlign === 'left' ? '0' : '0 auto'}}` : `body{max-width:none;margin:0}.plantuml-diagram svg{max-width:100%;height:auto!important}.d2-diagram svg{max-width:100%;height:auto!important}pre.mermaid svg{max-width:100%!important;height:auto}img{max-width:100%;height:auto}`}</style>` : ''}${buildTableWrapStyle(tableWrap, typeof fitToWidth === 'number' ? fitToWidthAlign === 'left' : htmlAlignment === 'left')}${buildTableVerticalAlignStyle(tableVerticalAlign)}${cspNonce ? `
   <style>
 #nav-toolbar{position:fixed;top:8px;right:8px;display:flex;gap:2px;z-index:100}

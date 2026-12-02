@@ -6,6 +6,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.9.10 - 2026-12-02
+
+### Added
+
+- The text of the Markdown preview, Reading View and the preview of a Git revision can now be shown at a fixed width or at the full width (`previewTextWidth` setting). The fixed width is the widest HTML export width (640–1440 px) that fits the preview, with the text centered; when the width changes, the new width shows for a moment in the middle of the preview. Switch with **Use Full Text Width** and **Use Fixed Text Width** in the right-click menus of the Markdown preview, Reading View and the preview of a Git revision, or from the Command Palette
+- While a Markdown preview, Reading View or preview of a Git revision is visible, the status bar shows the width of the text to the left of the zoom level
+- The preview of a Git revision now zooms with the Markdown preview and Reading View (`Ctrl`/`Cmd`+mouse wheel, the status bar and the `previewZoom` setting)
+- The preview of a Git revision now has the right-click menu and the title bar button of the Markdown preview: open a diagram in the Diagram Viewer, save or copy it as PNG / SVG, export all diagrams, open an included file, export the content shown to HTML or PDF (to the same file as the export of the current version), and change the theme
+
+### Changed
+
+- The text width is fixed by default: in a preview 640 to 1679 px wide (at 100% zoom), the text is narrower than before and centered. To get the previous layout, choose **Use Full Text Width**
+- **Current Settings** in the HTML export submenus is replaced by **Current Layout**, which exports at the width of the text in the preview, Reading View or preview of a Git revision showing the file (a fixed width centered, or Full), and with the `htmlMaxWidth` and `htmlAlignment` settings when none shows it
+- The side margins of the Markdown preview, Reading View and the preview of a Git revision now follow the zoom (60 px at 200%, 15 px at 50%)
+
+### Fixed
+
+- The Go to top, Go to bottom, Reload and Table of Contents buttons of the preview of a Git revision now work
+
 ## 0.9.9 - 2026-12-02
 
 ### Added

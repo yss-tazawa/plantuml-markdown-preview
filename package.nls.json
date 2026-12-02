@@ -12,6 +12,8 @@
   "command.exportHtmlAndOpen.title": "Export as HTML & Open",
   "command.exportHtmlCurrentSettings.title": "Current Settings",
   "command.exportHtmlCurrentSettingsAndOpen.title": "Current Settings",
+  "command.exportHtmlCurrentLayout.title": "Current Layout",
+  "command.exportHtmlCurrentLayoutAndOpen.title": "Current Layout",
   "command.exportHtmlWidth640.title": "640px",
   "command.exportHtmlWidth640AndOpen.title": "640px",
   "command.exportHtmlWidth768.title": "768px",
@@ -59,6 +61,8 @@
   "command.hideFrontMatter.title": "Hide Front Matter",
   "command.alignTableCellsTop.title": "Align Table Cells to Top",
   "command.alignTableCellsMiddle.title": "Align Table Cells to Middle",
+  "command.useFullTextWidth.title": "Use Full Text Width",
+  "command.useFixedTextWidth.title": "Use Fixed Text Width",
   "command.goToIncludeFile.title": "Go to Include File",
   "command.openIncludeSource.title": "Open Include Source",
   "command.reopenAsSource.title": "Switch to Source",
@@ -201,5 +205,8 @@
   "configuration.enableDiagramViewer.description": "Enable right-clicking a diagram in the preview to open it in a pan & zoom viewer. (Requires reopening the preview)",
   "configuration.retainPreviewContext.description": "Retain preview content when the tab is hidden. Prevents re-rendering on tab switch but uses more memory. To apply a change, close and reopen the preview. For Reading View, restart VS Code or reload the window.",
   "configuration.useAsDefaultPreview.description": "Open this extension from VS Code's standard Markdown preview buttons, context menu items and shortcuts (Ctrl+Shift+V / Ctrl+K V). Before VS Code 1.119, only the shortcuts do. Default: true",
-  "configuration.previewZoom.description": "Zoom (%) of the Markdown preview and Reading View, one level for all of them. Can also be changed with Ctrl+mouse wheel (Cmd+mouse wheel on Mac) in the preview, or from the status bar. Does not affect HTML or PDF export. Default: 100"
+  "configuration.previewZoom.description": "Zoom (%) of the Markdown preview, Reading View, and Git revision preview, one level for all of them. Can also be changed with Ctrl+mouse wheel (Cmd+mouse wheel on Mac) in the preview, or from the status bar. Does not affect HTML or PDF export. Default: 100",
+  "configuration.previewTextWidth.description": "Text width of the Markdown preview, Reading View, and Git revision preview. Can also be switched from the right-click menu of the preview. Does not affect PDF export. Default: fixed",
+  "configuration.previewTextWidth.fixed": "Fixed — text is centered at a fixed width: the widest HTML export width (640–1440 px) that fits the preview (default)",
+  "configuration.previewTextWidth.full": "Full — text spans the full width of the preview"
 }

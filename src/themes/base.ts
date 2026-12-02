@@ -214,6 +214,52 @@ export function buildTableScrollShadowCss(dark: boolean, scope = ''): string {
 }
 
 /**
+ * Width badge the preview shows in its middle when the text column changes (scroll-sync-webview.ts): the step and "px"
+ * over a dimension line. The number is 32px (twice the body text, as a level 1 heading) and the zoom does not apply;
+ * the other sizes are relative to it. It shows in 0.15 s and hides in 0.3 s (the 0.8 s between is the script's).
+ */
+const TEXT_COLUMN_BADGE_CSS = `
+    .pmp-text-column-badge {
+      position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 10; pointer-events: none;
+      font-size: 32px; padding: 0.4em 0.7em; border-radius: 0.35em; text-align: center; white-space: nowrap;
+      backdrop-filter: blur(8px); opacity: 1; transition: opacity 0.15s ease-out; animation: pmpTextColumnBadgeIn 0.15s ease-out;
+    }
+    .pmp-text-column-badge-value { font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .pmp-text-column-badge-unit { font-size: 0.5em; font-weight: 500; }
+    .pmp-text-column-badge-dimension { display: flex; align-items: center; width: 6em; margin: 0.25em auto 0; }
+    .pmp-text-column-badge-line { flex: 1; height: 0.0375em; background: currentColor; }
+    .pmp-text-column-badge-tick { width: 0.0375em; height: 0.3em; background: currentColor; }
+    .pmp-text-column-badge-arrow-left, .pmp-text-column-badge-arrow-right {
+      width: 0; height: 0; border-top: 0.125em solid transparent; border-bottom: 0.125em solid transparent;
+    }
+    .pmp-text-column-badge-arrow-left { border-right: 0.2em solid currentColor; }
+    .pmp-text-column-badge-arrow-right { border-left: 0.2em solid currentColor; }
+    .pmp-text-column-badge-leaving { opacity: 0; transition-duration: 0.3s; transition-timing-function: ease-in; }
+    @keyframes pmpTextColumnBadgeIn { from { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .pmp-text-column-badge { animation: none; transition: none; } }`;
+
+/** Colors of the width badge for light and dark backgrounds (Plotdown's). */
+const TEXT_COLUMN_BADGE_COLORS = {
+    light: { bg: 'rgba(246, 248, 250, 0.9)', border: '#eaeaea', shadow: 'rgba(0, 0, 0, 0.15)', value: '#586069', unit: '#6a737d' },
+    dark: { bg: 'rgba(38, 38, 38, 0.9)', border: '#3a3a3a', shadow: 'rgba(0, 0, 0, 0.55)', value: '#9a9a9a', unit: '#9a9a9a' },
+} as const;
+
+/**
+ * Build the color rules of the width badge.
+ *
+ * @param dark - True for the dark colors, false for the light ones.
+ * @param [scope] - Selector prefix (e.g. `body.vscode-dark `) limiting where the rules apply.
+ * @returns CSS string with the badge's background, border, shadow and text colors.
+ */
+export function buildTextColumnBadgeColorCss(dark: boolean, scope = ''): string {
+    const c = dark ? TEXT_COLUMN_BADGE_COLORS.dark : TEXT_COLUMN_BADGE_COLORS.light;
+    return `
+    ${scope}.pmp-text-column-badge { background: ${c.bg}; border: 1px solid ${c.border}; box-shadow: 0 8px 32px ${c.shadow}; }
+    ${scope}.pmp-text-column-badge-value { color: ${c.value}; }
+    ${scope}.pmp-text-column-badge-unit, ${scope}.pmp-text-column-badge-dimension { color: ${c.unit}; }`;
+}
+
+/**
  * Build the CSS for GitHub-style alerts (`> [!NOTE]` etc.), theme-aware.
  * Structure matches the markup of alertPlugin (markdown-rules.ts); colors come from
  * {@link ALERT_COLORS} based on the theme background.
@@ -504,6 +550,12 @@ export function buildThemeCss(p: ThemePalette): string {
     .katex-block { margin: 0 0 16px; }
     .katex-block > .katex-display { margin: 0; }
     body.preview { margin: 0; max-width: none; padding: 46px 30px 1em; }
+    /* The side padding of the preview, the Reading View and the revision preview follows the zoom (--pmp-zoom on html, written by the page).
+       A fixed text column (data-pmp-text-column on html, text-column.ts) centers the text with the side padding: the % is of
+       html, which leaves out a vertical scrollbar that takes room, so the text inside is the step less 60px at any zoom,
+       as in the HTML export of that width. */
+    body.preview { padding-inline: calc(30px * var(--pmp-zoom, 1)); }
+    html[data-pmp-text-column] body.preview { padding-inline: calc(50% - var(--pmp-text-column-max) / 2 + 30px * var(--pmp-zoom, 1)); }${TEXT_COLUMN_BADGE_CSS}${buildTextColumnBadgeColorCss(isDarkBg(p.bg))}
     /* Scrollbars in the preview take the theme's colors (a thumb of the text color at 30%), not the VS Code color theme's,
        which VS Code's webview stylesheet sets on html. The page's own scrollbar has a track of the page background: a clear
        one would show the editor behind the webview, not the page. Boxes inside inherit a clear track from body, so each box

@@ -12,6 +12,8 @@
   "command.exportHtmlAndOpen.title": "导出为 HTML 并打开",
   "command.exportHtmlCurrentSettings.title": "当前设置",
   "command.exportHtmlCurrentSettingsAndOpen.title": "当前设置",
+  "command.exportHtmlCurrentLayout.title": "当前状态",
+  "command.exportHtmlCurrentLayoutAndOpen.title": "当前状态",
   "command.exportHtmlWidth640.title": "640px",
   "command.exportHtmlWidth640AndOpen.title": "640px",
   "command.exportHtmlWidth768.title": "768px",
@@ -59,6 +61,8 @@
   "command.hideFrontMatter.title": "隐藏 Front Matter",
   "command.alignTableCellsTop.title": "表格单元格顶端对齐",
   "command.alignTableCellsMiddle.title": "表格单元格垂直居中",
+  "command.useFullTextWidth.title": "以全宽显示正文",
+  "command.useFixedTextWidth.title": "以固定宽度显示正文",
   "command.goToIncludeFile.title": "跳转到包含文件",
   "command.openIncludeSource.title": "打开包含源文件",
   "command.reopenAsSource.title": "切换到源代码",
@@ -201,5 +205,8 @@
   "configuration.enableDiagramViewer.description": "在预览中右键点击图表以在平移和缩放查看器中打开。（需要重新打开预览）",
   "configuration.retainPreviewContext.description": "标签页隐藏时保留预览内容。防止切换标签页时重新渲染，但会占用更多内存。要应用更改，请关闭并重新打开预览。对于阅读视图，请重新启动 VS Code 或重新加载窗口。",
   "configuration.useAsDefaultPreview.description": "使用 VS Code 标准 Markdown 预览的按钮、右键菜单项和快捷键（Ctrl+Shift+V / Ctrl+K V）打开本扩展。VS Code 1.119 之前仅限快捷键。默认: true",
-  "configuration.previewZoom.description": "Markdown 预览和阅读视图的缩放比例（%），所有预览共用。也可以在预览中按 Ctrl+鼠标滚轮（Mac 为 Cmd+鼠标滚轮）或通过状态栏更改。不影响 HTML 或 PDF 导出。默认: 100"
+  "configuration.previewZoom.description": "Markdown 预览、阅读视图和 Git 版本预览的缩放比例（%），所有预览共用。也可以在预览中按 Ctrl+鼠标滚轮（Mac 为 Cmd+鼠标滚轮）或通过状态栏更改。不影响 HTML 或 PDF 导出。默认: 100",
+  "configuration.previewTextWidth.description": "Markdown 预览、阅读视图和 Git 版本预览的正文宽度。也可以通过预览的右键菜单切换。不影响 PDF 导出。默认: fixed",
+  "configuration.previewTextWidth.fixed": "Fixed — 正文以固定宽度居中显示。宽度为 HTML 导出宽度（640–1440 px）中能放入预览的最大宽度（默认）",
+  "configuration.previewTextWidth.full": "Full — 正文占满预览的整个宽度"
 }

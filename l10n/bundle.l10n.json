@@ -126,5 +126,7 @@
   "The diagram is not rendered, so it cannot be saved or copied.": "The diagram is not rendered, so it cannot be saved or copied.",
   "Failed to save diagram as PNG": "Failed to save diagram as PNG",
   "Preview Zoom": "Preview Zoom",
-  "Select preview zoom": "Select preview zoom"
+  "Select preview zoom": "Select preview zoom",
+  "Text Width": "Text Width",
+  "Full": "Full"
 }
