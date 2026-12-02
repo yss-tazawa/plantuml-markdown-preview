@@ -131,7 +131,7 @@ export function buildHljsTokenCss(tokens: Readonly<Record<string, string>>, scop
 const BODY_FONT = "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 
 /** Monospace font stack for inline code, code blocks and `kbd`. */
-const MONO_FONT = "'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace";
+const MONO_FONT = "ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace";
 
 /**
  * GitHub Primer accent colors for alert types, per light/dark theme.
@@ -309,6 +309,11 @@ function buildAlertCss(bg: string): string {
  */
 export function buildThemeCss(p: ThemePalette): string {
     const headingColor = p.headingColor ? ` color: ${p.headingColor};` : '';
+    // Light or dark, from the background, for the parts the browser draws (scrollbars, checkboxes, form controls).
+    // A background that is not a hex color (follow-vscode's VS Code variable) leaves it to the webview.
+    const colorScheme = /^#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?$/.test(p.bg.trim())
+        ? ` color-scheme: ${isDarkBg(p.bg) ? 'dark' : 'light'};`
+        : '';
     const codeText = p.codeText || p.text;
     const preBorderColor = p.preBorder ?? (p.hljsBg === p.bg ? p.border : undefined);
     const preBorder = preBorderColor ? `\n      border: 1px solid ${preBorderColor};` : '';
@@ -328,7 +333,7 @@ export function buildThemeCss(p: ThemePalette): string {
 
     return `
     *, *::before, *::after { box-sizing: border-box; }
-    html { background-color: ${p.bg}; }
+    html { background-color: ${p.bg};${colorScheme} }
     body {
       font-family: ${BODY_FONT};
       font-size: 16px;

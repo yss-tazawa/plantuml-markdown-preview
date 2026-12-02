@@ -32,7 +32,7 @@ import { trackTextWidthPanel, handleTextColumnChanged, getPreviewTextWidth, post
 import type { PreviewTextWidth } from './config.js';
 
 /** Config keys that affect &lt;head&gt; content and require a full HTML reload. */
-const HEAD_KEYS = new Set(['allowLocalImages', 'allowHttpImages', 'mermaidScale', 'enableMath', 'tableVerticalAlign']);
+const HEAD_KEYS = new Set(['allowLocalImages', 'allowHttpImages', 'mermaidScale', 'enableMath', 'tableVerticalAlign', 'fontAliasing']);
 
 /** Scroll sync state: which side currently owns the scroll. */
 type SyncMaster = 'none' | 'editor' | 'preview';
@@ -42,7 +42,7 @@ export const SYNC_MASTER_TIMEOUT_MS = 300;
 
 
 /** Property keys that affect rendering output. */
-export const RENDER_KEYS = ['plantumlJarPath', 'javaPath', 'dotPath', 'plantumlTheme', 'plantumlScale', 'previewTheme', 'allowLocalImages', 'allowHttpImages', 'mode', 'plantumlServerUrl', 'plantumlLocalServerPort', 'mermaidTheme', 'mermaidScale', 'enableMath', 'tableVerticalAlign', 'showFrontMatter', 'plantumlIncludePath', 'd2Theme', 'd2Layout', 'd2Scale'] as const;
+export const RENDER_KEYS = ['plantumlJarPath', 'javaPath', 'dotPath', 'plantumlTheme', 'plantumlScale', 'previewTheme', 'allowLocalImages', 'allowHttpImages', 'mode', 'plantumlServerUrl', 'plantumlLocalServerPort', 'mermaidTheme', 'mermaidScale', 'enableMath', 'tableVerticalAlign', 'showFrontMatter', 'plantumlIncludePath', 'd2Theme', 'd2Layout', 'd2Scale', 'fontAliasing'] as const;
 
 /** Source of preview ids; each PreviewManager and each revision preview takes the next one. */
 let previewIdSeq = 0;
@@ -954,6 +954,7 @@ export class PreviewManager implements vscode.Disposable {
                     previewZoom: getPreviewZoom(),
                     previewTextWidth: getPreviewTextWidth(),
                     textWidthFullLabel: vscode.l10n.t('Full'),
+                    fontAliasing: this.lastConfig.fontAliasing,
                 };
 
                 const html = await renderHtmlAsync(text, this.makeTitle(), this.lastConfig, renderOptions, signal);

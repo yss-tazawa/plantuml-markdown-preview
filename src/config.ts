@@ -369,6 +369,8 @@ export interface Config {
     previewZoom: number;
     /** Text width of the Markdown preview, Reading View and revision preview ('fixed' or 'full'), resolved by resolvePreviewTextWidth. Display only. */
     previewTextWidth: PreviewTextWidth;
+    /** VS Code's `workbench.fontAliasing` ('default', 'antialiased', 'none' or 'auto'). The Markdown preview, Reading View and revision preview draw their text the same way; exports always smooth it. Display only. */
+    fontAliasing: string;
     /** Base directory for PlantUML `!include` directives. Empty string = workspace root. */
     plantumlIncludePath: string;
     /** D2 diagram theme name (maps to a themeID internally). */

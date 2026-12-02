@@ -129,6 +129,7 @@ async function buildRenderOptions(
         previewZoom: getPreviewZoom(),
         previewTextWidth: getPreviewTextWidth(),
         textWidthFullLabel: vscode.l10n.t('Full'),
+        fontAliasing: config.fontAliasing,
     };
 }
 

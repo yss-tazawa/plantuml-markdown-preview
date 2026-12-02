@@ -6,6 +6,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.9.12 - 2026-12-03
+
+### Changed
+
+- The Markdown preview, Reading View and the preview of a Git revision now follow VS Code's `workbench.fontAliasing` setting (macOS only): with `antialiased` the text is drawn thinner, and with the default value nothing changes. Exported HTML now always uses `antialiased`, so its text is drawn thinner on macOS
+- Inline code, code blocks and `kbd` now use the monospace fonts of GitHub (`ui-monospace`, `SFMono-Regular`, `SF Mono`, Menlo, Consolas, `Liberation Mono`): on a Mac with Consolas installed, code is now shown in Menlo instead of Consolas
+
+## 0.9.11 - 2026-12-03
+
+### Fixed
+
+- PDF export with a dark theme (such as `github-dark`) no longer leaves a white frame around each page: the page margins now have the theme's background color
+- With a dark theme (such as `github-dark`), the scrollbars, checkboxes and form controls of the preview and of exported HTML are now drawn in dark colors
+
 ## 0.9.10 - 2026-12-02
 
 ### Added
