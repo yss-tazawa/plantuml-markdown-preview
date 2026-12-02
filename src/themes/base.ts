@@ -131,7 +131,7 @@ export function buildHljsTokenCss(tokens: Readonly<Record<string, string>>, scop
 const BODY_FONT = "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 
 /** Monospace font stack for inline code, code blocks and `kbd`. */
-const MONO_FONT = "'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace";
+const MONO_FONT = "ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace";
 
 /**
  * GitHub Primer accent colors for alert types, per light/dark theme.

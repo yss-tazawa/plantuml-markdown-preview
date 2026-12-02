@@ -258,6 +258,8 @@ export interface RenderOptions {
     previewZoom?: number;
     /** Text width setting; the page starts in its column (preview, Reading View and revision preview; exports never pass it). */
     previewTextWidth?: PreviewTextWidth;
+    /** VS Code's `workbench.fontAliasing`, which the text follows (preview, Reading View and revision preview; exports never pass it and smooth the text). */
+    fontAliasing?: string;
     /** Text the width badge shows for full width (preview, Reading View and revision preview). */
     textWidthFullLabel?: string;
     /**
@@ -1057,6 +1059,23 @@ function buildTableVerticalAlignStyle(tableVerticalAlign?: TableVerticalAlign): 
     return `\n  <style>:is(thead, tbody, tfoot):not([valign]):not(:where(svg *)){vertical-align:${tableVerticalAlign}}</style>`;
 }
 
+/**
+ * Build the `<style>` that smooths the text, the way VS Code draws its own text for `workbench.fontAliasing`.
+ *
+ * `antialiased` and `none` set that value, `auto` smooths only on screens of pixel ratio 2 and up, and
+ * `default` (or any other value) adds nothing. Exports pass no value and always smooth the text, like
+ * Plotdown's HTML export. The value only changes how macOS draws the text.
+ *
+ * @param [fontAliasing] - The `workbench.fontAliasing` value; unset for an export.
+ * @returns Style tag string, or empty string when the browser's default is kept.
+ */
+export function buildFontSmoothingStyle(fontAliasing?: string): string {
+    const value = fontAliasing === undefined ? 'antialiased' : fontAliasing;
+    if (value === 'antialiased' || value === 'none') return `\n  <style>body{-webkit-font-smoothing:${value}}</style>`;
+    if (value === 'auto') return '\n  <style>@media(-webkit-min-device-pixel-ratio:2),(min-resolution:192dpi){body{-webkit-font-smoothing:antialiased}}</style>';
+    return '';
+}
+
 /** KaTeX version injected at build time from package.json via esbuild define. */
 declare const __KATEX_VERSION__: string;
 /** Mermaid major version injected at build time from package.json via esbuild define. */
@@ -1110,7 +1129,7 @@ function buildHtml(title: string, body: string, previewTheme?: string, options?:
         htmlMaxWidth, htmlAlignment,
         navTopTitle, navBottomTitle, navReloadTitle, navTocTitle,
         fitToWidth, fitToWidthAlign, tableWrap, katexCssHtml, enableMath, hideBodyInitially, loadingText, previewZoom,
-        previewTextWidth, textWidthFullLabel, tableScrollScript,
+        previewTextWidth, textWidthFullLabel, tableScrollScript, fontAliasing,
     } = options || {};
     // Written into the page so its first paint is already zoomed; 100% writes nothing.
     const zoomStyle = typeof previewZoom === 'number' && Number.isFinite(previewZoom) && previewZoom !== 100
@@ -1195,7 +1214,7 @@ function buildHtml(title: string, body: string, previewTheme?: string, options?:
   <title>${escapeHtml(title)}</title>
   <style id="theme-css">
 ${theme.css}
-  </style>${textColumnHtml}${katexCssHtml || ''}${buildLayoutOverrideStyle(htmlMaxWidth, htmlAlignment)}${fitToWidth ? `
+  </style>${buildFontSmoothingStyle(fontAliasing)}${textColumnHtml}${katexCssHtml || ''}${buildLayoutOverrideStyle(htmlMaxWidth, htmlAlignment)}${fitToWidth ? `
   <style>${typeof fitToWidth === 'number' ? `body{max-width:${fitToWidth}px;margin:${fitToWidthAlign === 'left' ? '0' : '0 auto'}}` : `body{max-width:none;margin:0}.plantuml-diagram svg{max-width:100%;height:auto!important}.d2-diagram svg{max-width:100%;height:auto!important}pre.mermaid svg{max-width:100%!important;height:auto}img{max-width:100%;height:auto}`}</style>` : ''}${buildTableWrapStyle(tableWrap, typeof fitToWidth === 'number' ? fitToWidthAlign === 'left' : htmlAlignment === 'left')}${buildTableVerticalAlignStyle(tableVerticalAlign)}${cspNonce ? `
   <style>
 #nav-toolbar{position:fixed;top:8px;right:8px;display:flex;gap:2px;z-index:100}

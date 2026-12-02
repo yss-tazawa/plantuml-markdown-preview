@@ -132,6 +132,7 @@ function getConfig(): Config {
         pdfPaperSize: resolvePdfPaperSize(cfg.get<string>('pdfPaperSize', 'A4')),
         previewZoom: snapPreviewZoom(cfg.get<number>('previewZoom', DEFAULT_PREVIEW_ZOOM)),
         previewTextWidth: resolvePreviewTextWidth(cfg.get<string>('previewTextWidth', DEFAULT_PREVIEW_TEXT_WIDTH)),
+        fontAliasing: vscode.workspace.getConfiguration('workbench').get<string>('fontAliasing', 'default'),
         plantumlIncludePath: cfg.get<string>('plantumlIncludePath', ''),
         d2Theme: cfg.get<string>('d2Theme', 'Neutral Default'),
         d2Layout: cfg.get<string>('d2Layout', 'dagre'),
@@ -1120,7 +1121,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
 
     const configWatcher = vscode.workspace.onDidChangeConfiguration((event) => {
         if (event.affectsConfiguration(`${CONFIG_SECTION}.useAsDefaultPreview`)) syncDefaultPreview();
-        if (event.affectsConfiguration(CONFIG_SECTION)) {
+        // The previews draw their text the way VS Code's `workbench.fontAliasing` says.
+        if (event.affectsConfiguration(CONFIG_SECTION) || event.affectsConfiguration('workbench.fontAliasing')) {
             const config = getConfig();
 
             // Notify if user-specified plantumlJarPath fell back to bundled jar
@@ -1520,6 +1522,7 @@ const builtInPreviewConfig: Config = {
     pdfPaperSize: 'A4',
     previewZoom: DEFAULT_PREVIEW_ZOOM,
     previewTextWidth: DEFAULT_PREVIEW_TEXT_WIDTH,
+    fontAliasing: 'default',
     plantumlIncludePath: '',
     d2Theme: 'Neutral Default',
     d2Layout: 'dagre',
