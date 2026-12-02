@@ -57,6 +57,8 @@
   "command.selectPreviewZoom.title": "Select Preview Zoom",
   "command.showFrontMatter.title": "Show Front Matter",
   "command.hideFrontMatter.title": "Hide Front Matter",
+  "command.alignTableCellsTop.title": "Align Table Cells to Top",
+  "command.alignTableCellsMiddle.title": "Align Table Cells to Middle",
   "command.goToIncludeFile.title": "Go to Include File",
   "command.openIncludeSource.title": "Open Include Source",
   "command.reopenAsSource.title": "Switch to Source",

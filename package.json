@@ -2,7 +2,7 @@
   "name": "plantuml-markdown-preview",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.9.8",
+  "version": "0.9.9",
   "license": "MIT",
   "publisher": "yss-tazawa",
   "icon": "images/icon.png",
@@ -468,6 +468,16 @@
         "category": "%command.category%"
       },
       {
+        "command": "plantuml-markdown-preview.alignTableCellsTop",
+        "title": "%command.alignTableCellsTop.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.alignTableCellsMiddle",
+        "title": "%command.alignTableCellsMiddle.title%",
+        "category": "%command.category%"
+      },
+      {
         "command": "plantuml-markdown-preview.goToIncludeFile",
         "title": "%command.goToIncludeFile.title%",
         "category": "%command.category%"
@@ -581,6 +591,14 @@
         {
           "command": "plantuml-markdown-preview.hideFrontMatter",
           "when": "config.plantumlMarkdownPreview.showFrontMatter != false"
+        },
+        {
+          "command": "plantuml-markdown-preview.alignTableCellsTop",
+          "when": "config.plantumlMarkdownPreview.tableVerticalAlign != top && config.plantumlMarkdownPreview.tableVerticalAlign != bottom"
+        },
+        {
+          "command": "plantuml-markdown-preview.alignTableCellsMiddle",
+          "when": "(config.plantumlMarkdownPreview.tableVerticalAlign == top || config.plantumlMarkdownPreview.tableVerticalAlign == bottom)"
         }
       ],
       "explorer/context": [
@@ -715,6 +733,16 @@
           "command": "plantuml-markdown-preview.hideFrontMatter",
           "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && config.plantumlMarkdownPreview.showFrontMatter != false",
           "group": "b_view@1"
+        },
+        {
+          "command": "plantuml-markdown-preview.alignTableCellsTop",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && config.plantumlMarkdownPreview.tableVerticalAlign != top && config.plantumlMarkdownPreview.tableVerticalAlign != bottom",
+          "group": "b_view@2"
+        },
+        {
+          "command": "plantuml-markdown-preview.alignTableCellsMiddle",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && (config.plantumlMarkdownPreview.tableVerticalAlign == top || config.plantumlMarkdownPreview.tableVerticalAlign == bottom)",
+          "group": "b_view@2"
         },
         {
           "submenu": "plantuml-markdown-preview.exportHtmlWidthSubmenu",

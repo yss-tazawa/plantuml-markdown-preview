@@ -57,6 +57,8 @@
   "command.selectPreviewZoom.title": "選擇預覽縮放",
   "command.showFrontMatter.title": "顯示 Front Matter",
   "command.hideFrontMatter.title": "隱藏 Front Matter",
+  "command.alignTableCellsTop.title": "表格儲存格頂端對齊",
+  "command.alignTableCellsMiddle.title": "表格儲存格垂直置中",
   "command.goToIncludeFile.title": "前往 Include 檔案",
   "command.openIncludeSource.title": "開啟 Include 來源檔案",
   "command.reopenAsSource.title": "切換到原始碼",
