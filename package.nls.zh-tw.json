@@ -208,5 +208,8 @@
   "configuration.previewZoom.description": "Markdown 預覽、閱讀檢視和 Git 版本預覽的縮放比例（%），所有預覽共用。也可以在預覽中按 Ctrl+滑鼠滾輪（Mac 為 Cmd+滑鼠滾輪）或透過狀態列變更。不影響 HTML 或 PDF 匯出。預設: 100",
   "configuration.previewTextWidth.description": "Markdown 預覽、閱讀檢視和 Git 版本預覽的內文寬度。也可以透過預覽的右鍵選單切換。不影響 PDF 匯出。預設: fixed",
   "configuration.previewTextWidth.fixed": "Fixed — 內文以固定寬度置中顯示。寬度為 HTML 匯出寬度（640–1440 px）中能放進預覽的最大寬度（預設）",
-  "configuration.previewTextWidth.full": "Full — 內文佔滿預覽的整個寬度"
+  "configuration.previewTextWidth.full": "Full — 內文佔滿預覽的整個寬度",
+  "configuration.previewFontFamily.description": "Markdown 預覽、閱讀檢視、Git 版本預覽以及匯出的 HTML 和 PDF 的內文字型系列。留空時使用預設清單。包含 '<'、';'、'{'、'}' 或換行的值無法使用，此時使用預設清單。在匯出的 HTML 和 PDF 中，預設清單會附加在值的後面，因此在沒有該字型的電腦上也會以常用字型顯示。預設: 系統 UI 字型",
+  "configuration.previewFontSize.description": "Markdown 預覽、閱讀檢視、Git 版本預覽以及匯出的 HTML 和 PDF 的內文字級（px）。程式碼的字級按比例跟隨。範圍: 4–96。預設: 16",
+  "configuration.previewCodeFontFamily.description": "Markdown 預覽、閱讀檢視、Git 版本預覽以及匯出的 HTML 和 PDF 中行內程式碼、程式碼區塊、'samp' 和 'kbd' 的字型系列。留空時使用預設清單。包含 '<'、';'、'{'、'}' 或換行的值無法使用，此時使用預設清單。在匯出的 HTML 和 PDF 中，預設清單會附加在值的後面，因此在沒有該字型的電腦上也會以常用字型顯示。預設: 系統等寬字型"
 }

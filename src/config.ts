@@ -233,6 +233,44 @@ export function resolvePreviewTextWidth(value: string | undefined): PreviewTextW
     return value === 'fixed' || value === 'full' ? value : DEFAULT_PREVIEW_TEXT_WIDTH;
 }
 
+/**
+ * Resolve the `previewFontFamily` or `previewCodeFontFamily` setting to a font family list.
+ *
+ * An empty value (or one of only whitespace) falls back to the default list. So does a value that
+ * holds a character a CSS declaration cannot carry (`<`, `;`, `{`, `}` or a line break).
+ *
+ * @param value - User setting value.
+ * @param fallback - Default font family list.
+ * @returns The font family list to use.
+ */
+export function resolveFontFamily(value: unknown, fallback: string): string {
+    const family = typeof value === 'string' ? value.trim() : '';
+    if (family === '' || /[<;{}\r\n]/.test(family)) {
+        return fallback;
+    }
+    return family;
+}
+
+/** Default font size (px) of the body text (matches the package.json default and the theme's size). */
+export const DEFAULT_PREVIEW_FONT_SIZE = 16;
+
+/** Smallest and largest font size (px) of the body text (match the package.json range). */
+const PREVIEW_FONT_SIZE_MIN = 4;
+const PREVIEW_FONT_SIZE_MAX = 96;
+
+/**
+ * Resolve the `previewFontSize` setting to a font size from 4 to 96 px.
+ *
+ * Anything outside the range or not a number falls back to the default 16.
+ *
+ * @param value - User setting value.
+ * @returns The font size of the body text, in px.
+ */
+export function resolvePreviewFontSize(value: unknown): number {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_PREVIEW_FONT_SIZE;
+    return value >= PREVIEW_FONT_SIZE_MIN && value <= PREVIEW_FONT_SIZE_MAX ? value : DEFAULT_PREVIEW_FONT_SIZE;
+}
+
 /** Default scale (%) of the PDF export (matches the package.json default). */
 export const DEFAULT_PDF_SCALE = 100;
 
@@ -371,6 +409,12 @@ export interface Config {
     previewTextWidth: PreviewTextWidth;
     /** VS Code's `workbench.fontAliasing` ('default', 'antialiased', 'none' or 'auto'). The Markdown preview, Reading View and revision preview draw their text the same way; exports always smooth it. Display only. */
     fontAliasing: string;
+    /** Font family list of the body text, resolved by resolveFontFamily. The default list is BODY_FONT. */
+    previewFontFamily: string;
+    /** Font size (px) of the body text, from 4 to 96, resolved by resolvePreviewFontSize. The code follows it by ratio. */
+    previewFontSize: number;
+    /** Font family list of inline code, code blocks, `samp` and `kbd`, resolved by resolveFontFamily. The default list is MONO_FONT. */
+    previewCodeFontFamily: string;
     /** Base directory for PlantUML `!include` directives. Empty string = workspace root. */
     plantumlIncludePath: string;
     /** D2 diagram theme name (maps to a themeID internally). */

@@ -844,6 +844,9 @@ $$\int_0^\infty e^{-x}\,dx = 1$$
 | `previewTheme` | `"github-light"` | 預覽主題（請參閱[主題](#主題)） |
 | `previewZoom` | `100` | Markdown 預覽、閱讀檢視和 Git 版本預覽的縮放比例（%），所有預覽共用。50 到 200，以 5 為間隔。也可以透過 `Ctrl`+滑鼠滾輪（Mac 為 `Cmd`+滑鼠滾輪）或狀態列變更。不影響 HTML 或 PDF 匯出。 |
 | `previewTextWidth` | `"fixed"` | Markdown 預覽、閱讀檢視和 Git 版本預覽的內文寬度。`"fixed"`（預設）以 HTML 匯出寬度（640px 至 1440px）中能放進預覽的最大寬度置中顯示內文，小於 640px 和 1680px 以上（縮放為 100% 時）時佔滿整個寬度。`"full"` 一律佔滿預覽的整個寬度。也可以透過 Markdown 預覽、閱讀檢視和 Git 版本預覽的右鍵選單以及命令選擇區切換：為 `"fixed"` 時顯示 **以全寬顯示內文**，為 `"full"` 時顯示 **以固定寬度顯示內文**。不影響 PDF 匯出。 |
+| `previewFontFamily` | `"system-ui, …"` | Markdown 預覽、閱讀檢視、Git 版本預覽以及匯出的 HTML 和 PDF 的內文字型系列。留空時使用預設清單。包含 `<`、`;`、`{`、`}` 或換行的值無法使用，此時使用預設清單。在匯出的 HTML 和 PDF 中，預設清單會附加在值的後面，因此在沒有該字型的電腦上也會以常用字型顯示。 |
+| `previewFontSize` | `16` | Markdown 預覽、閱讀檢視、Git 版本預覽以及匯出的 HTML 和 PDF 的內文字級（px）。程式碼的字級按比例跟隨。範圍: 4–96。 |
+| `previewCodeFontFamily` | `"ui-monospace, …"` | Markdown 預覽、閱讀檢視、Git 版本預覽以及匯出的 HTML 和 PDF 中行內程式碼、程式碼區塊、`samp` 和 `kbd` 的字型系列。留空時使用預設清單。包含 `<`、`;`、`{`、`}` 或換行的值無法使用，此時使用預設清單。在匯出的 HTML 和 PDF 中，預設清單會附加在值的後面，因此在沒有該字型的電腦上也會以常用字型顯示。 |
 | `plantumlTheme` | `"default"` | PlantUML 圖表主題。`"default"` 表示不套用主題。其他值（例如 `"cyborg"`、`"mars"`）會以 `-theme` 傳給 PlantUML CLI，在 Easy 模式下則以 `!theme` 指令插入。 |
 | `mermaidTheme` | `"default"` | Mermaid 圖表主題：`"default"`、`"dark"`、`"forest"`、`"neutral"` 或 `"base"`。 |
 | `plantumlScale` | `"100%"` | PlantUML 圖表縮放比例。`"auto"` 只縮小比預覽寬的圖表。百分比（70%–120%）會以原始大小的該比例顯示。 |

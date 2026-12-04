@@ -48,7 +48,8 @@ import type { D2Render } from './src/d2-preview.js';
 import { initD2, disposeD2 } from './src/d2-renderer.js';
 import { openRevisionPreview, updateRevisionPreviewConfig, disposeRevisionPreviews, getOpenRevisionPreviews, getActiveRevisionPreview, changeActiveRevisionTheme } from './src/revision-preview.js';
 import { HEAD_REVISION, STAGED_REVISION, type Revision } from './src/git.js';
-import { CONFIG_SECTION, MODE_PRESETS, OUTPUT_CHANNEL_NAME, isLazyDeferralActive, resolveAllowLocalImages, resolvePdfPaperSize, resolvePdfScale, resolveStartMode, resolveTableVerticalAlign, resolvePreviewTextWidth, DEFAULT_PREVIEW_TEXT_WIDTH, type Config, type Mode, type PreviewTextWidth, type TableVerticalAlign, type TableWrap } from './src/config.js';
+import { BODY_FONT, MONO_FONT } from './src/themes/base.js';
+import { CONFIG_SECTION, MODE_PRESETS, OUTPUT_CHANNEL_NAME, isLazyDeferralActive, resolveAllowLocalImages, resolvePdfPaperSize, resolvePdfScale, resolveStartMode, resolveTableVerticalAlign, resolvePreviewTextWidth, resolveFontFamily, resolvePreviewFontSize, DEFAULT_PREVIEW_FONT_SIZE, DEFAULT_PREVIEW_TEXT_WIDTH, type Config, type Mode, type PreviewTextWidth, type TableVerticalAlign, type TableWrap } from './src/config.js';
 import { registerCompletionProviders } from './src/completion/register.js';
 import { registerColorProviders } from './src/color/register.js';
 import { rewriteLegacyAllowLocalImages } from './src/allow-local-images-legacy.js';
@@ -133,6 +134,9 @@ function getConfig(): Config {
         previewZoom: snapPreviewZoom(cfg.get<number>('previewZoom', DEFAULT_PREVIEW_ZOOM)),
         previewTextWidth: resolvePreviewTextWidth(cfg.get<string>('previewTextWidth', DEFAULT_PREVIEW_TEXT_WIDTH)),
         fontAliasing: vscode.workspace.getConfiguration('workbench').get<string>('fontAliasing', 'default'),
+        previewFontFamily: resolveFontFamily(cfg.get<string>('previewFontFamily', BODY_FONT), BODY_FONT),
+        previewFontSize: resolvePreviewFontSize(cfg.get<number>('previewFontSize', DEFAULT_PREVIEW_FONT_SIZE)),
+        previewCodeFontFamily: resolveFontFamily(cfg.get<string>('previewCodeFontFamily', MONO_FONT), MONO_FONT),
         plantumlIncludePath: cfg.get<string>('plantumlIncludePath', ''),
         d2Theme: cfg.get<string>('d2Theme', 'Neutral Default'),
         d2Layout: cfg.get<string>('d2Layout', 'dagre'),
@@ -1523,6 +1527,9 @@ const builtInPreviewConfig: Config = {
     previewZoom: DEFAULT_PREVIEW_ZOOM,
     previewTextWidth: DEFAULT_PREVIEW_TEXT_WIDTH,
     fontAliasing: 'default',
+    previewFontFamily: BODY_FONT,
+    previewFontSize: DEFAULT_PREVIEW_FONT_SIZE,
+    previewCodeFontFamily: MONO_FONT,
     plantumlIncludePath: '',
     d2Theme: 'Neutral Default',
     d2Layout: 'dagre',
