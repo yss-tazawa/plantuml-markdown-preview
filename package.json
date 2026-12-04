@@ -2,7 +2,7 @@
   "name": "plantuml-markdown-preview",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.9.12",
+  "version": "0.9.13",
   "license": "MIT",
   "publisher": "yss-tazawa",
   "icon": "images/icon.png",
@@ -1759,6 +1759,26 @@
             "%configuration.previewTextWidth.full%"
           ],
           "description": "%configuration.previewTextWidth.description%"
+        },
+        "plantumlMarkdownPreview.previewFontFamily": {
+          "order": 39,
+          "type": "string",
+          "default": "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+          "description": "%configuration.previewFontFamily.description%"
+        },
+        "plantumlMarkdownPreview.previewFontSize": {
+          "order": 40,
+          "type": "number",
+          "default": 16,
+          "minimum": 4,
+          "maximum": 96,
+          "description": "%configuration.previewFontSize.description%"
+        },
+        "plantumlMarkdownPreview.previewCodeFontFamily": {
+          "order": 41,
+          "type": "string",
+          "default": "ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace",
+          "description": "%configuration.previewCodeFontFamily.description%"
         }
       }
     }
