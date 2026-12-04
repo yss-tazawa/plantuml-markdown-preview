@@ -208,5 +208,8 @@
   "configuration.previewZoom.description": "Markdown のプレビュー、参照ビュー、Git リビジョンのプレビューのズーム（%）。すべてで共通です。プレビューでの Ctrl+マウスホイール（Mac では Cmd+マウスホイール）やステータスバーからも変更できます。HTML・PDF のエクスポートには影響しません。既定: 100",
   "configuration.previewTextWidth.description": "Markdown のプレビュー、参照ビュー、Git リビジョンのプレビューの本文の幅。プレビューの右クリックのメニューからも切り替えられます。PDF のエクスポートには影響しません。既定: fixed",
   "configuration.previewTextWidth.fixed": "Fixed — 本文を固定の幅で中央に表示します。幅は、HTML エクスポートの幅（640～1440 px）のうち、プレビューに収まる最大の幅です（既定）",
-  "configuration.previewTextWidth.full": "Full — 本文をプレビューの幅全体に表示します"
+  "configuration.previewTextWidth.full": "Full — 本文をプレビューの幅全体に表示します",
+  "configuration.previewFontFamily.description": "Markdown のプレビュー、参照ビュー、Git リビジョンのプレビュー、エクスポートした HTML と PDF の本文のフォントファミリーです。空欄の場合は既定のリストを使用します。'<'、';'、'{'、'}'、改行を含む値は使用できないため、既定のリストを使用します。エクスポートした HTML と PDF では、値の後ろに既定のリストが追加されるため、そのフォントが無い PC でも通常のフォントで表示されます。既定: システムの UI フォントのリスト",
+  "configuration.previewFontSize.description": "Markdown のプレビュー、参照ビュー、Git リビジョンのプレビュー、エクスポートした HTML と PDF の本文のフォントサイズ（px）です。コードは、本文のフォントサイズに比例した大きさで表示されます。範囲: 4〜96。既定: 16",
+  "configuration.previewCodeFontFamily.description": "Markdown のプレビュー、参照ビュー、Git リビジョンのプレビュー、エクスポートした HTML と PDF のインラインコード、コードブロック、'samp'、'kbd' のフォントファミリーです。空欄の場合は既定のリストを使用します。'<'、';'、'{'、'}'、改行を含む値は使用できないため、既定のリストを使用します。エクスポートした HTML と PDF では、値の後ろに既定のリストが追加されるため、そのフォントが無い PC でも通常のフォントで表示されます。既定: システムの等幅フォントのリスト"
 }

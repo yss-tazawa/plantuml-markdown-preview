@@ -828,6 +828,9 @@ PlantUML, Mermaid, D2를 위한 컨텍스트 인식 키워드 제안을 제공�
 | `previewTheme` | `"github-light"` | 미리보기 테마 ([테마](#테마) 참조) |
 | `previewZoom` | `100` | Markdown 미리보기, 읽기용 보기, Git 리비전 미리보기의 확대/축소(%)이며 모두에 공통으로 적용됩니다. 50에서 200까지 5 단위입니다. `Ctrl`+마우스 휠(Mac에서는 `Cmd`+마우스 휠)이나 상태 표시줄에서도 변경할 수 있습니다. HTML 및 PDF 내보내기에는 영향을 주지 않습니다. |
 | `previewTextWidth` | `"fixed"` | Markdown 미리보기, 읽기용 보기, Git 리비전 미리보기의 본문 너비입니다. `"fixed"`(기본값)는 HTML 내보내기 너비(640px~1440px) 중 미리보기에 들어가는 가장 넓은 너비로 본문을 가운데에 표시하고, 640px 미만과 1680px 이상(확대/축소가 100%일 때)에서는 전체 너비로 표시합니다. `"full"`은 항상 미리보기의 전체 너비로 표시합니다. Markdown 미리보기, 읽기용 보기, Git 리비전 미리보기의 오른쪽 클릭 메뉴와 명령 팔레트에서도 전환할 수 있으며, `"fixed"`인 동안에는 **본문을 전체 너비로 표시**, `"full"`인 동안에는 **본문을 고정 너비로 표시**가 표시됩니다. PDF 내보내기에는 영향을 주지 않습니다. |
+| `previewFontFamily` | `"system-ui, …"` | Markdown 미리보기, 읽기용 보기, Git 리비전 미리보기, 내보낸 HTML과 PDF의 본문 글꼴 패밀리입니다. 비워 두면 기본 목록을 사용합니다. `<`, `;`, `{`, `}` 또는 줄바꿈이 들어 있는 값은 사용할 수 없으므로 기본 목록을 사용합니다. 내보낸 HTML과 PDF에서는 값 뒤에 기본 목록이 추가되므로, 그 글꼴이 없는 PC에서도 일반적인 글꼴로 표시됩니다. |
+| `previewFontSize` | `16` | Markdown 미리보기, 읽기용 보기, Git 리비전 미리보기, 내보낸 HTML과 PDF의 본문 글꼴 크기(px)입니다. 코드의 크기는 본문에 대한 비율로 정해집니다. 범위: 4–96. |
+| `previewCodeFontFamily` | `"ui-monospace, …"` | Markdown 미리보기, 읽기용 보기, Git 리비전 미리보기, 내보낸 HTML과 PDF의 인라인 코드, 코드 블록, `samp`, `kbd`의 글꼴 패밀리입니다. 비워 두면 기본 목록을 사용합니다. `<`, `;`, `{`, `}` 또는 줄바꿈이 들어 있는 값은 사용할 수 없으므로 기본 목록을 사용합니다. 내보낸 HTML과 PDF에서는 값 뒤에 기본 목록이 추가되므로, 그 글꼴이 없는 PC에서도 일반적인 글꼴로 표시됩니다. |
 | `plantumlTheme` | `"default"` | PlantUML 다이어그램 테마. `"default"`는 테마를 적용하지 않습니다. 다른 값(예: `"cyborg"`, `"mars"`)은 PlantUML CLI에 `-theme`으로 전달되거나 Easy 모드에서 `!theme` 지시어로 주입됩니다. |
 | `mermaidTheme` | `"default"` | Mermaid 다이어그램 테마: `"default"`, `"dark"`, `"forest"`, `"neutral"`, 또는 `"base"`. |
 | `plantumlScale` | `"100%"` | PlantUML 다이어그램 배율. `"auto"`는 미리보기보다 넓은 다이어그램만 축소합니다. 백분율(70%–120%)은 원래 크기의 해당 비율로 렌더링합니다. |

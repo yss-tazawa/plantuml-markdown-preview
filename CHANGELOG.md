@@ -6,6 +6,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.9.13 - 2026-12-05
+
+### Added
+
+- The font family of the text, the font size of the text, and the font family of inline code, code blocks, `samp` and `kbd` in the Markdown preview, Reading View, the preview of a Git revision, and exported HTML and PDF can now be set (`previewFontFamily`, `previewFontSize` and `previewCodeFontFamily` settings)
+
 ## 0.9.12 - 2026-12-03
 
 ### Changed

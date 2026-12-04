@@ -128,10 +128,10 @@ export function buildHljsTokenCss(tokens: Readonly<Record<string, string>>, scop
 }
 
 /** Font stack of the body text. */
-const BODY_FONT = "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+export const BODY_FONT = "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 
 /** Monospace font stack for inline code, code blocks and `kbd`. */
-const MONO_FONT = "ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace";
+export const MONO_FONT = "ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace";
 
 /**
  * GitHub Primer accent colors for alert types, per light/dark theme.
@@ -335,8 +335,8 @@ export function buildThemeCss(p: ThemePalette): string {
     *, *::before, *::after { box-sizing: border-box; }
     html { background-color: ${p.bg};${colorScheme} }
     body {
-      font-family: ${BODY_FONT};
-      font-size: 16px;
+      font-family: var(--pmp-body-font, ${BODY_FONT});
+      font-size: var(--pmp-body-font-size, 16px);
       max-width: 960px; /* matches GitHub / VS Code markdown preview width */
       margin: 0 auto;
       padding: 46px 30px 4rem; /* as much room as Typora (GitHub theme): 30px at the sides, 30px + 16px above the first heading */
@@ -382,7 +382,7 @@ export function buildThemeCss(p: ThemePalette): string {
     a:not([href]):not(:where(svg *)) { color: inherit; text-decoration: none; }
     a:visited { color: ${p.linkVisited}; }
     code, tt {
-      font-family: ${MONO_FONT};
+      font-family: var(--pmp-code-font, ${MONO_FONT});
       font-size: 0.85em;
       white-space: break-spaces;
       color: ${codeText};
@@ -393,7 +393,7 @@ export function buildThemeCss(p: ThemePalette): string {
     /* The code block carries the code font size and line height, so the line pitch is the code size x 1.45 as on GitHub.
        Long words are not broken (word-wrap is reset here instead of inheriting the body's break-word), as on GitHub. */
     pre {
-      font-family: ${MONO_FONT};
+      font-family: var(--pmp-code-font, ${MONO_FONT});
       font-size: 0.85em;
       line-height: 1.45;
       word-wrap: normal;
@@ -410,7 +410,7 @@ export function buildThemeCss(p: ThemePalette): string {
     del code { text-decoration: inherit; }
     code br, tt br { display: none; }
     a code, a tt { color: ${codeText}; text-decoration: none; }
-    samp { font-family: ${MONO_FONT}; font-size: 0.85em; }
+    samp { font-family: var(--pmp-code-font, ${MONO_FONT}); font-size: 0.85em; }
     /* With source lines, a code block is wrapped in a div ending in a line marker that stops margin collapsing,
        so the wrapper takes the code block's margin (with the specificity of a bare div, so first and last child rules still win). */
     div:where([data-source-line]:not([class])) { margin: 0 0 16px; }
@@ -418,7 +418,7 @@ export function buildThemeCss(p: ThemePalette): string {
     kbd {
       display: inline-block;
       padding: 4px;
-      font: 11px ${MONO_FONT};
+      font: 11px var(--pmp-code-font, ${MONO_FONT});
       line-height: 10px;
       vertical-align: middle;
       color: inherit;
@@ -501,7 +501,7 @@ export function buildThemeCss(p: ThemePalette): string {
       top: 4px;
       right: 8px;
       font-size: 0.7em;
-      font-family: ${BODY_FONT};
+      font-family: var(--pmp-body-font, ${BODY_FONT});
       user-select: none;
       pointer-events: none;
     }${buildFrontMatterAccentCss(isDarkBg(p.bg))}

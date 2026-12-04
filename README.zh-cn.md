@@ -842,6 +842,9 @@ PlantUML、Mermaid 和 D2 的上下文感知关键字建议。适用于独立文
 | `previewTheme` | `"github-light"` | 预览主题（参见[主题](#主题)） |
 | `previewZoom` | `100` | Markdown 预览、阅读视图和 Git 版本预览的缩放（%），所有预览共用。50 到 200，以 5 为步长。也可以通过 `Ctrl`+鼠标滚轮（Mac 为 `Cmd`+鼠标滚轮）或状态栏更改。不影响 HTML 或 PDF 导出。 |
 | `previewTextWidth` | `"fixed"` | Markdown 预览、阅读视图和 Git 版本预览的正文宽度。`"fixed"`（默认）以 HTML 导出宽度（640px 至 1440px）中能放入预览的最大宽度居中显示正文，小于 640px 和 1680px 及以上（缩放为 100% 时）时占满整个宽度。`"full"` 始终占满预览的整个宽度。也可以通过 Markdown 预览、阅读视图和 Git 版本预览的右键菜单以及命令面板切换：为 `"fixed"` 时显示 **以全宽显示正文**，为 `"full"` 时显示 **以固定宽度显示正文**。不影响 PDF 导出。 |
+| `previewFontFamily` | `"system-ui, …"` | Markdown 预览、阅读视图、Git 版本预览以及导出的 HTML 和 PDF 的正文字体系列。留空时使用默认列表。包含 `<`、`;`、`{`、`}` 或换行的值无法使用，此时使用默认列表。在导出的 HTML 和 PDF 中，默认列表会追加在值的后面，因此在没有该字体的电脑上也会以常用字体显示。 |
+| `previewFontSize` | `16` | Markdown 预览、阅读视图、Git 版本预览以及导出的 HTML 和 PDF 的正文字号（px）。代码的字号按比例跟随。范围: 4–96。 |
+| `previewCodeFontFamily` | `"ui-monospace, …"` | Markdown 预览、阅读视图、Git 版本预览以及导出的 HTML 和 PDF 中行内代码、代码块、`samp` 和 `kbd` 的字体系列。留空时使用默认列表。包含 `<`、`;`、`{`、`}` 或换行的值无法使用，此时使用默认列表。在导出的 HTML 和 PDF 中，默认列表会追加在值的后面，因此在没有该字体的电脑上也会以常用字体显示。 |
 | `plantumlTheme` | `"default"` | PlantUML 图表主题。`"default"` 不应用任何主题。其他值（例如 `"cyborg"`、`"mars"`）会作为 `-theme` 传给 PlantUML CLI，在 Easy 模式下则以 `!theme` 指令注入。 |
 | `mermaidTheme` | `"default"` | Mermaid 图表主题：`"default"`、`"dark"`、`"forest"`、`"neutral"` 或 `"base"`。 |
 | `plantumlScale` | `"100%"` | PlantUML 图表缩放。`"auto"` 只缩小比预览宽的图表。百分比（70%–120%）按原始大小的指定比例渲染。 |

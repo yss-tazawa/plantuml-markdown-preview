@@ -31,7 +31,7 @@ import { escapeHtml, extractPlantUmlBlocks, extractD2Blocks, errorHtml } from '.
 import { renderAllD2 } from './d2-renderer.js';
 import { findBrowser } from './browser-finder.js';
 import { exportOutputPath, fileNameWithoutExtension } from './markdown-files.js';
-import { MERMAID_THEME_SET, type Config, type PdfPaperSize, type PreviewTextWidth, type TableVerticalAlign, type TableWrap } from './config.js';
+import { DEFAULT_PREVIEW_FONT_SIZE, MERMAID_THEME_SET, type Config, type PdfPaperSize, type PreviewTextWidth, type TableVerticalAlign, type TableWrap } from './config.js';
 import katexPlugin, { type MarkdownKatexOptions } from '@vscode/markdown-it-katex';
 import taskLists from 'markdown-it-task-lists';
 import { strikethroughPlugin, trimAutolinkTrailing, listLooseClassPlugin, footnotePlugin, alertPlugin, tableScrollFramePlugin, frontMatterPlugin } from './markdown-rules.js';
@@ -54,6 +54,7 @@ import {
     githubDark, atomDark, oneDark, dracula, solarizedDark, monokai,
     vscodeLight2026, vscodeDark2026, followVscode,
 } from './themes/index.js';
+import { BODY_FONT, MONO_FONT } from './themes/base.js';
 
 // -----------------------------------------------------------------------
 // Preview theme definitions (each theme is in a separate src/themes/ file)
@@ -260,6 +261,8 @@ export interface RenderOptions {
     previewTextWidth?: PreviewTextWidth;
     /** VS Code's `workbench.fontAliasing`, which the text follows (preview, Reading View and revision preview; exports never pass it and smooth the text). */
     fontAliasing?: string;
+    /** When true, a font family list that is not the default gets the default list after it, so the page still shows a usual font on a PC without the font (HTML and PDF export; the preview, Reading View and revision preview use the list alone). */
+    fontFallback?: boolean;
     /** Text the width badge shows for full width (preview, Reading View and revision preview). */
     textWidthFullLabel?: string;
     /**
@@ -519,7 +522,7 @@ export function handleExportEvent(source: string, config: Config): void {
 export async function renderHtmlAsync(source: string, title: string, config: Config, options?: RenderOptions, signal?: AbortSignal): Promise<string> {
     const { bodyHtml, hasMermaid, hasTableScrollFrame } = await renderBodyAsync(source, config, options, signal);
     if (signal?.aborted) return '';
-    return buildHtml(title, bodyHtml, config.previewTheme, options, hasMermaid, config.tableVerticalAlign, hasTableScrollFrame);
+    return buildHtml(title, bodyHtml, config.previewTheme, options, hasMermaid, config.tableVerticalAlign, hasTableScrollFrame, buildFontStyle(config.previewFontFamily, config.previewCodeFontFamily, config.previewFontSize, options?.fontFallback));
 }
 
 /**
@@ -568,6 +571,7 @@ export async function exportToHtml(mdFilePath: string, config: Config, signal?: 
         katexCssHtml: config.enableMath ? await buildKatexCdnCssHtml() : '',
         enableMath: config.enableMath,
         tableScrollScript: true,
+        fontFallback: true,
     };
     const exportConfig = { ...config, previewTheme: resolveExportTheme(config.previewTheme) };
     const fullHtml = await renderHtmlAsync(source, fileNameWithoutExtension(mdFilePath), exportConfig, exportOptions, signal);
@@ -853,6 +857,7 @@ export async function pdfExportOptions(config: Config): Promise<RenderOptions> {
         fitToWidth: true,
         katexCssHtml: config.enableMath ? await buildKatexCdnCssHtml() : '',
         enableMath: config.enableMath,
+        fontFallback: true,
     };
 }
 
@@ -1076,6 +1081,29 @@ export function buildFontSmoothingStyle(fontAliasing?: string): string {
     return '';
 }
 
+/**
+ * Build the `<style>` that sets the font families of the body text and of the code and the font size of the body
+ * text (previewFontFamily, previewCodeFontFamily and previewFontSize). The theme CSS reads them through
+ * `--pmp-body-font`, `--pmp-code-font` and `--pmp-body-font-size`.
+ *
+ * A list equal to the default adds nothing. With `fontFallback` (export), any other list is followed by the
+ * default list; otherwise it is written alone, because the generic `monospace` at the end of the default
+ * list would make macOS draw Japanese text in Osaka again.
+ *
+ * @param [bodyFont] - Font family list of the body text.
+ * @param [codeFont] - Font family list of the code.
+ * @param [fontSize] - Font size (px) of the body text; the default size adds nothing.
+ * @param [fontFallback] - When true, follow a list that is not the default with the default list.
+ * @returns Style tag string, or empty string when everything is the default.
+ */
+export function buildFontStyle(bodyFont?: string, codeFont?: string, fontSize?: number, fontFallback?: boolean): string {
+    const declarations: string[] = [];
+    if (bodyFont && bodyFont !== BODY_FONT) declarations.push(`--pmp-body-font:${fontFallback ? `${bodyFont}, ${BODY_FONT}` : bodyFont}`);
+    if (codeFont && codeFont !== MONO_FONT) declarations.push(`--pmp-code-font:${fontFallback ? `${codeFont}, ${MONO_FONT}` : codeFont}`);
+    if (fontSize !== undefined && fontSize !== DEFAULT_PREVIEW_FONT_SIZE) declarations.push(`--pmp-body-font-size:${fontSize}px`);
+    return declarations.length > 0 ? `\n  <style>:root{${declarations.join(';')}}</style>` : '';
+}
+
 /** KaTeX version injected at build time from package.json via esbuild define. */
 declare const __KATEX_VERSION__: string;
 /** Mermaid major version injected at build time from package.json via esbuild define. */
@@ -1119,9 +1147,10 @@ async function buildKatexCdnCssHtml(): Promise<string> {
  * @param [hasMermaid] - Whether the body contains Mermaid diagrams.
  * @param [tableVerticalAlign] - Vertical alignment of table cells.
  * @param [hasTableScrollFrame] - Whether the body contains table frames.
+ * @param [fontStyleHtml] - The `<style>` of the font settings, built by {@link buildFontStyle}; written after the theme CSS.
  * @returns Complete `<!DOCTYPE html>` document string.
  */
-function buildHtml(title: string, body: string, previewTheme?: string, options?: RenderOptions, hasMermaid?: boolean, tableVerticalAlign?: TableVerticalAlign, hasTableScrollFrame?: boolean): string {
+function buildHtml(title: string, body: string, previewTheme?: string, options?: RenderOptions, hasMermaid?: boolean, tableVerticalAlign?: TableVerticalAlign, hasTableScrollFrame?: boolean, fontStyleHtml?: string): string {
     const theme = PREVIEW_THEMES[previewTheme || ''] || PREVIEW_THEMES[DEFAULT_PREVIEW_THEME];
     const {
         scriptHtml, cspNonce, cspSource, lang, allowHttpImages,
@@ -1214,7 +1243,7 @@ function buildHtml(title: string, body: string, previewTheme?: string, options?:
   <title>${escapeHtml(title)}</title>
   <style id="theme-css">
 ${theme.css}
-  </style>${buildFontSmoothingStyle(fontAliasing)}${textColumnHtml}${katexCssHtml || ''}${buildLayoutOverrideStyle(htmlMaxWidth, htmlAlignment)}${fitToWidth ? `
+  </style>${buildFontSmoothingStyle(fontAliasing)}${fontStyleHtml || ''}${textColumnHtml}${katexCssHtml || ''}${buildLayoutOverrideStyle(htmlMaxWidth, htmlAlignment)}${fitToWidth ? `
   <style>${typeof fitToWidth === 'number' ? `body{max-width:${fitToWidth}px;margin:${fitToWidthAlign === 'left' ? '0' : '0 auto'}}` : `body{max-width:none;margin:0}.plantuml-diagram svg{max-width:100%;height:auto!important}.d2-diagram svg{max-width:100%;height:auto!important}pre.mermaid svg{max-width:100%!important;height:auto}img{max-width:100%;height:auto}`}</style>` : ''}${buildTableWrapStyle(tableWrap, typeof fitToWidth === 'number' ? fitToWidthAlign === 'left' : htmlAlignment === 'left')}${buildTableVerticalAlignStyle(tableVerticalAlign)}${cspNonce ? `
   <style>
 #nav-toolbar{position:fixed;top:8px;right:8px;display:flex;gap:2px;z-index:100}

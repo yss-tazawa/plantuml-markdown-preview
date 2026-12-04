@@ -208,5 +208,8 @@
   "configuration.previewZoom.description": "Markdown 预览、阅读视图和 Git 版本预览的缩放比例（%），所有预览共用。也可以在预览中按 Ctrl+鼠标滚轮（Mac 为 Cmd+鼠标滚轮）或通过状态栏更改。不影响 HTML 或 PDF 导出。默认: 100",
   "configuration.previewTextWidth.description": "Markdown 预览、阅读视图和 Git 版本预览的正文宽度。也可以通过预览的右键菜单切换。不影响 PDF 导出。默认: fixed",
   "configuration.previewTextWidth.fixed": "Fixed — 正文以固定宽度居中显示。宽度为 HTML 导出宽度（640–1440 px）中能放入预览的最大宽度（默认）",
-  "configuration.previewTextWidth.full": "Full — 正文占满预览的整个宽度"
+  "configuration.previewTextWidth.full": "Full — 正文占满预览的整个宽度",
+  "configuration.previewFontFamily.description": "Markdown 预览、阅读视图、Git 版本预览以及导出的 HTML 和 PDF 的正文字体系列。留空时使用默认列表。包含 '<'、';'、'{'、'}' 或换行的值无法使用，此时使用默认列表。在导出的 HTML 和 PDF 中，默认列表会追加在值的后面，因此在没有该字体的电脑上也会以常用字体显示。默认: 系统 UI 字体",
+  "configuration.previewFontSize.description": "Markdown 预览、阅读视图、Git 版本预览以及导出的 HTML 和 PDF 的正文字号（px）。代码的字号按比例跟随。范围: 4–96。默认: 16",
+  "configuration.previewCodeFontFamily.description": "Markdown 预览、阅读视图、Git 版本预览以及导出的 HTML 和 PDF 中行内代码、代码块、'samp' 和 'kbd' 的字体系列。留空时使用默认列表。包含 '<'、';'、'{'、'}' 或换行的值无法使用，此时使用默认列表。在导出的 HTML 和 PDF 中，默认列表会追加在值的后面，因此在没有该字体的电脑上也会以常用字体显示。默认: 系统等宽字体"
 }
