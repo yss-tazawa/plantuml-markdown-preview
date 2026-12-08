@@ -9,6 +9,9 @@
  * - expectingScrollEvent flag distinguishes programmatic scroll from user scroll
  * - Restores scroll position after re-render via INITIAL_LINE / INITIAL_MAX_TOP_LINE
  * - MutationObserver invalidates anchors when DOM content changes
+ * - A body update and a settled image put back the element the TOC or a link jumped to, or else the line
+ * - A click on a link to a file posts openLink; jumpToFragment jumps to a link's target as an in-page link does
+ * - A page or body rendered for a link jumps to its target once, in the frame after its Mermaid diagrams are drawn
  *
  * Dynamic parameters are passed via data-* attributes on the <script> element.
  */
@@ -21,9 +24,10 @@ import {
 } from '../text-column.js';
 import type { PreviewTextWidth } from '../config.js';
 import { scrollIntoViewWithTopGap } from './jump-top-gap.js';
+import { linkClickAction } from '../link-open.js';
 import { refreshTableScroll } from './table-scroll-hint.js';
 
-declare function acquireVsCodeApi(): { postMessage(msg: unknown): void };
+declare function acquireVsCodeApi(): { postMessage(msg: unknown): void; getState(): unknown; setState(state: unknown): void };
 
 // Minimal interface for the mermaid global that this script touches.
 // Only the methods actually invoked are typed.
@@ -60,6 +64,10 @@ interface Anchor {
     const RENDERING_TEXT = script.dataset.renderingText!;
     const SYNC_MASTER_TIMEOUT_MS = Number(script.dataset.syncMasterTimeoutMs);
     const ENABLE_DIAGRAM_VIEWER = script.dataset.enableDiagramViewer !== 'false';
+    /** A click on a link to a file posts openLink (the default is off, unlike the diagram viewer). */
+    const ENABLE_LINK_OPEN = script.dataset.enableLinkOpen === 'true';
+    /** Text after `#` of the link that opened the page ('' = none). */
+    const LINK_FRAGMENT = script.dataset.linkFragment ?? '';
     /** The page shows the loading overlay until its Mermaid diagrams are rendered. */
     const INITIAL_LOADING = script.dataset.initialLoading === 'true';
     /** Identifies this page to the extension, which ignores loads of pages it replaced. */
@@ -79,6 +87,12 @@ interface Anchor {
      *  so a page that needs no initial restore still maps its end to the editor's. */
     let lastMaxTopLine = Number.isFinite(INITIAL_MAX_TOP_LINE) && INITIAL_MAX_TOP_LINE > 0 ? INITIAL_MAX_TOP_LINE : -1;
     let lastSentLine = -1;
+    /** Id of the element the TOC or a link jumped to: a body update and a settled image put it back at the
+     *  top of the view instead of lastSentLine. null while lastSentLine is what they restore. */
+    let jumpTargetId: string | null = null;
+    /** On-screen top (px) of the element of jumpTargetId, recorded at the jump, after a programmatic scroll and
+     *  at the reader's scroll; null when there is none. */
+    let jumpTargetTop: number | null = null;
     let expectingScrollEvent = false;
     /** Block scrollToLine messages until the initial scroll restore completes. */
     let initialRestorePending = INITIAL_AT_BOTTOM || INITIAL_LINE > 0;
@@ -93,7 +107,7 @@ interface Anchor {
     let syncMasterTimer: ReturnType<typeof setTimeout> | null = null;
 
     // Coalescing state for rapid updateBody messages
-    let pendingBodyUpdate: { html: string; hasMermaid: boolean; scrollTo: { line: number; maxTopLine: number; atBottom: boolean } | null; themeCss: string | null } | null = null;
+    let pendingBodyUpdate: { html: string; hasMermaid: boolean; scrollTo: { line: number; maxTopLine: number; atBottom: boolean } | null; themeCss: string | null; linkFragment: string | null } | null = null;
     let bodyUpdateTimerId: ReturnType<typeof setTimeout> | null = null;
 
     /**
@@ -297,6 +311,7 @@ interface Anchor {
         // to re-sync; onImageSettled needs it to avoid falling back to INITIAL_LINE).
         lastSentLine = Math.round(topLine);
         lastMaxTopLine = maxTopLine;
+        jumpTargetId = null;
 
         // Both paths below jump straight to their target, so any animation still in
         // flight has to be cancelled first — otherwise its remaining steps keep running
@@ -339,6 +354,7 @@ interface Anchor {
      * Skips notification if the line hasn't changed since last send.
      */
     function previewSyncSource(): void {
+        jumpTargetId = null;
         const anc = ensureAnchors(lastMaxTopLine);
         if (!anc) return;
 
@@ -488,6 +504,7 @@ interface Anchor {
         requestAnimationFrame(function () { expectingScrollEvent = false; });
         // A body update and a settled image put this line back in the middle of the view.
         lastSentLine = Math.round(pixelToLine(next, window.scrollY + window.innerHeight / 2));
+        jumpTargetId = null;
     }
 
     /**
@@ -767,8 +784,8 @@ interface Anchor {
 
     /**
      * Handle messages from the Extension Host.
-     * Dispatches: scrollToLine (editor->preview sync), updateTheme (CSS-only swap),
-     * showLoading / hideLoading (render progress overlay).
+     * Dispatches: scrollToLine (editor->preview sync), jumpToFragment (the target of a link to this page),
+     * updateTheme (CSS-only swap), showLoading / hideLoading (render progress overlay).
      */
     window.addEventListener('message', function (event: MessageEvent) {
         const message = event.data;
@@ -782,6 +799,8 @@ interface Anchor {
             if (syncMaster === 'preview' && !message.force) return;
             setSyncMaster('editor');
             scrollToSourceLine(message.line, message.maxTopLine, message.atBottom, !!message.instant);
+        } else if (message && message.type === 'jumpToFragment' && typeof message.fragment === 'string') {
+            jumpToFragment(message.fragment);
         } else if (message && message.type === 'updateTheme' && typeof message.css === 'string') {
             const styleEl = document.getElementById('theme-css');
             if (styleEl) styleEl.textContent = message.css;
@@ -809,7 +828,10 @@ interface Anchor {
             // quickly in a large file (each debounce-triggered render completes fast
             // with postMessage, unlike the old full-HTML-replace which was throttled
             // by webview reload latency).
-            pendingBodyUpdate = { html: message.html, hasMermaid: !!message.hasMermaid, scrollTo: message.scrollTo || null, themeCss: message.themeCss || null };
+            // The text after `#` of a link stays with a later update that has none.
+            const linkFragment = typeof message.linkFragment === 'string' ? message.linkFragment
+                : pendingBodyUpdate ? pendingBodyUpdate.linkFragment : null;
+            pendingBodyUpdate = { html: message.html, hasMermaid: !!message.hasMermaid, scrollTo: message.scrollTo || null, themeCss: message.themeCss || null, linkFragment: linkFragment };
             if (!bodyUpdateTimerId) {
                 bodyUpdateTimerId = setTimeout(applyPendingBodyUpdate, 0);
             }
@@ -972,12 +994,20 @@ interface Anchor {
 
     /**
      * Preview -> Editor scroll sync (50ms throttled, passive).
-     * Skips programmatic scrolls (expectingScrollEvent flag) and editor-initiated scrolls.
+     * Skips programmatic scrolls (expectingScrollEvent flag), the browser's scroll anchoring and editor-initiated scrolls.
      * Sends revealLine message to Extension Host with the computed source line.
      */
     let scrollThrottle: ReturnType<typeof setTimeout> | null = null;
     window.addEventListener('scroll', function () {
-        if (expectingScrollEvent) { expectingScrollEvent = false; return; }
+        const target = jumpTargetId !== null ? document.getElementById(jumpTargetId) : null;
+        const top = target ? target.getBoundingClientRect().top * measureScale() : null;
+        // Scroll anchoring keeps the element it anchors to where it is on screen, to within a CSS or device pixel;
+        // the reader moves it. Smaller moves are not recorded, so a slow scroll is taken once it adds up to a pixel.
+        const unmoved = top !== null && jumpTargetTop !== null
+            && Math.abs(top - jumpTargetTop) < Math.max(1, 1 / window.devicePixelRatio);
+        if (expectingScrollEvent) { jumpTargetTop = top; expectingScrollEvent = false; return; }
+        if (unmoved) return;
+        jumpTargetTop = top;
         if (syncMaster === 'editor') return;
         setSyncMaster('preview');
         if (scrollThrottle) return;
@@ -1130,16 +1160,24 @@ interface Anchor {
 
         anchors = null;
 
-        if (update.hasMermaid && typeof win.__renderMermaid === 'function') {
+        const linkFragment = update.linkFragment;
+        /** Jump to the target of the link the body was rendered for, in the next frame. */
+        const jumpToLinkFragment = function (): void {
+            if (linkFragment) requestAnimationFrame(function () { jumpToFragment(linkFragment); });
+        };
+        const mermaidRenders = update.hasMermaid && typeof win.__renderMermaid === 'function';
+        if (mermaidRenders) {
             // The drawn diagrams may have moved the tables.
-            win.__renderMermaid().then(function () {
+            win.__renderMermaid!().then(function () {
                 refreshTableScroll(document.getElementById('preview-content'));
                 updateDiagramCursors();
                 notifyDiagramViewers();
+                jumpToLinkFragment();
             }).catch(function () {
                 refreshTableScroll(document.getElementById('preview-content'));
                 updateDiagramCursors();
                 notifyDiagramViewers();
+                jumpToLinkFragment();
             });
         } else {
             if (update.hasMermaid) showMermaidLoadError();
@@ -1163,10 +1201,27 @@ interface Anchor {
             requestAnimationFrame(function () {
                 scrollToSourceLine(st.line, st.maxTopLine, st.atBottom, true);
             });
+        } else if (jumpTargetId !== null || (lastSentLine >= 0 && lastMaxTopLine >= 0)) {
+            requestAnimationFrame(restoreScrollTarget);
+        }
+        // Registered after the frame of the restore.
+        if (!mermaidRenders) jumpToLinkFragment();
+    }
+
+    /**
+     * Put the view back where it was after the DOM changed: the element the TOC or a link jumped to at
+     * the top of the view, or else lastSentLine in the middle of it. Neither scroll, nor a layout shift
+     * before it, is sent to the editor.
+     */
+    function restoreScrollTarget(): void {
+        const target = jumpTargetId !== null ? document.getElementById(jumpTargetId) : null;
+        if (target) {
+            setSyncMaster('editor');
+            expectingScrollEvent = true;
+            scrollIntoViewWithTopGap(target, { behavior: 'instant' });
+            requestAnimationFrame(function () { expectingScrollEvent = false; });
         } else if (lastSentLine >= 0 && lastMaxTopLine >= 0) {
-            requestAnimationFrame(function () {
-                scrollToSourceLine(lastSentLine, lastMaxTopLine, false, true);
-            });
+            scrollToSourceLine(lastSentLine, lastMaxTopLine, false, true);
         }
     }
 
@@ -1180,10 +1235,8 @@ interface Anchor {
         // The image may have moved the tables.
         refreshTableScroll(document.getElementById('preview-content'));
         // Re-sync scroll position so the viewport corrects for the layout shift
-        if (lastSentLine >= 0 && lastMaxTopLine >= 0) {
-            requestAnimationFrame(function () {
-                scrollToSourceLine(lastSentLine, lastMaxTopLine, false, true);
-            });
+        if (jumpTargetId !== null || (lastSentLine >= 0 && lastMaxTopLine >= 0)) {
+            requestAnimationFrame(restoreScrollTarget);
         } else if (INITIAL_LINE > 0 && !initialRestorePending) {
             requestAnimationFrame(function () {
                 scrollToSourceLine(INITIAL_LINE, INITIAL_MAX_TOP_LINE, false, true);
@@ -1204,30 +1257,59 @@ interface Anchor {
     // The page's tables, for their edge shadows and the scrollbar held at the bottom of the window.
     refreshTableScroll(document.getElementById('preview-content'));
 
-    // --- In-page links and the footnote jump frame ---
+    // --- In-page links, links to files and the footnote jump frame ---
     // An in-page link (the TOC's too) jumps here with a gap above its target (jump-top-gap.ts), and the event
     // stops before VS Code's webview, which would follow the link again on its own. The URL hash never changes,
     // so :target never matches: mark the footnote definition a link jumps to instead, so it gets the same
     // frame as on GitHub (base.ts); any other in-page jump clears the mark.
+    // A link to a file (a link in a diagram's SVG too) goes to the extension, which opens the file; a link with
+    // another scheme is left to VS Code's webview.
     document.addEventListener('click', function (e) {
-        const link = (e.target as Element | null)?.closest?.('a[href^="#"]') as HTMLAnchorElement | null;
+        const link = (e.target as Element | null)?.closest?.('a') as Element | null;
         if (!link) return;
-        const raw = link.getAttribute('href')!.slice(1);
+        // A link in an SVG may name its target in xlink:href.
+        const href = link.getAttribute('href') ?? link.getAttribute('xlink:href');
+        if (href === null) return;
+        const action = linkClickAction(href);
+        if (action !== 'inPage') {
+            if (action === 'default' || !ENABLE_LINK_OPEN) return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (action === 'open') vscode.postMessage({ type: 'openLink', href: href });
+            return;
+        }
+        if (!jumpToFragment(href.slice(1))) return;
+        e.preventDefault();
+        e.stopPropagation();
+    });
+
+    /**
+     * Jump to the element whose id is the text after `#` of a link, as an in-page link does.
+     * @param raw - The text after `#`, percent-encoded or not.
+     * @returns Whether the page has the element.
+     */
+    function jumpToFragment(raw: string): boolean {
         let id = raw;
         try { id = decodeURIComponent(raw); } catch { /* keep the raw id */ }
         // The outline writes ids as they are (not percent-encoded), so fall back to the raw id.
         const target = raw ? document.getElementById(id) ?? document.getElementById(raw) : null;
-        if (!target) return;
+        if (!target) return false;
         for (const el of document.querySelectorAll('.footnote-target')) el.classList.remove('footnote-target');
         if (target.matches('.footnote-item')) target.classList.add('footnote-target');
-        e.preventDefault();
-        e.stopPropagation();
         // The preview leads the scroll, as with the top and bottom buttons, and a scroll still following
         // the editor stops so it does not cut the jump short.
         setSyncMaster('preview');
-        if (smoothScrollTimer) { clearTimeout(smoothScrollTimer); smoothScrollTimer = null; expectingScrollEvent = false; }
-        scrollIntoViewWithTopGap(target, { behavior: 'smooth' });
-    });
+        if (smoothScrollTimer) { clearTimeout(smoothScrollTimer); smoothScrollTimer = null; }
+        // One instant scroll: its event is skipped as the page's own, so the heading stays the target.
+        expectingScrollEvent = true;
+        scrollIntoViewWithTopGap(target, { behavior: 'instant' });
+        requestAnimationFrame(function () { expectingScrollEvent = false; });
+        previewSyncSource();
+        // Set after previewSyncSource, which records the line restored when the element is gone.
+        jumpTargetId = target.id;
+        jumpTargetTop = target.getBoundingClientRect().top * measureScale();
+        return true;
+    }
 
     // --- Navigation toolbar (top-right) ---
     const navTop = document.getElementById('nav-top');
@@ -1396,6 +1478,12 @@ interface Anchor {
         }
     }
 
+    /** Whether this page jumped to the target of its link in an earlier load of the same webview. */
+    function linkJumpDone(): boolean {
+        const state = vscode.getState() as { linkJumpPage?: unknown } | undefined;
+        return !!state && state.linkJumpPage === PAGE_TOKEN;
+    }
+
     /** On initial HTML load: set diagram cursor styles and, once Mermaid has rendered, hide the overlay the page started with. */
     var onInitialLoad = function () {
         var finish = function () {
@@ -1407,6 +1495,12 @@ interface Anchor {
             refreshTableScroll(document.getElementById('preview-content'));
             updateDiagramCursors();
             notifyDiagramViewers();
+            // The target of the link that opened the page, in the frame after the restore's. A webview VS Code
+            // recreates from the same page loads it again: its saved state names the page, which jumped already.
+            if (LINK_FRAGMENT && !linkJumpDone()) {
+                vscode.setState({ linkJumpPage: PAGE_TOKEN });
+                requestAnimationFrame(function () { jumpToFragment(LINK_FRAGMENT); });
+            }
         };
         var done = win.__renderMermaidDone;
         // A failed render still ends the wait for it.

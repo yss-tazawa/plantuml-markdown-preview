@@ -128,5 +128,6 @@
   "Preview Zoom": "预览缩放",
   "Select preview zoom": "选择预览缩放",
   "Text Width": "正文宽度",
-  "Full": "全宽"
+  "Full": "全宽",
+  "Cannot locate the link target because no workspace is open: {0}": "未打开工作区，无法确定链接目标: {0}"
 }

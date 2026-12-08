@@ -21,6 +21,8 @@ import { escapeHtml } from './utils.js';
  * @param [initialAtBottom=false] - If true, snap preview to bottom on initial render.
  * @param [enableDiagramViewer=true] - If true, diagrams are clickable to open in a viewer.
  * @param [initialLoading=false] - If true, the page shows the loading overlay until its Mermaid diagrams are rendered.
+ * @param [enableLinkOpen=false] - If true, a click on a link to a file posts `openLink` instead of following the link.
+ * @param [linkFragment=''] - Text after `#` of the link that opened the page: the page jumps to that id once shown ('' = none).
  * @returns HTML `<script>` tag string ready for insertion before `</body>`.
  */
 export function getScrollSyncScriptTag(
@@ -33,7 +35,9 @@ export function getScrollSyncScriptTag(
     pageToken: string,
     initialAtBottom = false,
     enableDiagramViewer = true,
-    initialLoading = false
+    initialLoading = false,
+    enableLinkOpen = false,
+    linkFragment = ''
 ): string {
     return `<script nonce="${nonce}" src="${escapeHtml(scrollSyncUri)}"` +
         ` data-initial-line="${initialLine}"` +
@@ -43,5 +47,7 @@ export function getScrollSyncScriptTag(
         ` data-sync-master-timeout-ms="${syncMasterTimeoutMs}"` +
         ` data-page-token="${escapeHtml(pageToken)}"` +
         ` data-enable-diagram-viewer="${enableDiagramViewer}"` +
-        ` data-initial-loading="${initialLoading}"></script>`;
+        ` data-initial-loading="${initialLoading}"` +
+        ` data-enable-link-open="${enableLinkOpen}"` +
+        ` data-link-fragment="${escapeHtml(linkFragment)}"></script>`;
 }

@@ -128,5 +128,6 @@
   "Preview Zoom": "Preview Zoom",
   "Select preview zoom": "Select preview zoom",
   "Text Width": "Text Width",
-  "Full": "Full"
+  "Full": "Full",
+  "Cannot locate the link target because no workspace is open: {0}": "Cannot locate the link target because no workspace is open: {0}"
 }

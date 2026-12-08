@@ -492,6 +492,8 @@ Raramente você precisa definir esses caminhos. Por padrão, a extensão procura
 
 A pré-visualização tem seus próprios temas e começa com fundo branco (GitHub Light). Escolha `follow-vscode` para acompanhar o tema de cores atual do VS Code.
 
+Clique em um link para outro arquivo na pré-visualização para abri-lo em uma nova aba no grupo de editores do código-fonte. Um arquivo Markdown, PlantUML, Mermaid ou D2 abre no editor de texto; com um arquivo Markdown, a pré-visualização muda para ele, rolada até o título depois de `#` se o link tiver um. Qualquer outro arquivo abre no seu próprio editor, com as linhas de `#L10` ou `#L10-L20` selecionadas. Uma pasta é mostrada no Explorador. Um link que começa com `/` é resolvido a partir da pasta do workspace.
+
 ### Modo de leitura
 
 O modo de leitura (Reading View) mostra um arquivo renderizado na própria aba, no lugar do editor de texto, sem abrir um segundo painel. Ele fica fixo nesse arquivo em vez de acompanhar o editor ativo, e pode ficar aberto ao mesmo tempo que a pré-visualização.
@@ -524,6 +526,7 @@ Para definir em `settings.json`:
 - **VS Code mais antigo** — antes do VS Code 1.100, **Alternar para o modo de leitura** e **Alternar para o código-fonte** não aparecem; abra o modo de leitura com **Abrir Com...** em vez disso.
 - **Diffs do Git** — os diffs continuam abrindo como diffs de texto, mesmo para arquivos configurados para abrir no modo de leitura.
 - **Botões padrão** — com `useAsDefaultPreview` ativado (o padrão), o botão **Abrir como Visualização** do VS Code (a partir do VS Code 1.119) e `Ctrl+Shift+V` (a partir do VS Code 1.100) alternam para o modo de leitura; veja [Configuração](#configuração).
+- **Links** — clique em um link para outro arquivo para abri-lo em uma nova aba no mesmo grupo de editores, sem abrir o código-fonte. Um arquivo Markdown, PlantUML, Mermaid ou D2 abre no modo de leitura (um arquivo Markdown rolado até o título depois de `#`), qualquer outro arquivo abre no seu próprio editor e uma pasta é mostrada no Explorador.
 
 ### Abrir Prévia de Diagrama
 

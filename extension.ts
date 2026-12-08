@@ -34,7 +34,8 @@ import { PreviewManager } from './src/preview.js';
 import { execJava, extractPlantUmlBlocks, findLiveSourceDocument, isLiveSourceUri } from './src/utils.js';
 import { isMarkdownFile } from './src/markdown-files.js';
 import { getActiveReadingView, allReadingViews, removeReadingView, pickTargetPath, landsOnNotice, markdownViewShowing } from './src/preview-registry.js';
-import { registerReadingViews, detectSwitchInPlace, canSwitchInPlace, releaseSwitchInPlace, reopenAsSource, reopenAsReadingView, READING_VIEW_TYPES, noticeMessage } from './src/preview-editor.js';
+import { registerReadingViews, detectSwitchInPlace, canSwitchInPlace, releaseSwitchInPlace, reopenAsSource, reopenAsReadingView, READING_VIEW_TYPES, noticeMessage, readingViewTypeForFile } from './src/preview-editor.js';
+import { DIAGRAM_LINK_EXTENSIONS } from './src/link-open.js';
 import { registerDefaultPreview, syncBuiltinReplacement, releaseBuiltinReplacement, isReplacingBuiltin } from './src/default-preview.js';
 import { clearBrowserCache } from './src/browser-finder.js';
 import { exportAllDiagrams } from './src/bulk-export.js';
@@ -46,7 +47,7 @@ import type { MermaidThemePost, MermaidSourcePost } from './src/mermaid-preview.
 import { openD2Preview, updateD2Config, getCurrentD2FilePath, disposeD2Preview, getD2PreviewPanel, changeD2Theme, getLastD2Render } from './src/d2-preview.js';
 import type { D2Render } from './src/d2-preview.js';
 import { initD2, disposeD2 } from './src/d2-renderer.js';
-import { openRevisionPreview, updateRevisionPreviewConfig, disposeRevisionPreviews, getOpenRevisionPreviews, getActiveRevisionPreview, changeActiveRevisionTheme } from './src/revision-preview.js';
+import { setRevisionPreviewOutputChannel, openRevisionPreview, updateRevisionPreviewConfig, disposeRevisionPreviews, getOpenRevisionPreviews, getActiveRevisionPreview, changeActiveRevisionTheme } from './src/revision-preview.js';
 import { HEAD_REVISION, STAGED_REVISION, type Revision } from './src/git.js';
 import { BODY_FONT, MONO_FONT } from './src/themes/base.js';
 import { CONFIG_SECTION, MODE_PRESETS, OUTPUT_CHANNEL_NAME, isLazyDeferralActive, resolveAllowLocalImages, resolvePdfPaperSize, resolvePdfScale, resolveStartMode, resolveTableVerticalAlign, resolvePreviewTextWidth, resolveFontFamily, resolvePreviewFontSize, DEFAULT_PREVIEW_FONT_SIZE, DEFAULT_PREVIEW_TEXT_WIDTH, type Config, type Mode, type PreviewTextWidth, type TableVerticalAlign, type TableWrap } from './src/config.js';
@@ -534,6 +535,8 @@ export interface TestHooks {
     getPreviewZoomStatus(): { zoom: number; shown: boolean; text: string };
     /** The text width setting, whether the status bar item of the width of the text is shown, and its text. */
     getPreviewTextWidthStatus(): { mode: 'fixed' | 'full'; shown: boolean; text: string };
+    /** Each extension a link opens as a diagram file, with the view type of the Reading View that opens it (null for none). */
+    getDiagramLinkReadingViews(): { ext: string; viewType: string | null }[];
 }
 
 /** One Reading View as {@link TestHooks.getEditorPreviews} reports it. */
@@ -591,6 +594,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     // Before any Mermaid page is built: a Reading View may open before the preview.
     setMermaidExtensionUri(context.extensionUri);
     setMermaidOutputChannel(channel);
+    setRevisionPreviewOutputChannel(channel);
     setLocalServerOutputChannel(channel);
     setConfigGetter(getConfig);
     // "Use Easy Mode" reads the settings when chosen, not when the guidance was shown.
@@ -1365,6 +1369,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
             getReplacingBuiltin: () => isReplacingBuiltin(),
             getPreviewZoomStatus: () => getPreviewZoomStatus(),
             getPreviewTextWidthStatus: () => getPreviewTextWidthStatus(),
+            getDiagramLinkReadingViews: () => DIAGRAM_LINK_EXTENSIONS.map(ext => ({ ext, viewType: readingViewTypeForFile(`a${ext}`) ?? null })),
         },
     };
 }

@@ -6,6 +6,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- In the Markdown preview, Reading View and the preview of a Git revision, a click on a link to another file now opens it, also from a link in a diagram: from the preview, a Markdown or diagram file opens as source in a new tab of the source's editor group (the preview switches to a Markdown file, scrolled to the heading after `#`); from Reading View and the preview of a Git revision, it opens in Reading View in a new tab of the same editor group. Other files open in their editor (with the lines of `#L10` or `#L10-L20` selected), and a folder is shown in the Explorer
+
+### Changed
+
+- In the Markdown preview, Reading View and the preview of a Git revision, the Table of Contents and links within the document now jump straight to the heading instead of scrolling smoothly
+
 ## 0.9.13 - 2026-12-05
 
 ### Added

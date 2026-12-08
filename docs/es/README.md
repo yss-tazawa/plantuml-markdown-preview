@@ -492,6 +492,8 @@ Rara vez necesitarás configurar estas rutas. De forma predeterminada, la extens
 
 La vista previa tiene sus propios temas y empieza con un fondo blanco (GitHub Light). Elige `follow-vscode` para que coincida con el tema de color actual de VS Code.
 
+Haz clic en un enlace a otro archivo en la vista previa para abrirlo en una pestaña nueva del grupo de editores del código fuente. Un archivo Markdown, PlantUML, Mermaid o D2 se abre en el editor de texto; con un archivo Markdown, la vista previa cambia a él, desplazada al encabezado que sigue a `#` si el enlace lo tiene. Cualquier otro archivo se abre en su propio editor, con las líneas de `#L10` o `#L10-L20` seleccionadas. Una carpeta se muestra en el Explorador. Un enlace que empieza por `/` se toma desde la carpeta del espacio de trabajo.
+
 ### Vista de lectura
 
 La vista de lectura (Reading View) muestra un archivo renderizado en su propia pestaña, en lugar del editor de texto, sin abrir un segundo panel. Se queda en ese archivo en vez de seguir al editor activo, y puede estar abierta al mismo tiempo que la vista previa.
@@ -524,6 +526,7 @@ Para configurarlo en `settings.json`:
 - **VS Code más antiguo** — antes de VS Code 1.100 no se muestran **Cambiar a la vista de lectura** ni **Cambiar al código fuente**, así que abre la vista de lectura con **Abrir con...** en su lugar.
 - **Diferencias de Git** — las diferencias se siguen abriendo como diferencias de texto, incluso para archivos configurados para abrirse en la vista de lectura.
 - **Botones estándar** — con `useAsDefaultPreview` activado (el valor predeterminado), el botón **Abrir como vista previa** de VS Code (a partir de VS Code 1.119) y `Ctrl+Shift+V` (a partir de VS Code 1.100) pasan a la vista de lectura; consulta [Configuración](#configuración).
+- **Enlaces** — haz clic en un enlace a otro archivo para abrirlo en una pestaña nueva del mismo grupo de editores, sin abrir el código fuente. Un archivo Markdown, PlantUML, Mermaid o D2 se abre en la vista de lectura (un archivo Markdown, desplazado al encabezado que sigue a `#`), cualquier otro archivo se abre en su propio editor y una carpeta se muestra en el Explorador.
 
 ### Abrir vista previa de diagrama
 

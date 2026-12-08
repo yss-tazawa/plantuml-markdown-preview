@@ -10,6 +10,7 @@
  *   VS Code closes the document, which may be well after its tab closes, the range stays,
  *   as the built-in preview keeps the line of a closed source
  * - Shows the source at the line a Reading View scrolled to when the tab switches back
+ * - Keeps the text after `#` of a link for the new Reading View tab the link opens
  */
 import * as vscode from 'vscode';
 import { isMarkdownFile } from './markdown-files.js';
@@ -130,4 +131,38 @@ export function revealLineInSource(filePath: string, line: number): void {
     const target = Math.min(line, editor.document.lineCount - 1);
     movedByReadingView.add(filePath);
     editor.revealRange(new vscode.Range(target, 0, target, 0), vscode.TextEditorRevealType.InCenter);
+}
+
+/** Text after `#` of the link that opens a new Reading View of a file, by file path. */
+const linkFragments = new Map<string, string>();
+
+/**
+ * Remember the text after `#` of a link for the Reading View the link opens in a new tab.
+ *
+ * @param filePath - Absolute path of the file the link opens.
+ * @param fragment - Text after `#` in the link.
+ */
+export function setLinkFragment(filePath: string, fragment: string): void {
+    linkFragments.set(filePath, fragment);
+}
+
+/**
+ * Take the text after `#` of the link that opened a Reading View of a file, and forget it.
+ *
+ * @param filePath - Absolute path of the file.
+ * @returns The text, or undefined when no link is waiting for the file.
+ */
+export function takeLinkFragment(filePath: string): string | undefined {
+    const fragment = linkFragments.get(filePath);
+    linkFragments.delete(filePath);
+    return fragment;
+}
+
+/**
+ * Forget the text after `#` of a link to a file.
+ *
+ * @param filePath - Absolute path of the file.
+ */
+export function clearLinkFragment(filePath: string): void {
+    linkFragments.delete(filePath);
 }
