@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.9.14 - 2026-12-09
 
 ### Added
 
@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - In the Markdown preview, Reading View and the preview of a Git revision, the Table of Contents and links within the document now jump straight to the heading instead of scrolling smoothly
+- In the Markdown preview, Reading View, the preview of a Git revision, and exported HTML and PDF, plain text is now turned into links the same way as on GitHub: a file name such as `other.md`, a domain such as `example.com`, `//example.com` and a URL in square brackets such as `[https://example.com]` are no longer links; `www.` followed by any domain (such as `www.example.dev`) and an e-mail address at any domain (such as `name@example.dev`) now are; and an `xmpp:` address now links to the `xmpp:` address itself instead of a `mailto:` address
+- Improved stability of opening the preview of a Git revision
 
 ## 0.9.13 - 2026-12-05
 
