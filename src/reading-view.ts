@@ -52,6 +52,8 @@ export interface MarkdownReadingView extends ReadingViewBase {
     getLastPostedScroll(): { line: number; maxTopLine: number; atBottom: boolean; force: boolean; instant: boolean } | null;
     /** Deliver a message as if the webview had posted it (tests cannot make it post). */
     dispatchWebviewMessage(message: unknown): void;
+    /** Jump to the element whose id is the text after `#` of a link, as an in-page link does. */
+    jumpToLinkFragment(fragment: string): void;
 }
 
 /** A Reading View of a PlantUML, Mermaid or D2 file. */

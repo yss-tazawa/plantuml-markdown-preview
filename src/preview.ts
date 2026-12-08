@@ -9,6 +9,7 @@
  * - Immediate refresh on file save (cancels pending debounce)
  * - Bidirectional scroll sync between editor and preview (syncMaster state machine)
  * - Re-render on settings change via updateConfig()
+ * - Opens the file a link points to in a new tab: the source in the source's editor group from the preview, a Reading View in its own editor group from a Reading View
  */
 import * as vscode from 'vscode';
 import path from 'path';
@@ -21,15 +22,21 @@ import { scalePlantUmlSvg, scaleD2Svg } from './renderer.js';
 import { renderD2ToSvg } from './d2-renderer.js';
 import { getScrollSyncScriptTag } from './scroll-sync.js';
 import { getNonce, resolveLocalImagePaths, extractPlantUmlBlocks, PLANTUML_FENCE_TEST_RE, extractMermaidBlocks, MERMAID_FENCE_TEST_RE, extractD2Blocks, D2_FENCE_TEST_RE, escapeHtml, errorHtml, errorPage, buildThemeItems, showThemeQuickPick, isLiveSourceUri, findLiveSourceDocument } from './utils.js';
-import { fileNameWithoutExtension } from './markdown-files.js';
+import { fileNameWithoutExtension, isMarkdownFile } from './markdown-files.js';
 import { CONFIG_SECTION, MERMAID_THEME_KEYS, D2_THEME_KEYS, D2_THEME_MAP, type Config } from './config.js';
 import { updateDiagramViewer, closeStaleViewers, disposeViewersOf, setPendingSaveDiagram, getPendingDiagramContext, handlePngFromPreview, handleCopyResult } from './diagram-viewer.js';
 import type { AdoptedPanel, MarkdownReadingView } from './reading-view.js';
-import { takeSourcePosition, takeSourceMovedByReadingView } from './reading-view-position.js';
+import { takeSourcePosition, takeSourceMovedByReadingView, setLinkFragment, takeLinkFragment, clearLinkFragment } from './reading-view-position.js';
 import { LOADING_OVERLAY_ID } from './loading-overlay.js';
 import { trackZoomPanel, handleZoomChanged, getPreviewZoom, postPreviewZoom } from './preview-zoom.js';
 import { trackTextWidthPanel, handleTextColumnChanged, getPreviewTextWidth, postPreviewTextWidth } from './preview-text-width.js';
 import type { PreviewTextWidth } from './config.js';
+import {
+    MAX_LINK_HREF_LENGTH, resolveLinkHref, markdownFallbackPath, classifyLinkTarget, parseLineFragment,
+    type LinkPathEnv, type LinkTargetKind,
+} from './link-open.js';
+import { READING_VIEW_TYPES, readingViewTypeForFile } from './preview-editor.js';
+import { allReadingViews } from './preview-registry.js';
 
 /** Config keys that affect &lt;head&gt; content and require a full HTML reload. */
 const HEAD_KEYS = new Set(['allowLocalImages', 'allowHttpImages', 'mermaidScale', 'enableMath', 'tableVerticalAlign', 'fontAliasing', 'previewFontFamily', 'previewFontSize', 'previewCodeFontFamily']);
@@ -54,6 +61,147 @@ let previewIdSeq = 0;
  */
 export function nextPreviewId(): number {
     return ++previewIdSeq;
+}
+
+// =====================================================================
+// Links to files
+// =====================================================================
+
+/** Path functions and the Markdown test the links are resolved with. */
+const LINK_PATH_ENV: LinkPathEnv = { path, isMarkdown: isMarkdownFile };
+
+/** A link's target: its path, the text after `#`, and how it opens. */
+interface LinkTarget {
+    path: string;
+    fragment: string;
+    kind: LinkTargetKind;
+}
+
+/**
+ * What is at a path.
+ *
+ * @param filePath - Absolute path.
+ * @returns Whether a file or a folder is there, and whether it is a folder.
+ */
+async function statLinkPath(filePath: string): Promise<{ exists: boolean; isDirectory: boolean }> {
+    try {
+        const stat = await fs.promises.stat(filePath);
+        return { exists: true, isDirectory: stat.isDirectory() };
+    } catch {
+        return { exists: false, isDirectory: false };
+    }
+}
+
+/**
+ * Find where a link of a view points and how its target opens. A path starting with `/` while no
+ * workspace is open shows an error instead.
+ *
+ * @param href - The link's `href`.
+ * @param sourcePath - Absolute path of the file the view shows.
+ * @returns The target, or null when the link opens nothing.
+ */
+async function findLinkTarget(href: string, sourcePath: string): Promise<LinkTarget | null> {
+    const sourceUri = vscode.Uri.file(sourcePath);
+    const workspaceFolder = vscode.workspace.getWorkspaceFolder(sourceUri) ?? vscode.workspace.workspaceFolders?.[0];
+    const resolved = resolveLinkHref(href, sourcePath, workspaceFolder?.uri.fsPath, LINK_PATH_ENV);
+    if (!resolved) return null;
+    if (resolved.kind === 'noWorkspace') {
+        void vscode.window.showErrorMessage(vscode.l10n.t('Cannot locate the link target because no workspace is open: {0}', href));
+        return null;
+    }
+    let targetPath = vscode.Uri.file(resolved.path).fsPath;
+    let state = await statLinkPath(targetPath);
+    if (!state.exists) {
+        // The built-in preview also tries the name with .md: [Setup](setup) opens setup.md.
+        const fallback = markdownFallbackPath(targetPath, LINK_PATH_ENV);
+        const fallbackState = fallback ? await statLinkPath(fallback) : null;
+        if (fallback && fallbackState?.exists) {
+            targetPath = vscode.Uri.file(fallback).fsPath;
+            state = fallbackState;
+        }
+    }
+    const languageId = findLiveSourceDocument(targetPath)?.languageId;
+    return { path: targetPath, fragment: resolved.fragment, kind: classifyLinkTarget(targetPath, { ...state, languageId }, LINK_PATH_ENV) };
+}
+
+/**
+ * The lines a link to a file that is not Markdown selects.
+ *
+ * @param fragment - Text after `#` in the link.
+ * @returns The range, or undefined when the text names no lines.
+ */
+function linkSelection(fragment: string): vscode.Range | undefined {
+    const lines = parseLineFragment(fragment);
+    return lines ? new vscode.Range(lines.startLine, lines.startCharacter, lines.endLine, lines.endCharacter) : undefined;
+}
+
+/**
+ * Check the `href` a page posted with `openLink`: one that is not a string, or is longer than
+ * MAX_LINK_HREF_LENGTH, opens nothing and is logged.
+ *
+ * @param href - The posted `href`.
+ * @param log - Writes a line to the output channel.
+ * @returns True when the link may be opened.
+ */
+export function acceptLinkHref(href: unknown, log: (line: string) => void): href is string {
+    if (typeof href === 'string' && href.length <= MAX_LINK_HREF_LENGTH) return true;
+    const what = typeof href === 'string' ? `of ${href.length} characters` : `of type ${typeof href}`;
+    log(`[link] Did not open a link ${what}`);
+    return false;
+}
+
+/**
+ * Open what a link of a Reading View (or a revision preview) points to in a new tab of its
+ * editor group: a Markdown or diagram file in its Reading View, any other file with `vscode.open`,
+ * a folder in the Explorer. A Reading View already in the group comes to the front.
+ *
+ * @param href - The link's `href`.
+ * @param sourcePath - Absolute path of the file the view shows; a relative link is taken from its folder.
+ * @param viewColumn - Editor group of the view.
+ * @param log - Writes a line to the output channel.
+ */
+export async function openLinkAsReadingView(href: string, sourcePath: string, viewColumn: vscode.ViewColumn | undefined, log: (line: string) => void): Promise<void> {
+    const target = await findLinkTarget(href, sourcePath);
+    if (!target) return;
+    const uri = vscode.Uri.file(target.path);
+    const options = { viewColumn, preview: false };
+    try {
+        if (target.kind === 'folder') {
+            await vscode.commands.executeCommand('revealInExplorer', uri);
+        } else if (target.kind === 'markdown' || target.kind === 'diagram') {
+            const viewType = target.kind === 'markdown' ? READING_VIEW_TYPES.markdown : readingViewTypeForFile(target.path)!;
+            // A tab already in the group comes to the front without rendering: it is sent the text after `#`.
+            const existing = target.kind === 'markdown' && target.fragment !== '' && hasReadingViewTab(target.path, viewType, viewColumn);
+            // A new tab takes the text after `#` with its first render.
+            if (target.kind === 'markdown' && target.fragment !== '' && !existing) setLinkFragment(target.path, target.fragment);
+            // No fragment on the URI: another fragment is another resource, which would open another tab.
+            await vscode.commands.executeCommand('vscode.openWith', uri, viewType, options);
+            if (existing) {
+                const shown = allReadingViews().find(entry => entry.rendered && entry.view.kind === 'markdown'
+                    && entry.panel.viewColumn === viewColumn && entry.panel.visible && entry.view.filePath() === target.path);
+                if (shown?.rendered && shown.view.kind === 'markdown') shown.view.jumpToLinkFragment(target.fragment);
+            }
+        } else {
+            await vscode.commands.executeCommand('vscode.open', uri, { ...options, selection: linkSelection(target.fragment) });
+        }
+    } catch (err) {
+        clearLinkFragment(target.path);
+        log(`[link] Could not open ${target.path}: ${err}`);
+    }
+}
+
+/**
+ * Whether an editor group has a tab of a file's Reading View.
+ *
+ * @param filePath - Absolute path of the file.
+ * @param viewType - View type of the Reading View.
+ * @param viewColumn - The editor group.
+ * @returns True when the group has the tab.
+ */
+function hasReadingViewTab(filePath: string, viewType: string, viewColumn: vscode.ViewColumn | undefined): boolean {
+    const group = vscode.window.tabGroups.all.find(g => g.viewColumn === viewColumn);
+    return !!group?.tabs.some(tab => tab.input instanceof vscode.TabInputCustom
+        && tab.input.viewType === viewType && tab.input.uri.fsPath === filePath);
 }
 
 // =====================================================================
@@ -116,6 +264,8 @@ export class PreviewManager implements vscode.Disposable {
     private initialHtmlHadMermaid = false;
     private pendingScrollRestore = false;
     private lastRenderFailed = false;
+    /** Text after `#` of the link that opened a file, until a render of that file takes it. */
+    private linkFragment: { filePath: string; fragment: string } | null = null;
     /** Whether the page last assigned to `webview.html` has posted `webviewReady`.
      *  A later `webviewReady` comes from a webview VS Code recreated from that HTML. */
     private webviewLoaded = false;
@@ -392,6 +542,7 @@ export class PreviewManager implements vscode.Disposable {
         this.sourceTopLines.clear();
         this.scrollLineWhenHidden = -1;
         this.pendingShowRender = false;
+        this.linkFragment = null;
         this.hiddenSinceShown = false;
         this.lastPlantUmlBlocks = [];
         this.lastMermaidBlocks = [];
@@ -520,6 +671,8 @@ export class PreviewManager implements vscode.Disposable {
                 if (this.panel) handleZoomChanged(this.panel, message.zoom);
             } else if (message.type === 'textColumnChanged') {
                 if (this.panel) handleTextColumnChanged(this.panel, message.column, message.width);
+            } else if (message.type === 'openLink') {
+                void this.openLink(message.href);
             } else if (message.type === 'mermaidLoadFailed') {
                 this.outputChannel.appendLine(`[preview] Could not load the Mermaid library for ${this.currentFilePath ?? 'the page'}`);
                 // A body update keeps the page without the library: the next reload builds a new page.
@@ -932,10 +1085,11 @@ export class PreviewManager implements vscode.Disposable {
                 // The page keeps the overlay while it renders its Mermaid diagrams, when this render
                 // shows the overlay or the page replaces the "Rendering..." placeholder.
                 const startsLoading = (loading || this.pageToken === null) && MERMAID_FENCE_TEST_RE.test(text);
+                const linkFragment = this.linkFragmentOfFile();
                 const renderOptions = {
                     sourceMap: true,
                     showFrontMatter: this.lastConfig.showFrontMatter,
-                    scriptHtml: getScrollSyncScriptTag(this.lastScrollLine, this.lastMaxTopLine, nonce, vscode.l10n.t('Rendering...'), SYNC_MASTER_TIMEOUT_MS, scrollSyncUri, pageToken, this.lastAtBottom, this.enableDiagramViewer, startsLoading),
+                    scriptHtml: getScrollSyncScriptTag(this.lastScrollLine, this.lastMaxTopLine, nonce, vscode.l10n.t('Rendering...'), SYNC_MASTER_TIMEOUT_MS, scrollSyncUri, pageToken, this.lastAtBottom, this.enableDiagramViewer, startsLoading, true, linkFragment),
                     cspNonce: nonce,
                     cspSource: this.panel.webview.cspSource,
                     lang: vscode.env.language,
@@ -970,6 +1124,7 @@ export class PreviewManager implements vscode.Disposable {
                     );
                 }
                 this.setWebviewHtml(finalHtml, pageToken);
+                if (linkFragment) this.sentLinkFragment();
                 this.pageZoom = renderOptions.previewZoom;
                 this.pageTextWidth = renderOptions.previewTextWidth;
                 this.lastRenderedHtml = finalHtml;
@@ -1021,6 +1176,8 @@ export class PreviewManager implements vscode.Disposable {
                     );
                 }
                 const msg: Record<string, unknown> = { type: 'updateBody', html: finalBody, hasMermaid };
+                const linkFragment = this.linkFragmentOfFile();
+                if (linkFragment) msg.linkFragment = linkFragment;
                 if (this.pendingScrollRestore && this.lastScrollLine >= 0) {
                     msg.scrollTo = { line: this.lastScrollLine, maxTopLine: this.lastMaxTopLine, atBottom: this.lastAtBottom };
                 }
@@ -1029,6 +1186,7 @@ export class PreviewManager implements vscode.Disposable {
                 }
                 this.pendingScrollRestore = false;
                 void this.panel.webview.postMessage(msg);
+                if (linkFragment) this.sentLinkFragment();
                 this.lastRenderedHtml = finalBody;
                 htmlReplaced = true;
                 this.lastRenderFailed = false;
@@ -1116,6 +1274,97 @@ export class PreviewManager implements vscode.Disposable {
         }
     }
 
+    // -- links ---------------------------------------------------------
+
+    /**
+     * Open what a link in the page points to.
+     *
+     * @param href - The `href` the page posted.
+     */
+    private async openLink(href: unknown): Promise<void> {
+        const log = (line: string): void => this.outputChannel.appendLine(line);
+        if (!acceptLinkHref(href, log) || !this.panel || !this.currentFilePath) return;
+        if (this.adopted) {
+            await openLinkAsReadingView(href, this.currentFilePath, this.panel.viewColumn, log);
+            return;
+        }
+        await this.openLinkFromPreview(href, log);
+    }
+
+    /**
+     * Open what a link in the preview points to in a new tab of the source's editor group: a
+     * Markdown or diagram file as a text editor (the preview follows a Markdown file), any other
+     * file with `vscode.open`, a folder in the Explorer.
+     *
+     * @param href - The link's `href`.
+     * @param log - Writes a line to the output channel.
+     */
+    private async openLinkFromPreview(href: string, log: (line: string) => void): Promise<void> {
+        this.linkFragment = null;
+        const sourcePath = this.currentFilePath;
+        if (!sourcePath) return;
+        const target = await findLinkTarget(href, sourcePath);
+        if (!target || !this.panel) return;
+        const uri = vscode.Uri.file(target.path);
+        const viewColumn = this.linkSourceColumn();
+        try {
+            if (target.kind === 'folder') {
+                await vscode.commands.executeCommand('revealInExplorer', uri);
+            } else if (target.kind === 'markdown' || target.kind === 'diagram') {
+                // The preview shows the file and does not render it again when it follows: it is sent the text after `#`.
+                const self = target.kind === 'markdown' && target.fragment !== '' && target.path === sourcePath && !this.lastRenderFailed;
+                // Another file, or the file itself after a failed render, which the following renders: the render takes it.
+                if (target.kind === 'markdown' && target.fragment !== '' && !self) this.linkFragment = { filePath: target.path, fragment: target.fragment };
+                // A text editor even when a Reading View is the file's default editor; the preview follows a Markdown file.
+                await vscode.window.showTextDocument(uri, { viewColumn, preview: false });
+                if (self && this.currentFilePath === target.path) this.jumpToLinkFragment(target.fragment);
+                // The preview did not follow the link.
+                if (this.linkFragment && this.currentFilePath !== target.path) this.linkFragment = null;
+            } else {
+                await vscode.commands.executeCommand('vscode.open', uri, { viewColumn, preview: false, selection: linkSelection(target.fragment) });
+            }
+        } catch (err) {
+            this.linkFragment = null;
+            log(`[link] Could not open ${target.path}: ${err}`);
+        }
+    }
+
+    /**
+     * Editor group the preview opens a link's file in: the source's. Without a visible source
+     * editor, the first group, or the group beside the preview when the preview is in the first.
+     */
+    private linkSourceColumn(): vscode.ViewColumn {
+        const source = this.findSourceEditor();
+        if (source?.viewColumn !== undefined) return source.viewColumn;
+        return this.panel?.viewColumn === vscode.ViewColumn.One ? vscode.ViewColumn.Beside : vscode.ViewColumn.One;
+    }
+
+    /** Text after `#` of the link that opened the file this view shows, or '' when none. */
+    private linkFragmentOfFile(): string {
+        return this.linkFragment && this.linkFragment.filePath === this.currentFilePath ? this.linkFragment.fragment : '';
+    }
+
+    /**
+     * A render took the text after `#` of the link: drop it, unless the page was assigned while
+     * hidden and is rendered again when shown, and let the preview lead the scroll.
+     */
+    private sentLinkFragment(): void {
+        if (!this.pendingShowRender) this.linkFragment = null;
+        this.setSyncMaster('preview');
+    }
+
+    /**
+     * Jump the page to the element whose id is the text after `#` of a link. The preview leads
+     * the scroll, so a source just opened, which reports its visible range, does not take the lead.
+     *
+     * @param fragment - Text after `#` in the link.
+     */
+    jumpToLinkFragment(fragment: string): void {
+        if (!this.panel) return;
+        this.setSyncMaster('preview');
+        void this.panel.webview.postMessage({ type: 'jumpToFragment', fragment });
+    }
+
     // -- public API ---------------------------------------------------
 
     /** Return the current preview WebviewPanel, or null if not open. */
@@ -1172,6 +1421,7 @@ export class PreviewManager implements vscode.Disposable {
         this.suppressLoadingNotification = suppressNotification;
 
         if (this.debounceTimer) { clearTimeout(this.debounceTimer); this.debounceTimer = null; }
+        if (this.linkFragment && this.linkFragment.filePath !== filePath) this.linkFragment = null;
 
         if (this.currentFilePath !== filePath) {
             this.lastScrollLine = -1;
@@ -1229,6 +1479,8 @@ export class PreviewManager implements vscode.Disposable {
         if (!this.adopted || !this.panel || !this.currentFilePath) return Promise.resolve();
         this.lastConfig = config;
         this.panel.title = this.makeTitle();
+        const fragment = takeLinkFragment(this.currentFilePath);
+        if (fragment !== undefined) this.linkFragment = { filePath: this.currentFilePath, fragment };
         // Start where a source editor of the file last showed, as the built-in preview
         // does when a tab switches from the source.
         const source = takeSourcePosition(this.currentFilePath);
@@ -1480,6 +1732,7 @@ export function createMarkdownReadingView(adopted: AdoptedPanel, config: Config,
         getScrolledLine: () => manager.getScrolledLine(),
         getLastPostedScroll: () => manager.getLastPostedScroll(),
         dispatchWebviewMessage: (message) => manager.dispatchWebviewMessageForTest(message),
+        jumpToLinkFragment: (fragment) => manager.jumpToLinkFragment(fragment),
         dispose: () => manager.dispose(),
     };
 }

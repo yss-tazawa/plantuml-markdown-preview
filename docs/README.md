@@ -498,6 +498,8 @@ You rarely need to set these paths. By default the extension looks for Java unde
 
 The preview has its own themes and starts with a white background (GitHub Light). Choose `follow-vscode` to match your current VS Code color theme instead.
 
+Click a link to another file in the preview to open it in a new tab in the editor group of the source. A Markdown, PlantUML, Mermaid, or D2 file opens in the text editor; for a Markdown file the preview switches to it, scrolled to the heading after `#` if the link has one. Any other file opens in its own editor, with the lines of `#L10` or `#L10-L20` selected. A folder is shown in the Explorer. A link starting with `/` is taken from the workspace folder.
+
 ### Reading View
 
 Reading View shows a file rendered in its own tab, in place of the text editor — no second panel. It stays on that file instead of following the active editor, and can be open at the same time as the preview.
@@ -530,6 +532,7 @@ To set it in `settings.json` instead:
 - **Older VS Code** — before VS Code 1.100, **Switch to Reading View** and **Switch to Source** are not shown, so open Reading View with **Open With...** instead.
 - **Git diffs** — diffs still open as text diffs, even for files set to open in Reading View.
 - **Standard buttons** — with `useAsDefaultPreview` on (the default), VS Code's **Open as Preview** button (VS Code 1.119 or later) and `Ctrl+Shift+V` (VS Code 1.100 or later) switch to Reading View; see [Configuration](#configuration).
+- **Links** — click a link to another file to open it in a new tab in the same editor group, without opening the source. A Markdown, PlantUML, Mermaid, or D2 file opens in Reading View (a Markdown file scrolled to the heading after `#`), any other file opens in its own editor, and a folder is shown in the Explorer.
 
 ### Open Diagram Preview
 
@@ -1009,6 +1012,7 @@ This extension bundles the following third-party software:
 - [@vscode/markdown-it-katex](https://github.com/microsoft/vscode-markdown-it-katex) — [MIT License](https://github.com/microsoft/vscode-markdown-it-katex/blob/main/LICENSE)
 - [@terrastruct/d2](https://d2lang.com/) (Wasm build) — [Mozilla Public License 2.0 (MPL-2.0)](https://github.com/terrastruct/d2/blob/master/LICENSE.txt)
 - [@primer/octicons](https://github.com/primer/octicons) — [MIT License](https://github.com/primer/octicons/blob/main/LICENSE)
+- [cmark-gfm](https://github.com/github/cmark-gfm) — [BSD 2-Clause License](https://github.com/github/cmark-gfm/blob/master/COPYING)
 - [markdown-it](https://github.com/markdown-it/markdown-it) — [MIT License](https://github.com/markdown-it/markdown-it/blob/master/LICENSE)
 - [markdown-it-footnote](https://github.com/markdown-it/markdown-it-footnote) — [MIT License](https://github.com/markdown-it/markdown-it-footnote/blob/master/LICENSE)
 - [markdown-it-task-lists](https://github.com/revin/markdown-it-task-lists) — [ISC License](https://github.com/revin/markdown-it-task-lists/blob/master/LICENSE)

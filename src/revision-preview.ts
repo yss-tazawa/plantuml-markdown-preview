@@ -10,7 +10,8 @@
  * tree. Keeping it apart means none of the live-preview machinery — editor scroll sync,
  * debounced re-render on edits, save and change handlers — applies or can regress.
  * The page runs the preview's webview script, so the zoom, the text width, the width
- * badge, the navigation buttons, the tables and the diagram viewer work as in the preview.
+ * badge, the navigation buttons, the tables and the diagram viewer work as in the preview, and a
+ * link to a file opens it in a new tab of the panel's group, as from a Reading View.
  * An open panel is rendered again only when the settings change or the revision itself
  * moves: a commit moves HEAD, and `git add` changes the index.
  */
@@ -20,7 +21,7 @@ import fs from 'fs';
 import { renderHtmlAsync } from './exporter.js';
 import { getNonce, escapeHtml, errorPage, resolveLocalImagePaths } from './utils.js';
 import { readFileAtRevision, findRepositoryRoot, findGitDirectories, isGitAvailable, type Revision } from './git.js';
-import { RENDER_KEYS, SYNC_MASTER_TIMEOUT_MS, nextPreviewId, changeMarkdownTheme } from './preview.js';
+import { RENDER_KEYS, SYNC_MASTER_TIMEOUT_MS, nextPreviewId, changeMarkdownTheme, acceptLinkHref, openLinkAsReadingView } from './preview.js';
 import { getScrollSyncScriptTag } from './scroll-sync.js';
 import { clearCache } from './plantuml.js';
 import { clearServerCache } from './plantuml-server.js';
@@ -65,6 +66,18 @@ const panels = new Map<string, RevisionPanel>();
 
 /** Configuration the panels were last rendered with. */
 let lastConfig: Config | null = null;
+
+/** Output channel for logging (shared with the extension). */
+let outputChannel: vscode.OutputChannel | null = null;
+
+/**
+ * Set the shared output channel for logging.
+ *
+ * @param channel - VS Code output channel to write log messages to.
+ */
+export function setRevisionPreviewOutputChannel(channel: vscode.OutputChannel): void {
+    outputChannel = channel;
+}
 
 /** Key identifying one file-at-revision panel. */
 function panelKey(filePath: string, revision: Revision): string {
@@ -111,8 +124,8 @@ async function buildRenderOptions(
         showFrontMatter: config.showFrontMatter,
         // The line anchors keep the line in place when the zoom or the text column changes.
         sourceMap: true,
-        // The preview's script, without an initial position (no editor).
-        scriptHtml: getScrollSyncScriptTag(-1, -1, nonce, vscode.l10n.t('Rendering...'), SYNC_MASTER_TIMEOUT_MS, scrollSyncUri, '', false, enableDiagramViewer),
+        // The preview's script, without an initial position (no editor); links to files open as from a Reading View.
+        scriptHtml: getScrollSyncScriptTag(-1, -1, nonce, vscode.l10n.t('Rendering...'), SYNC_MASTER_TIMEOUT_MS, scrollSyncUri, '', false, enableDiagramViewer, false, true),
         cspNonce: nonce,
         cspSource: panel.webview.cspSource,
         lang: vscode.env.language,
@@ -226,12 +239,14 @@ interface PageMessage {
     plantumlIndex?: number;
     data?: string;
     success?: boolean;
+    href?: unknown;
 }
 
 /**
  * Handle a message from the page of a panel: a page load gets the current zoom and text
  * width (the page ignores the ones it has), and the zoom, the column, the reload button
- * and the diagram viewer are handled as in the preview.
+ * and the diagram viewer are handled as in the preview. A link to a file opens from the
+ * working tree, taken from the folder of the file, as from a Reading View.
  *
  * @param entry - Panel whose page posted the message.
  * @param message - The message.
@@ -246,6 +261,9 @@ function handlePageMessage(entry: RevisionPanel, message: PageMessage): void {
         handleTextColumnChanged(entry.panel, message.column, message.width);
     } else if (message.type === 'reload') {
         void reloadPanel(entry);
+    } else if (message.type === 'openLink') {
+        const log = (line: string): void => { outputChannel?.appendLine(line); };
+        if (acceptLinkHref(message.href, log)) void openLinkAsReadingView(message.href, entry.filePath, entry.panel.viewColumn, log);
     } else if (entry.enableDiagramViewer && message.type === 'updateDiagramViewer') {
         updateDiagramViewer(entry.id, message.diagramIndex!, message.svg!, message.bgColor);
     } else if (entry.enableDiagramViewer && message.type === 'diagramCount') {

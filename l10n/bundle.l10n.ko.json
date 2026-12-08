@@ -128,5 +128,6 @@
   "Preview Zoom": "미리보기 확대/축소",
   "Select preview zoom": "미리보기 확대/축소 선택",
   "Text Width": "본문 너비",
-  "Full": "전체"
+  "Full": "전체",
+  "Cannot locate the link target because no workspace is open: {0}": "워크스페이스가 열려 있지 않아 링크 대상을 특정할 수 없습니다: {0}"
 }

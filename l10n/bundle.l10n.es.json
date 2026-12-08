@@ -128,5 +128,6 @@
   "Preview Zoom": "Zoom de la vista previa",
   "Select preview zoom": "Seleccionar zoom de la vista previa",
   "Text Width": "Ancho del texto",
-  "Full": "Completo"
+  "Full": "Completo",
+  "Cannot locate the link target because no workspace is open: {0}": "No se puede determinar el destino del enlace porque no hay ningún espacio de trabajo abierto: {0}"
 }

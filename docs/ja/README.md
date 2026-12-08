@@ -235,7 +235,7 @@ Markdown ファイルの中のダイアグラムをすべて、1 つずつ PNG �
 
 ### スタンドアロンダイアグラムプレビュー
 
-`.puml`・`.plantuml`・`.mmd`・`.mermaid`・`.d2` のファイルを、Markdown に包まずにそのまま開けます。
+`.puml`・`.plantuml`・`.mmd`・`.mermaid`・`.d2` のファイルを、Markdown に入れずにそのまま開けます。
 
 - **拡大と移動** — ダイアグラムビューアと同じ操作で拡大・移動できます。
 - **入力に合わせて更新** — 書いているそばからプレビューが更新されます。
@@ -502,6 +502,8 @@ PlantUML（LGPL、v1.2026.10）は同梱しているので、ダウンロード�
 
 プレビューには専用のテーマがあり、最初は白背景（GitHub Light）です。`follow-vscode` を選ぶと、今の VS Code の配色テーマに合わせます。
 
+プレビューでほかのファイルへのリンクをクリックすると、そのファイルをソースのエディタグループの新しいタブで開きます。Markdown・PlantUML・Mermaid・D2 のファイルはテキストエディタで開き、Markdown のファイルではプレビューもそのファイルに切り替わります。リンクに `#` 以降があれば、その見出しまでスクロールします。そのほかのファイルはそのファイルのエディタで開き、`#L10`・`#L10-L20` の行を選択します。フォルダはエクスプローラーに表示します。`/` で始まるリンクは、ワークスペースフォルダからのパスとして開きます。
+
 ### 参照ビュー
 
 参照ビュー（Reading View）は、ファイルのタブそのものを、テキストエディタの代わりに描画した表示にします。2 つ目のパネルは開きません。前面のエディタには付いていかずにそのファイルを表示し続け、プレビューと同時に開いておけます。
@@ -534,10 +536,11 @@ PlantUML（LGPL、v1.2026.10）は同梱しているので、ダウンロード�
 - **古い VS Code** — VS Code 1.100 より前では **参照ビューに切り替える**・**ソースに切り替える** は出ないので、**ファイルを開くアプリケーションの選択...** で参照ビューを開いてください。
 - **Git の差分** — 参照ビューで開くように設定したファイルでも、差分はテキストの差分で開きます。
 - **標準のボタン** — `useAsDefaultPreview` がオン（既定）のとき、VS Code の **プレビューとして開く** ボタン（VS Code 1.119 以降）と `Ctrl+Shift+V`（VS Code 1.100 以降）で参照ビューに切り替わります。詳しくは[設定](#設定)をご覧ください。
+- **リンク** — ほかのファイルへのリンクをクリックすると、ソースは開かずに、同じエディタグループの新しいタブで開きます。Markdown・PlantUML・Mermaid・D2 のファイルは参照ビューで開き（Markdown のファイルは `#` 以降の見出しまでスクロール）、そのほかのファイルはそのファイルのエディタで開き、フォルダはエクスプローラーに表示します。
 
 ### ダイアグラムプレビューを開く
 
-`.puml` / `.plantuml`・`.mmd` / `.mermaid`・`.d2` のファイルを、Markdown に包まずに、拡大・移動のできるプレビューで直接開けます。
+`.puml` / `.plantuml`・`.mmd` / `.mermaid`・`.d2` のファイルを、Markdown に入れずに、拡大・移動のできるプレビューで直接開けます。
 
 - **キーボードショートカット** — 同じ `Cmd+Alt+V`（Mac）/ `Ctrl+Alt+V`（Windows / Linux）で、ファイルの種類に合ったプレビューが開きます。
 - **エディタのタイトルバー** — エディタの右上のプレビューボタン（角の丸い四角に「P」）をクリックします。
@@ -1004,6 +1007,7 @@ Easy モードでは、PlantUML のソースのテキストを設定したサー
 - [@vscode/markdown-it-katex](https://github.com/microsoft/vscode-markdown-it-katex) — [MIT License](https://github.com/microsoft/vscode-markdown-it-katex/blob/main/LICENSE)
 - [@terrastruct/d2](https://d2lang.com/)（Wasm ビルド）— [Mozilla Public License 2.0 (MPL-2.0)](https://github.com/terrastruct/d2/blob/master/LICENSE.txt)
 - [@primer/octicons](https://github.com/primer/octicons) — [MIT License](https://github.com/primer/octicons/blob/main/LICENSE)
+- [cmark-gfm](https://github.com/github/cmark-gfm) — [BSD 2-Clause License](https://github.com/github/cmark-gfm/blob/master/COPYING)
 - [markdown-it](https://github.com/markdown-it/markdown-it) — [MIT License](https://github.com/markdown-it/markdown-it/blob/master/LICENSE)
 - [markdown-it-footnote](https://github.com/markdown-it/markdown-it-footnote) — [MIT License](https://github.com/markdown-it/markdown-it-footnote/blob/master/LICENSE)
 - [markdown-it-task-lists](https://github.com/revin/markdown-it-task-lists) — [ISC License](https://github.com/revin/markdown-it-task-lists/blob/master/LICENSE)

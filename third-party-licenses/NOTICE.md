@@ -1,9 +1,9 @@
 # Third-Party Licenses
 
 This extension ships with the third-party components listed below: PlantUML (LGPL version), TextMate
-grammars, an icon and color values from VS Code, icon paths from Octicons, and its npm dependencies
-together with the separately licensed components inside them. The full license texts are in this
-folder. The extension's own code is not covered by these licenses.
+grammars, an icon and color values from VS Code, icon paths from Octicons, rules ported from
+cmark-gfm, and its npm dependencies together with the separately licensed components inside them.
+The full license texts are in this folder. The extension's own code is not covered by these licenses.
 
 The bundled third-party components remain under their own licenses. This extension places no
 additional restrictions on them: you may use, copy and redistribute each of them, including outside VS Code,
@@ -146,6 +146,21 @@ into `src/markdown-rules.ts` and bundled into `dist/extension.js`. No Octicons p
 - Source: https://github.com/primer/octicons/tree/v19.11.0/icons
 - License text: https://raw.githubusercontent.com/primer/octicons/v19.11.0/LICENSE,
   retrieved 2026-11-22, unmodified
+
+## cmark-gfm (github/cmark-gfm)
+
+The rules of GFM autolinks (which text becomes a link, and where the link ends) and the pairing of
+`~` for strikethrough are ported from cmark-gfm, the Markdown parser of GitHub
+(https://github.com/github/cmark-gfm): `extensions/autolink.c` and `extensions/strikethrough.c`. The
+code is not copied: the C functions are rewritten in TypeScript as markdown-it rules in
+`src/markdown-rules.ts` and bundled into `dist/extension.js`. No cmark-gfm package is installed.
+
+- License: BSD-2-Clause — see `cmark-gfm-LICENSE.txt` (Copyright (c) 2014, John MacFarlane)
+- Source: https://github.com/github/cmark-gfm/tree/master/extensions (`autolink.c` as of commit
+  7fe8904ee31fa24b772ae565c4908b1394850de6, and `strikethrough.c`)
+- License text: the BSD-2-Clause part at the top of
+  https://raw.githubusercontent.com/github/cmark-gfm/master/COPYING (up to its first `-----` line),
+  retrieved 2026-12-08, unmodified
 
 ## Components inside npm packages under their own license
 

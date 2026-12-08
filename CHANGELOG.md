@@ -6,6 +6,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.9.14 - 2026-12-09
+
+### Added
+
+- In the Markdown preview, Reading View and the preview of a Git revision, a click on a link to another file now opens it, also from a link in a diagram: from the preview, a Markdown or diagram file opens as source in a new tab of the source's editor group (the preview switches to a Markdown file, scrolled to the heading after `#`); from Reading View and the preview of a Git revision, it opens in Reading View in a new tab of the same editor group. Other files open in their editor (with the lines of `#L10` or `#L10-L20` selected), and a folder is shown in the Explorer
+
+### Changed
+
+- In the Markdown preview, Reading View and the preview of a Git revision, the Table of Contents and links within the document now jump straight to the heading instead of scrolling smoothly
+- In the Markdown preview, Reading View, the preview of a Git revision, and exported HTML and PDF, plain text is now turned into links the same way as on GitHub: a file name such as `other.md`, a domain such as `example.com`, `//example.com` and a URL in square brackets such as `[https://example.com]` are no longer links; `www.` followed by any domain (such as `www.example.dev`) and an e-mail address at any domain (such as `name@example.dev`) now are; and an `xmpp:` address now links to the `xmpp:` address itself instead of a `mailto:` address
+- Improved stability of opening the preview of a Git revision
+
 ## 0.9.13 - 2026-12-05
 
 ### Added

@@ -128,5 +128,6 @@
   "Preview Zoom": "プレビューのズーム",
   "Select preview zoom": "プレビューのズームを選択",
   "Text Width": "本文の幅",
-  "Full": "全幅"
+  "Full": "全幅",
+  "Cannot locate the link target because no workspace is open: {0}": "ワークスペースを開いていないため、リンク先を特定できません: {0}"
 }
