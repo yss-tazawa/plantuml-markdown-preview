@@ -860,7 +860,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
                 return;
             }
             const config = getConfig();
-            void vscode.window.withProgress(
+            // Awaited, not fire-and-forget: the command ends after its own render of the panel,
+            // so no panel is looked up or created after a caller that awaits it goes on, and an
+            // unexpected rejection reaches VS Code (the usual failures are handled inside).
+            await vscode.window.withProgress(
                 // Window, not Notification: opening a preview needs an immediate sign that
                 // something is happening, and a webview takes a beat to paint — but a popup
                 // for an action the user just took is noise. The status bar spinner appears

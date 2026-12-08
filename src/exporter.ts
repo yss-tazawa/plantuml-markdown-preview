@@ -34,7 +34,7 @@ import { exportOutputPath, fileNameWithoutExtension } from './markdown-files.js'
 import { DEFAULT_PREVIEW_FONT_SIZE, MERMAID_THEME_SET, type Config, type PdfPaperSize, type PreviewTextWidth, type TableVerticalAlign, type TableWrap } from './config.js';
 import katexPlugin, { type MarkdownKatexOptions } from '@vscode/markdown-it-katex';
 import taskLists from 'markdown-it-task-lists';
-import { strikethroughPlugin, trimAutolinkTrailing, listLooseClassPlugin, footnotePlugin, alertPlugin, tableScrollFramePlugin, frontMatterPlugin } from './markdown-rules.js';
+import { strikethroughPlugin, autolinkPlugin, listLooseClassPlugin, footnotePlugin, alertPlugin, tableScrollFramePlugin, frontMatterPlugin } from './markdown-rules.js';
 import { TABLE_SCROLL_FRAME_CLASS, TABLE_SCROLL_SCRIPT } from './table-scroll-script.js';
 import { loadingOverlayHtml } from './loading-overlay.js';
 import { PREVIEW_ZOOM_VAR, TEXT_COLUMN_SCRIPT_ID, textColumnInitScript } from './text-column.js';
@@ -164,12 +164,12 @@ let cachedMdSourceMap: MarkdownIt | null = null;
  * Shared markdown-it options used by all instances.
  *
  * - html: Allow raw HTML pass-through
- * - linkify: Auto-detect URLs and convert to links
+ * - linkify: Off; autolinks are made as on GitHub by autolinkPlugin (see markdown-rules.ts)
  * - highlight: Syntax highlight via highlight.js (190+ languages)
  */
 const MD_OPTIONS: MarkdownItOptions = {
     html: true,
-    linkify: true,
+    linkify: false,
     typographer: false,
     /**
      * Syntax-highlight a fenced code block using highlight.js.
@@ -322,8 +322,8 @@ function getOrCreateMd(config: Config, withSourceMap?: boolean): MarkdownIt {
     }
 
     const md = new MarkdownIt(MD_OPTIONS);
-    // GitHub-style autolink ends, `~`/`~~` strikethrough, footnotes and loose-list class (see markdown-rules.ts).
-    trimAutolinkTrailing(md);
+    // GitHub-style autolinks, `~`/`~~` strikethrough, footnotes and loose-list class (see markdown-rules.ts).
+    md.use(autolinkPlugin);
     md.use(strikethroughPlugin);
     // GFM task lists as read-only checkboxes: enabled: false keeps the `disabled` attribute,
     // since the preview never edits the document.

@@ -993,6 +993,7 @@ Esta extensión incluye el siguiente software de terceros:
 - [@vscode/markdown-it-katex](https://github.com/microsoft/vscode-markdown-it-katex) — [Licencia MIT](https://github.com/microsoft/vscode-markdown-it-katex/blob/main/LICENSE).
 - [@terrastruct/d2](https://d2lang.com/) (versión Wasm) — [Mozilla Public License 2.0 (MPL-2.0)](https://github.com/terrastruct/d2/blob/master/LICENSE.txt).
 - [@primer/octicons](https://github.com/primer/octicons) — [Licencia MIT](https://github.com/primer/octicons/blob/main/LICENSE).
+- [cmark-gfm](https://github.com/github/cmark-gfm) — [Licencia BSD de 2 cláusulas](https://github.com/github/cmark-gfm/blob/master/COPYING).
 - [markdown-it](https://github.com/markdown-it/markdown-it) — [Licencia MIT](https://github.com/markdown-it/markdown-it/blob/master/LICENSE).
 - [markdown-it-footnote](https://github.com/markdown-it/markdown-it-footnote) — [Licencia MIT](https://github.com/markdown-it/markdown-it-footnote/blob/master/LICENSE).
 - [markdown-it-task-lists](https://github.com/revin/markdown-it-task-lists) — [Licencia ISC](https://github.com/revin/markdown-it-task-lists/blob/master/LICENSE).
