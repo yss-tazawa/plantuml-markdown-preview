@@ -309,7 +309,7 @@ interface Anchor {
         // Track the current logical position so DOM-change recovery restores
         // the correct scroll position (applyPendingBodyUpdate needs lastSentLine >= 0
         // to re-sync; onImageSettled needs it to avoid falling back to INITIAL_LINE).
-        lastSentLine = Math.round(topLine);
+        lastSentLine = topLine;
         lastMaxTopLine = maxTopLine;
         jumpTargetId = null;
 
@@ -358,7 +358,7 @@ interface Anchor {
         const anc = ensureAnchors(lastMaxTopLine);
         if (!anc) return;
 
-        const line = Math.round(pixelToLine(anc, window.scrollY + window.innerHeight / 2));
+        const line = pixelToLine(anc, window.scrollY + window.innerHeight / 2);
         if (line === lastSentLine) return;
         lastSentLine = line;
         vscode.postMessage({ type: 'revealLine', line: line });
@@ -503,7 +503,7 @@ interface Anchor {
         window.scrollTo({ top: Math.round(lineToPixel(next, line)), behavior: 'instant' });
         requestAnimationFrame(function () { expectingScrollEvent = false; });
         // A body update and a settled image put this line back in the middle of the view.
-        lastSentLine = Math.round(pixelToLine(next, window.scrollY + window.innerHeight / 2));
+        lastSentLine = pixelToLine(next, window.scrollY + window.innerHeight / 2);
         jumpTargetId = null;
     }
 

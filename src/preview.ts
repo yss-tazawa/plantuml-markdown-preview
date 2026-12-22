@@ -637,13 +637,14 @@ export class PreviewManager implements vscode.Disposable {
                 // position when re-focused after scrolling while the source was hidden.
                 // A Reading View keeps its own position the same way, so a webview
                 // recreated from its HTML returns there.
-                const line = Math.max(0, Math.round(message.line));
+                const prevLine = this.lastScrollLine;
+                const line = Math.max(0, message.line);
                 this.lastScrollLine = line;
                 // A Reading View does not sync scrolling with the source: the source
                 // takes its line when the tab switches to it.
                 // Once it scrolled, the line rules: the bottom it may have started at no longer holds.
                 if (this.adopted) {
-                    this.scrolledLine = line;
+                    this.scrolledLine = Math.round(line);
                     this.lastAtBottom = false;
                     return;
                 }
@@ -655,11 +656,15 @@ export class PreviewManager implements vscode.Disposable {
                 // revealLine. So this is a genuine preview-driven scroll — follow it.
                 // (No panel.active check: mouse-wheel scrolling the preview does not
                 // make the panel active, so that guard would wrongly drop it.)
+                // The preview sends its middle line with the fraction as it scrolls; revealRange
+                // takes whole lines, so the editor moves only when the rounded line changes.
+                const editorLine = Math.round(line);
+                if (editorLine === Math.round(prevLine)) return;
                 const editor = this.findSourceEditor();
                 if (!editor) return;
 
                 this.setSyncMaster('preview');
-                const range = new vscode.Range(line, 0, line, 0);
+                const range = new vscode.Range(editorLine, 0, editorLine, 0);
                 editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
             } else if (this.enableDiagramViewer && message.type === 'updateDiagramViewer') {
                 updateDiagramViewer(this.id, message.diagramIndex, message.svg, message.bgColor);
@@ -826,7 +831,7 @@ export class PreviewManager implements vscode.Disposable {
             const lineCount = event.textEditor.document.lineCount;
             const { midLine, maxTopLine, atBottom } = this.calcScrollSync(topLine, bottomLine, lineCount);
 
-            if (midLine === this.lastScrollLine && maxTopLine === this.lastMaxTopLine) return;
+            if (midLine === Math.round(this.lastScrollLine) && maxTopLine === this.lastMaxTopLine) return;
             this.setSyncMaster('editor');
             this.lastScrollLine = midLine;
             this.lastMaxTopLine = maxTopLine;
@@ -1143,7 +1148,7 @@ export class PreviewManager implements vscode.Disposable {
                 // The webview now owns the scroll position from here on; the next
                 // onDidChangeTextEditorVisibleRanges event will re-populate these
                 // fields from the editor's actual position, and the equality check
-                // in the handler (midLine === lastScrollLine) will then correctly
+                // in the handler (midLine === Math.round(lastScrollLine)) will then correctly
                 // detect real scroll changes versus the initial -1 state.
                 // A Reading View has no editor to re-populate them: it keeps the position
                 // it started at until its webview reports a scroll.
@@ -1575,7 +1580,7 @@ export class PreviewManager implements vscode.Disposable {
             //      would cause sub-line round-trip drift, so send nothing.
             // (A re-render above already restored scroll via the render pipeline.)
             const sourceMovedWhileHidden = !willReRender &&
-                this.scrollLineWhenHidden >= 0 && this.lastScrollLine !== this.scrollLineWhenHidden;
+                this.scrollLineWhenHidden >= 0 && Math.round(this.lastScrollLine) !== Math.round(this.scrollLineWhenHidden);
             this.scrollLineWhenHidden = -1; // consume (avoid re-fire / false positives)
             if (sourceMovedWhileHidden && !this.adopted) {
                 this.syncPreviewToSourceNow();
