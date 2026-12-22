@@ -539,7 +539,7 @@ PlantUML 已內建（LGPL，v1.2026.10）— 不需要另外下載。唯一的�
 | `*.d2` | `plantumlD2PreviewEditor` |
 
 - **較舊的 VS Code** — 在 VS Code 1.100 之前，不會顯示**切換到閱讀檢視**和**切換到原始碼**，因此請改用**開啟方式...**開啟閱讀檢視。
-- **Git 差異** — 即使檔案已設定為以閱讀檢視開啟，差異仍會以文字差異開啟。
+- **Git 差異** — 在 VS Code 1.129 或更新版本中，即使檔案已設定為以閱讀檢視開啟，差異仍會以文字差異開啟。若要將 Markdown 檔案的差異以左右並排的兩個閱讀檢視（變更前和變更後）開啟，請在設定中新增 `"workbench.diffEditorAssociations": { "*.md": "plantumlMarkdownPreviewEditor" }`。在 VS Code 1.129 之前，已設定為以閱讀檢視開啟的 Markdown 檔案，其差異不需要此設定也會這樣開啟。
 - **標準按鈕** — `useAsDefaultPreview` 開啟（預設）時，VS Code 的**以預覽模式開啟**按鈕（VS Code 1.119 或更新版本）和 `Ctrl+Shift+V`（VS Code 1.100 或更新版本）會切換到閱讀檢視；請參閱[設定](#設定)。
 - **連結** — 按一下指向其他檔案的連結，會在同一個編輯器群組中以新索引標籤開啟，不會開啟原始碼。Markdown、PlantUML、Mermaid、D2 檔案以閱讀檢視開啟（Markdown 檔案會捲動到 `#` 之後的標題），其他檔案在各自的編輯器中開啟，資料夾會顯示在檔案總管中。
 

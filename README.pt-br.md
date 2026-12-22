@@ -524,7 +524,7 @@ Para definir em `settings.json`:
 | `*.d2` | `plantumlD2PreviewEditor` |
 
 - **VS Code mais antigo** — antes do VS Code 1.100, **Alternar para o modo de leitura** e **Alternar para o código-fonte** não aparecem; abra o modo de leitura com **Abrir Com...** em vez disso.
-- **Diffs do Git** — os diffs continuam abrindo como diffs de texto, mesmo para arquivos configurados para abrir no modo de leitura.
+- **Diffs do Git** — a partir do VS Code 1.129, os diffs abrem como diffs de texto, mesmo para arquivos configurados para abrir no modo de leitura. Para abrir o diff de um arquivo Markdown com os dois lados no modo de leitura, lado a lado (antes e depois da alteração), adicione `"workbench.diffEditorAssociations": { "*.md": "plantumlMarkdownPreviewEditor" }` às suas configurações. Antes do VS Code 1.129, o diff de um arquivo Markdown configurado para abrir no modo de leitura abre dessa forma sem essa configuração.
 - **Botões padrão** — com `useAsDefaultPreview` ativado (o padrão), o botão **Abrir como Visualização** do VS Code (a partir do VS Code 1.119) e `Ctrl+Shift+V` (a partir do VS Code 1.100) alternam para o modo de leitura; veja [Configuração](#configuração).
 - **Links** — clique em um link para outro arquivo para abri-lo em uma nova aba no mesmo grupo de editores, sem abrir o código-fonte. Um arquivo Markdown, PlantUML, Mermaid ou D2 abre no modo de leitura (um arquivo Markdown rolado até o título depois de `#`), qualquer outro arquivo abre no seu próprio editor e uma pasta é mostrada no Explorador.
 

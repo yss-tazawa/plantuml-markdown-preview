@@ -4,7 +4,8 @@
  *
  * Key behaviors:
  * - One custom text editor per file kind; VS Code hands each tab a panel
- * - A document that is not a file (`git:` and other revisions) gets a notice page instead
+ * - A Markdown document that is not a file (`git:` and other revisions) is rendered from its text;
+ *   one of another kind gets a notice page instead
  * - Tells whether this VS Code can switch a tab between the Reading View and the source
  */
 import * as vscode from 'vscode';
@@ -13,6 +14,7 @@ import { CONFIG_SECTION, type Config } from './config.js';
 import type { ReadingView, ReadingViewKind } from './reading-view.js';
 import { addReadingView, removeReadingView, getActiveReadingView, type ReadingViewEntry } from './preview-registry.js';
 import { createMarkdownReadingView } from './preview.js';
+import { showRevisionDocument } from './revision-preview.js';
 import { createPumlReadingView } from './puml-preview.js';
 import { createMermaidReadingView } from './mermaid-preview.js';
 import { createD2ReadingView } from './d2-preview.js';
@@ -175,6 +177,21 @@ function createReadingView(kind: ReadingViewKind, panel: vscode.WebviewPanel, fi
     }
 }
 
+/**
+ * Wait for a render, or until VS Code cancels the request.
+ *
+ * @param render - The render to wait for.
+ * @param token - Cancelled when VS Code no longer needs the editor.
+ */
+async function untilCancelled(render: Promise<void>, token: vscode.CancellationToken): Promise<void> {
+    let cancelled: vscode.Disposable | undefined;
+    await Promise.race([
+        render,
+        new Promise<void>(resolve => { cancelled = token.onCancellationRequested(() => resolve()); }),
+    ]);
+    cancelled?.dispose();
+}
+
 /** Shows the files of one kind in custom editor tabs. */
 export class ReadingViewProvider implements vscode.CustomTextEditorProvider {
     /**
@@ -194,6 +211,12 @@ export class ReadingViewProvider implements vscode.CustomTextEditorProvider {
     async resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel, token: vscode.CancellationToken): Promise<void> {
         if (token.isCancellationRequested) return;
         if (!isLiveSourceUri(document.uri)) {
+            if (this.kind === 'markdown') {
+                const config = this.host.getConfig();
+                this.host.handleOpenEvent(config);
+                await untilCancelled(showRevisionDocument(document, panel, config), token);
+                return;
+            }
             panel.webview.html = noticePage();
             this.track({ rendered: false, kind: this.kind, panel });
             return;
@@ -203,12 +226,7 @@ export class ReadingViewProvider implements vscode.CustomTextEditorProvider {
         if (this.kind === 'markdown' || this.kind === 'puml') this.host.handleOpenEvent(config);
         const view = createReadingView(this.kind, panel, document.uri.fsPath, config, this.host.outputChannel);
         this.track({ rendered: true, kind: this.kind, panel, view });
-        let cancelled: vscode.Disposable | undefined;
-        await Promise.race([
-            view.firstRender,
-            new Promise<void>(resolve => { cancelled = token.onCancellationRequested(() => resolve()); }),
-        ]);
-        cancelled?.dispose();
+        await untilCancelled(view.firstRender, token);
     }
 
     /**

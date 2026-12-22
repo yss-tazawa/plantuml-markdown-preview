@@ -14,6 +14,9 @@
  * link to a file opens it in a new tab of the panel's group, as from a Reading View.
  * An open panel is rendered again only when the settings change or the revision itself
  * moves: a commit moves HEAD, and `git add` changes the index.
+ *
+ * A Reading View of a revision document (the left side of a Git diff) is rendered here too,
+ * in the panel VS Code handed over; its content comes from the document, not from git.
  */
 import * as vscode from 'vscode';
 import path from 'path';
@@ -49,6 +52,8 @@ interface RevisionPanel {
     showsError: boolean;
     filePath: string;
     revision: Revision;
+    /** The document a Reading View shows, or null for a panel opened by the command. VS Code owns the panel of a document. */
+    document: vscode.TextDocument | null;
     /** Content at the revision last read, or null when the file does not exist there. */
     content: string | null;
     /** Pending read after a change in the repository. */
@@ -57,7 +62,7 @@ interface RevisionPanel {
     readSeq: number;
     /** Sequence number of the latest render; an older render that finishes later is dropped. */
     renderSeq: number;
-    /** Watchers of the files git writes when HEAD moves or the index changes. */
+    /** Watchers of the files git writes when HEAD moves or the index changes, or of the changes of the document. */
     watchers: vscode.Disposable[];
 }
 
@@ -146,6 +151,11 @@ async function buildRenderOptions(
     };
 }
 
+/** Content of `entry` now: the text of its document, or the file at its revision. */
+async function readContent(entry: RevisionPanel): Promise<string | null> {
+    return entry.document ? entry.document.getText() : readFileAtRevision(entry.filePath, entry.revision);
+}
+
 /** Banner marking the panel as a fixed snapshot, so it is never mistaken for the file. */
 function revisionBanner(filePath: string, revision: Revision): string {
     const text = vscode.l10n.t(
@@ -212,7 +222,8 @@ async function renderPanel(entry: RevisionPanel, config: Config): Promise<void> 
             }
             // Safe as a plain replace: the template's own <body> precedes any rendered
             // content, and replace() without /g substitutes only that first match.
-            page = html.replace(/<body([^>]*)>/, `<body$1>${revisionBanner(filePath, revision)}`);
+            // A Reading View has no banner: the tab names the revision, and both sides of a diff start at the same height.
+            page = entry.document ? html : html.replace(/<body([^>]*)>/, `<body$1>${revisionBanner(filePath, revision)}`);
         } catch (err) {
             page = errorPage((err as Error).message);
             isErrorPage = true;
@@ -285,7 +296,7 @@ async function reloadPanel(entry: RevisionPanel): Promise<void> {
     // Before the render: a server that stopped retrying starts again, and this render waits for that start.
     if (lastConfig) handleServerEvent(lastConfig, { checkJava: true });
     const mySeq = ++entry.readSeq;
-    const content = await readFileAtRevision(entry.filePath, entry.revision);
+    const content = await readContent(entry);
     if (entry.readSeq !== mySeq || !isOpen(entry) || !lastConfig) return;
     entry.content = content;
     await renderPanel(entry, lastConfig);
@@ -294,7 +305,7 @@ async function reloadPanel(entry: RevisionPanel): Promise<void> {
 /** Read the revision of `entry` again and render it when its content changed. */
 async function refreshPanel(entry: RevisionPanel): Promise<void> {
     const mySeq = ++entry.readSeq;
-    const content = await readFileAtRevision(entry.filePath, entry.revision);
+    const content = await readContent(entry);
     if (entry.readSeq !== mySeq || !isOpen(entry) || !lastConfig) return;
     // git also rewrites the index when it only refreshes file timestamps (`git status`
     // does), so an unchanged content is not rendered again.
@@ -340,6 +351,60 @@ async function watchRepository(entry: RevisionPanel): Promise<void> {
     }
     // Pick up a commit or `git add` made between the first read and the watchers being registered.
     scheduleRefresh(entry);
+}
+
+/**
+ * Register a new panel: it follows the shared zoom and text width, as the preview does, and
+ * its page's messages are handled until the panel closes.
+ *
+ * @param entry - Panel to register.
+ */
+function trackPanel(entry: RevisionPanel): void {
+    const { panel, filePath } = entry;
+    const key = panelKey(filePath, entry.revision);
+    panels.set(key, entry);
+    trackZoomPanel(panel);
+    trackTextWidthPanel(panel, () => filePath);
+    const messages = panel.webview.onDidReceiveMessage((message: PageMessage) => handlePageMessage(entry, message));
+    // Only clear the entry if it still points at this panel, so a disposal can never
+    // evict a newer panel that has since taken the key.
+    panel.onDidDispose(() => {
+        messages.dispose();
+        disposeViewersOf(entry.id);
+        releasePanel(entry);
+        if (panels.get(key) === entry) panels.delete(key);
+    });
+}
+
+/**
+ * Show a Markdown document that is not a file (`git:` and other revisions) in the panel VS Code
+ * handed over for a Reading View, such as the left side of a Git diff.
+ *
+ * @param document - The document of the tab.
+ * @param panel - The panel VS Code handed over; VS Code disposes it.
+ * @param config - Current extension configuration.
+ * @returns Settles when the first render ends.
+ */
+export async function showRevisionDocument(
+    document: vscode.TextDocument, panel: vscode.WebviewPanel, config: Config,
+): Promise<void> {
+    const id = nextPreviewId();
+    const entry: RevisionPanel = {
+        panel, id,
+        enableDiagramViewer: vscode.workspace.getConfiguration('plantumlMarkdownPreview').get<boolean>('enableDiagramViewer', true),
+        showsError: false,
+        filePath: document.uri.fsPath,
+        // The id keeps apart the panels of one document (VS Code can split a custom editor).
+        revision: { ref: `${document.uri.toString()}\n${id}`, label: document.uri.scheme },
+        document, content: document.getText(), refreshTimer: null, readSeq: 0, renderSeq: 0, watchers: [],
+    };
+    trackPanel(entry);
+    // The provider of the document changes its text when the revision moves.
+    entry.watchers.push(vscode.workspace.onDidChangeTextDocument(event => {
+        if (event.document === document) scheduleRefresh(entry);
+    }));
+    lastConfig = config;
+    await renderPanel(entry, config);
 }
 
 /**
@@ -401,22 +466,10 @@ export async function openRevisionPreview(
             panel, id: nextPreviewId(),
             enableDiagramViewer: vscode.workspace.getConfiguration('plantumlMarkdownPreview').get<boolean>('enableDiagramViewer', true),
             showsError: false,
-            filePath, revision, content, refreshTimer: null, readSeq: 0, renderSeq: 0, watchers: [],
+            filePath, revision, document: null, content, refreshTimer: null, readSeq: 0, renderSeq: 0, watchers: [],
         };
-        panels.set(key, created);
         entry = created;
-        // The panel follows the shared zoom and text width, as the preview does.
-        trackZoomPanel(panel);
-        trackTextWidthPanel(panel, () => filePath);
-        const messages = panel.webview.onDidReceiveMessage((message: PageMessage) => handlePageMessage(created, message));
-        // Only clear the entry if it still points at this panel, so a disposal can never
-        // evict a newer panel that has since taken the key.
-        panel.onDidDispose(() => {
-            messages.dispose();
-            disposeViewersOf(created.id);
-            releasePanel(created);
-            if (panels.get(key) === created) panels.delete(key);
-        });
+        trackPanel(created);
         void watchRepository(created);
     }
     // Drop the result of a refresh read still in flight; the scheduled refresh reads the revision again.
@@ -477,7 +530,7 @@ export function getOpenRevisionPreviews(): { title: string; html: string }[] {
 export function disposeRevisionPreviews(): void {
     for (const entry of panels.values()) {
         releasePanel(entry);
-        entry.panel.dispose();
+        if (!entry.document) entry.panel.dispose();
     }
     panels.clear();
     lastConfig = null;

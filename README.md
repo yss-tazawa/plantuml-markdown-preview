@@ -530,7 +530,7 @@ To set it in `settings.json` instead:
 | `*.d2` | `plantumlD2PreviewEditor` |
 
 - **Older VS Code** — before VS Code 1.100, **Switch to Reading View** and **Switch to Source** are not shown, so open Reading View with **Open With...** instead.
-- **Git diffs** — diffs still open as text diffs, even for files set to open in Reading View.
+- **Git diffs** — in VS Code 1.129 or later, diffs open as text diffs, even for files set to open in Reading View. To open the diff of a Markdown file as two Reading Views side by side (before and after the change), add `"workbench.diffEditorAssociations": { "*.md": "plantumlMarkdownPreviewEditor" }` to your settings. Before VS Code 1.129, the diff of a Markdown file set to open in Reading View opens this way without this setting.
 - **Standard buttons** — with `useAsDefaultPreview` on (the default), VS Code's **Open as Preview** button (VS Code 1.119 or later) and `Ctrl+Shift+V` (VS Code 1.100 or later) switch to Reading View; see [Configuration](#configuration).
 - **Links** — click a link to another file to open it in a new tab in the same editor group, without opening the source. A Markdown, PlantUML, Mermaid, or D2 file opens in Reading View (a Markdown file scrolled to the heading after `#`), any other file opens in its own editor, and a folder is shown in the Explorer.
 

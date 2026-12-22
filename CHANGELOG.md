@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- The version of a Markdown file before a change can now be shown in Reading View: with `"workbench.diffEditorAssociations": { "*.md": "plantumlMarkdownPreviewEditor" }` in the settings (VS Code 1.120 or later), a Git diff opens as two Reading Views side by side
+
 ### Fixed
 
 - In the Markdown preview, Reading View and the preview of a Git revision, a link to a file whose name contains `#` or `?` (such as `a#1.md` or `a?1.md`) now opens that file instead of dropping the text after `#` or `?`; a `#` after a file name with an extension (such as `a.md#heading` or `notes.txt#L10`) still opens the file at the heading or lines, and a `#` after a name without an extension (such as `README#usage`) is now part of the file name

@@ -524,7 +524,7 @@ Para configurarlo en `settings.json`:
 | `*.d2` | `plantumlD2PreviewEditor` |
 
 - **VS Code más antiguo** — antes de VS Code 1.100 no se muestran **Cambiar a la vista de lectura** ni **Cambiar al código fuente**, así que abre la vista de lectura con **Abrir con...** en su lugar.
-- **Diferencias de Git** — las diferencias se siguen abriendo como diferencias de texto, incluso para archivos configurados para abrirse en la vista de lectura.
+- **Diferencias de Git** — a partir de VS Code 1.129, las diferencias se abren como diferencias de texto, incluso para archivos configurados para abrirse en la vista de lectura. Para abrir las diferencias de un archivo Markdown como dos vistas de lectura lado a lado (antes y después del cambio), añade `"workbench.diffEditorAssociations": { "*.md": "plantumlMarkdownPreviewEditor" }` a tu configuración. Antes de VS Code 1.129, las diferencias de un archivo Markdown configurado para abrirse en la vista de lectura se abren así sin este ajuste.
 - **Botones estándar** — con `useAsDefaultPreview` activado (el valor predeterminado), el botón **Abrir como vista previa** de VS Code (a partir de VS Code 1.119) y `Ctrl+Shift+V` (a partir de VS Code 1.100) pasan a la vista de lectura; consulta [Configuración](#configuración).
 - **Enlaces** — haz clic en un enlace a otro archivo para abrirlo en una pestaña nueva del mismo grupo de editores, sin abrir el código fuente. Un archivo Markdown, PlantUML, Mermaid o D2 se abre en la vista de lectura (un archivo Markdown, desplazado al encabezado que sigue a `#`), cualquier otro archivo se abre en su propio editor y una carpeta se muestra en el Explorador.
 
