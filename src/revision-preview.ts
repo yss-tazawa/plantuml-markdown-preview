@@ -22,7 +22,8 @@ import * as vscode from 'vscode';
 import path from 'path';
 import fs from 'fs';
 import { renderHtmlAsync } from './exporter.js';
-import { getNonce, escapeHtml, errorPage, resolveLocalImagePaths } from './utils.js';
+import { getNonce, escapeHtml, errorPage, rootFolderOf } from './utils.js';
+import { findImageFiles, foldersOutside, resolveLocalImagePaths } from './local-images.js';
 import { readFileAtRevision, findRepositoryRoot, findGitDirectories, isGitAvailable, type Revision } from './git.js';
 import { RENDER_KEYS, SYNC_MASTER_TIMEOUT_MS, nextPreviewId, changeMarkdownTheme, acceptLinkHref, openLinkAsReadingView } from './preview.js';
 import { getScrollSyncScriptTag } from './scroll-sync.js';
@@ -190,14 +191,10 @@ function releasePanel(entry: RevisionPanel): void {
 async function renderPanel(entry: RevisionPanel, config: Config): Promise<void> {
     const { panel, filePath, revision, content } = entry;
     const mySeq = ++entry.renderSeq;
-    // Settings may have changed since the panel was created.
-    panel.webview.options = {
-        enableScripts: true,
-        localResourceRoots: buildLocalResourceRoots(filePath, config),
-    };
 
     let page: string;
     let isErrorPage = false;
+    let imageFolders: Iterable<string> = [];
     if (content === null) {
         // The revision moved past the file (removed, or unstaged from the index).
         page = errorPage(vscode.l10n.t('{0} does not exist at {1}.', path.basename(filePath), revision.label));
@@ -214,9 +211,11 @@ async function renderPanel(entry: RevisionPanel, config: Config): Promise<void> 
                 // picture beats a broken one. Diagrams — the point of this panel — are
                 // rendered from the revision's own source either way.
                 const webview = panel.webview;
+                const images = await findImageFiles(html, path.dirname(filePath), rootFolderOf(filePath));
+                imageFolders = images.folders;
                 html = resolveLocalImagePaths(
                     html,
-                    path.dirname(filePath),
+                    images.files,
                     (absPath) => webview.asWebviewUri(vscode.Uri.file(absPath)).toString(),
                 );
             }
@@ -233,6 +232,12 @@ async function renderPanel(entry: RevisionPanel, config: Config): Promise<void> 
     // The error page has no script to update the viewers opened from the panel.
     if (isErrorPage) disposeViewersOf(entry.id);
     entry.showsError = isErrorPage;
+    // Settings may have changed since the panel was created.
+    const roots = buildLocalResourceRoots(filePath, config);
+    panel.webview.options = {
+        enableScripts: true,
+        localResourceRoots: [...roots, ...foldersOutside(imageFolders, roots.map(uri => uri.fsPath)).map(folder => vscode.Uri.file(folder))],
+    };
     panel.webview.html = page;
 }
 

@@ -44,7 +44,7 @@
 - **图表就在文档中** — PlantUML、Mermaid 和 D2 图表内联显示在 Markdown 预览中，而不是另开一个面板。
 - **放心打开** — Markdown 中的脚本永远不会在预览和 HTML/PDF 导出中运行。
 - **大小由你掌控** — 可分别设置 PlantUML、Mermaid 和 D2 图表的显示缩放。
-- **单文件 HTML 导出** — 文档和图表保存在同一个 HTML 文件中，布局宽度和对齐方式由你选择。
+- **单文件 HTML 导出** — 文档、图表和本地图片保存在同一个 HTML 文件中，布局宽度和对齐方式由你选择。
 - **一键 PDF 导出** — 通过 Chrome、Edge 或 Chromium 打印，图表会缩放以适合页面。
 - **双向滚动同步** — 滚动编辑器或预览，另一侧会随之滚动。
 - **轻松导航** — 直接在预览中跳到顶部或末尾，或打开目录侧边栏。
@@ -505,7 +505,7 @@ PlantUML 已内置（LGPL，v1.2026.10）— 无需下载。唯一的要求是 J
 
 预览有自己的主题，默认为白色背景（GitHub Light）。如果想与当前 VS Code 颜色主题一致，请选择 `follow-vscode`。
 
-在预览中点击指向其他文件的链接，会在源文件所在的编辑器组中以新标签页打开该文件。Markdown、PlantUML、Mermaid、D2 文件以文本编辑器打开，如果是 Markdown 文件，预览也会切换到该文件；如果链接带有 `#` 后的部分，会滚动到该标题。其他文件在各自的编辑器中打开，并选中 `#L10` 或 `#L10-L20` 指定的行。文件夹会显示在资源管理器中。以 `/` 开头的链接从工作区文件夹解析。
+在预览中点击指向其他文件的链接，会在源文件所在的编辑器组中以新标签页打开该文件。Markdown、PlantUML、Mermaid、D2 文件以文本编辑器打开，如果是 Markdown 文件，预览也会切换到该文件；如果链接带有 `#` 后的部分，会滚动到该标题。其他文件在各自的编辑器中打开，并选中 `#L10` 或 `#L10-L20` 指定的行。文件夹会显示在资源管理器中。以 `/` 开头的链接和图片从工作区文件夹解析；在 macOS 上，如果那里没有，则从磁盘根目录查找。完整路径请写成 `file:///` URI（例如 `file:///Users/me/Pictures/cat.png`）。
 
 ### 阅读视图
 
@@ -840,7 +840,7 @@ PlantUML、Mermaid 和 D2 的上下文感知关键字建议。适用于独立文
 | `plantumlJarPath` | `""` | `plantuml.jar` 路径。留空使用内置 jar（LGPL）。（Fast 和 Secure 模式） |
 | `dotPath` | `"dot"` | Graphviz `dot` 可执行文件路径（Fast 和 Secure 模式） |
 | `plantumlIncludePath` | `""` | PlantUML `!include` 指令的基础目录。此目录之外的文件，一般无法通过绝对路径读取。留空使用工作区根目录。Easy 模式不可用。 |
-| `allowLocalImages` | `"mode-default"` | 在预览中解析相对图片路径（例如 `![](./image.png)`）。`"mode-default"` 使用模式预设（Fast: 开，Secure: 关，Easy: 开）。设为 `"on"` / `"off"` 可覆盖。 |
+| `allowLocalImages` | `"mode-default"` | 在预览中显示本地图片：相对路径（例如 `![](./image.png)`）、以 `/` 开头的路径或 `file:///` URI。`"mode-default"` 使用模式预设（Fast: 开，Secure: 关，Easy: 开）。设为 `"on"` / `"off"` 可覆盖。 |
 | `allowHttpImages` | `false` | 允许在预览中通过 HTTP（未加密）加载图片。适用于内网或本地开发服务器。 |
 | `previewTheme` | `"github-light"` | 预览主题（参见[主题](#主题)） |
 | `previewZoom` | `100` | Markdown 预览、阅读视图和 Git 版本预览的缩放（%），所有预览共用。50 到 200，以 5 为步长。也可以通过 `Ctrl`+鼠标滚轮（Mac 为 `Cmd`+鼠标滚轮）或状态栏更改。不影响 HTML 或 PDF 导出。 |
@@ -858,6 +858,7 @@ PlantUML、Mermaid 和 D2 的上下文感知关键字建议。适用于独立文
 | `htmlMaxWidth` | `"960px"` | 导出 HTML 正文的最大宽度。可选：`"640px"` – `"1440px"`，或 `"none"` 表示不限制。 |
 | `htmlAlignment` | `"center"` | HTML 正文的对齐方式。`"center"`（默认）或 `"left"`。 |
 | `htmlTableWrap` | `"words"` | HTML 导出中表格单元格的折行方式。`"words"`（默认）在空格处折行，日文、中文和韩文不在词中间折行，较宽的表格可横向滚动。`"characters"` 让这些语言也可在字与字之间折行，使较宽的表格收入正文宽度。`"none"` 只在 `<br>` 处换行，较宽的表格向右扩展到窗口宽度。全宽导出始终使用 `"characters"`。 |
+| `htmlImages` | `"embed"` | HTML 导出中本地图片的处理方式。`"embed"`（默认）将图片嵌入 HTML 文件中。`"copy"` 将图片复制到 HTML 所在文件夹中的 `<HTML 文件名>_images` 文件夹，该文件夹在每次导出时都会被替换。`"keep"` 保持路径不变。PDF 导出始终嵌入图片。 |
 | `tableVerticalAlign` | `"middle"` | 表格单元格中文字的垂直对齐方式：`"top"`、`"middle"`（默认，与 GitHub 相同）或 `"bottom"`。适用于 Markdown 预览、阅读视图以及 HTML 和 PDF 导出，Markdown 表格和 HTML 表格都适用。指定了 `valign` 属性的行和单元格保持其自身的对齐方式。也可以通过 Markdown 预览、阅读视图和 Git 版本预览的右键菜单以及命令面板在 `"top"` 和 `"middle"` 之间切换：为 `"middle"` 时显示 **表格单元格顶端对齐**，为 `"top"` 或 `"bottom"` 时显示 **表格单元格垂直居中**。 |
 | `pdfScale` | `100` | PDF 导出缩放比例（%）。均匀缩放文本和图表。范围: 10–200。 |
 | `pdfPaperSize` | `"A4"` | PDF 导出的纸张大小，纵向和横向均适用：`"A4"`（210 × 297 mm）、`"Letter"`（8.5 × 11 in）、`"Legal"`（8.5 × 14 in）、`"A3"`（297 × 420 mm）或 `"A5"`（148 × 210 mm）。 |
@@ -876,7 +877,7 @@ PlantUML、Mermaid 和 D2 的上下文感知关键字建议。适用于独立文
 | `retainPreviewContext` | `true` | 标签页隐藏时保留预览内容。防止切换标签页时重新渲染，但会占用更多内存。要应用更改，请关闭并重新打开预览。对于阅读视图，请重新启动 VS Code 或重新加载窗口。 |
 | `useAsDefaultPreview` | `true` | 使用本扩展代替 VS Code 内置的 Markdown 预览：VS Code 标准的预览按钮、右键菜单项和快捷键会改为打开本扩展。`Ctrl+K V`（Mac 为 `Cmd`）在编辑器旁打开预览；`Ctrl+Shift+V` 在同一标签页中切换源代码和[阅读视图](#阅读视图)，PlantUML、Mermaid 和 D2 文件也一样。在 VS Code 1.119 之前只替换快捷键，在 1.100 之前两者都会在编辑器旁打开预览。如果同时安装了 Markdown Preview Enhanced，本扩展的快捷键生效。如果想保留 VS Code 自带的预览按钮和快捷键，或想使用 Markdown Preview Enhanced 的快捷键，请将其关闭。 |
 
-`allowLocalImages` 和 `allowHttpImages` 仅适用于预览；HTML 导出始终保留原始图片路径。
+`allowLocalImages` 和 `allowHttpImages` 仅适用于预览；HTML 导出中本地图片的处理方式由 `htmlImages` 决定。
 
 <details>
 <summary><strong>预览主题选项</strong></summary>

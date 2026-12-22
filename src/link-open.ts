@@ -38,12 +38,27 @@ export type LinkClickAction = 'inPage' | 'open' | 'block' | 'default';
  * @param value - Text to decode.
  * @returns The decoded text, or the text itself.
  */
-function decodeOrKeep(value: string): string {
+export function decodeOrKeep(value: string): string {
     try {
         return decodeURIComponent(value);
     } catch {
         return value;
     }
+}
+
+/**
+ * Read a link or an image path that starts with `/` (on Windows, also with one `\`), which is
+ * taken from the workspace folder.
+ *
+ * @param href - The path as written, percent-encoded or not.
+ * @param p - Path functions of the platform.
+ * @returns The decoded path, or null for any other path, `//host/…` and `\\host\…` included.
+ */
+export function rootedPath(href: string, p: PlatformPath): string | null {
+    if (href.startsWith('//')) return null;
+    const decoded = decodeOrKeep(href);
+    if (decoded.startsWith('\\\\') || decoded.startsWith('//')) return null;
+    return decoded.startsWith('/') || (p.sep === '\\' && decoded.startsWith('\\')) ? decoded : null;
 }
 
 /**
@@ -117,9 +132,11 @@ function hasExtension(name: string): boolean {
  *   a `file:` URI naming another host).
  */
 export function resolveLinkHref(href: string, sourcePath: string, workspaceFolder: string | undefined, env: LinkPathEnv): ResolvedLink | null {
-    const resolve = /^file:/i.test(href)
-        ? (value: string) => resolveFileUri(value, env)
-        : (value: string) => resolveLocalPath(value, sourcePath, workspaceFolder, env);
+    const resolve = (value: string): ResolvedLink | null => {
+        if (!/^file:/i.test(href)) return resolveLocalPath(value, sourcePath, workspaceFolder, env);
+        const filePath = resolveFileUri(value, env.path);
+        return filePath === null ? null : { kind: 'path', path: filePath };
+    };
     const whole = resolve(href);
     if (whole?.kind !== 'path') return whole;
     const separator = env.path.sep === '\\' ? /[\\/]/ : /\//;
@@ -151,10 +168,9 @@ function resolveLocalPath(href: string, sourcePath: string, workspaceFolder: str
     if (href.startsWith('//')) return null;
     const decoded = decodeOrKeep(href);
     if (decoded.startsWith('\\\\') || decoded.startsWith('//')) return null;
-    const windows = p.sep === '\\';
     if (decoded === '') return { kind: 'path', path: sourcePath };
     if (/^[a-zA-Z]:[\\/]/.test(decoded)) return { kind: 'path', path: p.normalize(decoded) };
-    if (decoded.startsWith('/') || (windows && decoded.startsWith('\\'))) {
+    if (rootedPath(href, p) !== null) {
         if (workspaceFolder === undefined) return { kind: 'noWorkspace' };
         return { kind: 'path', path: p.join(workspaceFolder, decoded) };
     }
@@ -178,11 +194,10 @@ function pathStart(href: string): number {
  * Resolve a `file:` URI to a path on disk, keeping `?` and `#` in the name.
  *
  * @param href - The `file:` URI.
- * @param env - Path functions of the platform.
- * @returns Where the URI points, or null for one naming another host.
+ * @param p - Path functions of the platform.
+ * @returns The path, or null for a URI naming another host.
  */
-function resolveFileUri(href: string, env: LinkPathEnv): ResolvedLink | null {
-    const p = env.path;
+export function resolveFileUri(href: string, p: PlatformPath): string | null {
     const start = pathStart(href);
     const host = href.slice('file://'.length, start);
     if (host !== '' && host.toLowerCase() !== 'localhost') return null;
@@ -196,7 +211,7 @@ function resolveFileUri(href: string, env: LinkPathEnv): ResolvedLink | null {
     const filePath = p.normalize(decoded);
     // On Windows, `/\host/share` and `\/host/share` normalize to `\\host\share`.
     if (p.sep === '\\' && filePath.startsWith('\\\\')) return null;
-    return { kind: 'path', path: filePath };
+    return filePath;
 }
 
 /**

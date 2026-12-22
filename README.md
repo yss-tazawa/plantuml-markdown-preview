@@ -44,7 +44,7 @@ See [Rendering Modes](#rendering-modes) for details and [Quick Start](#quick-sta
 - **Diagrams right in your document** — PlantUML, Mermaid, and D2 diagrams appear inline in your Markdown preview, not in a separate panel.
 - **Safe to open** — scripts in your Markdown never run in the preview or in HTML/PDF export.
 - **Sizes you control** — set the display scale of PlantUML, Mermaid, and D2 diagrams independently.
-- **Single-file HTML export** — your document and diagrams in one HTML file, with the layout width and alignment you choose.
+- **Single-file HTML export** — your document, diagrams, and local images in one HTML file, with the layout width and alignment you choose.
 - **One-click PDF export** — print through Chrome, Edge, or Chromium, with diagrams scaled to fit the page.
 - **Two-way scroll sync** — scroll the editor or the preview, and the other follows.
 - **Easy navigation** — jump to the top or bottom, or open a table of contents sidebar, right from the preview.
@@ -498,7 +498,7 @@ You rarely need to set these paths. By default the extension looks for Java unde
 
 The preview has its own themes and starts with a white background (GitHub Light). Choose `follow-vscode` to match your current VS Code color theme instead.
 
-Click a link to another file in the preview to open it in a new tab in the editor group of the source. A Markdown, PlantUML, Mermaid, or D2 file opens in the text editor; for a Markdown file the preview switches to it, scrolled to the heading after `#` if the link has one. Any other file opens in its own editor, with the lines of `#L10` or `#L10-L20` selected. A folder is shown in the Explorer. A link starting with `/` is taken from the workspace folder.
+Click a link to another file in the preview to open it in a new tab in the editor group of the source. A Markdown, PlantUML, Mermaid, or D2 file opens in the text editor; for a Markdown file the preview switches to it, scrolled to the heading after `#` if the link has one. Any other file opens in its own editor, with the lines of `#L10` or `#L10-L20` selected. A folder is shown in the Explorer. A link or an image starting with `/` is taken from the workspace folder; on macOS, one that is not there is looked up from the root of the disk. Write a full path as a `file:///` URI (such as `file:///Users/me/Pictures/cat.png`).
 
 ### Reading View
 
@@ -833,7 +833,7 @@ All settings use the `plantumlMarkdownPreview.` prefix.
 | `plantumlJarPath` | `""` | Path to `plantuml.jar`. Leave empty to use the bundled jar (LGPL). (Fast and Secure modes) |
 | `dotPath` | `"dot"` | Path to Graphviz `dot` executable (Fast and Secure modes) |
 | `plantumlIncludePath` | `""` | Base directory for PlantUML `!include` directives. Files outside this directory generally cannot be read by an absolute path. Leave empty to use the workspace root. Not available in Easy mode. |
-| `allowLocalImages` | `"mode-default"` | Resolve relative image paths (e.g. `![](./image.png)`) in the preview. `"mode-default"` uses the mode preset (Fast: on, Secure: off, Easy: on). `"on"` / `"off"` to override. |
+| `allowLocalImages` | `"mode-default"` | Show local images in the preview: a relative path (e.g. `![](./image.png)`), a path starting with `/`, or a `file:///` URI. `"mode-default"` uses the mode preset (Fast: on, Secure: off, Easy: on). `"on"` / `"off"` to override. |
 | `allowHttpImages` | `false` | Allow loading images over HTTP (unencrypted) in the preview. Useful for intranet or local development servers. |
 | `previewTheme` | `"github-light"` | Preview theme (see [Themes](#themes)) |
 | `previewZoom` | `100` | Zoom (%) of the Markdown preview, Reading View, and Git revision preview, one level for all of them. 50 to 200 in steps of 5. Can also be changed with `Ctrl`+mouse wheel (`Cmd`+mouse wheel on Mac) or from the status bar. Does not affect HTML or PDF export. |
@@ -851,6 +851,7 @@ All settings use the `plantumlMarkdownPreview.` prefix.
 | `htmlMaxWidth` | `"960px"` | Maximum width of the exported HTML body. Options: `"640px"` – `"1440px"`, or `"none"` for no limit. |
 | `htmlAlignment` | `"center"` | HTML body alignment. `"center"` (default) or `"left"`. |
 | `htmlTableWrap` | `"words"` | How table cells wrap in HTML export. `"words"` (default) wraps at spaces and keeps Japanese, Chinese and Korean words whole, so wide tables scroll sideways. `"characters"` also breaks those languages between characters, so wide tables fit the body width. `"none"` breaks lines only at `<br>`, and wide tables extend to the right up to the window width. Full export always uses `"characters"`. |
+| `htmlImages` | `"embed"` | What HTML export does with local images. `"embed"` (default) embeds them in the HTML file. `"copy"` copies them to a `<HTML name>_images` folder next to the HTML; the folder is replaced on every export. `"keep"` leaves the paths as written. PDF export always embeds them. |
 | `tableVerticalAlign` | `"middle"` | Vertical alignment of text in table cells: `"top"`, `"middle"` (default, as on GitHub), or `"bottom"`. Applies to the Markdown preview, Reading View, and HTML and PDF export, to Markdown tables and raw HTML tables alike. Rows and cells with a `valign` attribute keep their own alignment. The right-click menus of the Markdown preview, Reading View, and Git revision preview and the Command Palette also switch it between `"top"` and `"middle"`: **Align Table Cells to Top** is shown while it is `"middle"`, and **Align Table Cells to Middle** while it is `"top"` or `"bottom"`. |
 | `pdfScale` | `100` | PDF export scale (%). Scales text and diagrams uniformly. Range: 10–200. |
 | `pdfPaperSize` | `"A4"` | Paper size for PDF export, in both portrait and landscape: `"A4"` (210 × 297 mm), `"Letter"` (8.5 × 11 in), `"Legal"` (8.5 × 14 in), `"A3"` (297 × 420 mm), or `"A5"` (148 × 210 mm). |
@@ -869,7 +870,7 @@ All settings use the `plantumlMarkdownPreview.` prefix.
 | `retainPreviewContext` | `true` | Retain preview content when the tab is hidden. Prevents re-rendering on tab switch but uses more memory. To apply a change, close and reopen the preview. For Reading View, restart VS Code or reload the window. |
 | `useAsDefaultPreview` | `true` | Use this extension in place of VS Code's built-in Markdown preview: VS Code's standard preview buttons, context menu items, and shortcuts open this extension instead. `Ctrl+K V` (`Cmd` on Mac) opens the preview to the side; `Ctrl+Shift+V` switches between the source and [Reading View](#reading-view) in the same tab, also for PlantUML, Mermaid, and D2 files. Before VS Code 1.119 only the shortcuts are replaced, and before 1.100 both open the preview to the side. If Markdown Preview Enhanced is also installed, this extension's shortcuts take effect. Turn it off to keep VS Code's own preview buttons and shortcuts, or to use Markdown Preview Enhanced's shortcuts. |
 
-`allowLocalImages` and `allowHttpImages` apply only to the preview; HTML export always keeps your original image paths.
+`allowLocalImages` and `allowHttpImages` apply only to the preview; `htmlImages` sets what HTML export does with local images.
 
 <details>
 <summary><strong>Preview theme options</strong></summary>

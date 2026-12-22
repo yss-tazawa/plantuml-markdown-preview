@@ -4,6 +4,8 @@
   "Java path \"{0}\" does not exist. Check the plantumlMarkdownPreview.javaPath setting.": "La ruta de Java \"{0}\" no existe. Verifica la configuración plantumlMarkdownPreview.javaPath.",
   "Open Settings": "Abrir configuración",
   "Export failed: {0}": "Error al exportar: {0}",
+  "The \"{0}\" folder next to the document contains files this document uses, so nothing was exported. Set \"plantumlMarkdownPreview.htmlImages\" to \"embed\" or \"keep\".": "La carpeta \"{0}\" junto al documento contiene archivos que usa este documento, así que no se exportó nada. Cambia \"plantumlMarkdownPreview.htmlImages\" a \"embed\" o \"keep\".",
+  "A file named \"{0}\" is next to the document, so nothing was exported. Rename the file or move it to another folder.": "Hay un archivo llamado \"{0}\" junto al documento, así que no se exportó nada. Cambia el nombre del archivo o muévelo a otra carpeta.",
   "HTML exported: {0}": "HTML exportado: {0}",
   "Open in Browser": "Abrir en el navegador",
   "PlantUML jar is not configured.": "PlantUML jar no está configurado.",

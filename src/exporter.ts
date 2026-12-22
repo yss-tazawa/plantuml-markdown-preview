@@ -27,14 +27,15 @@ import * as vscode from 'vscode';
 import { renderAllLocal } from './plantuml.js';
 import { renderAllServer, MAX_LOCAL_SERVER_CONCURRENCY } from './plantuml-server.js';
 import { getLocalServerUrl, waitForLocalServer, ensureLocalServerStarted, localServerUnavailableMessage, handleServerEvent } from './local-server.js';
-import { escapeHtml, extractPlantUmlBlocks, extractD2Blocks, errorHtml } from './utils.js';
+import { escapeHtml, extractPlantUmlBlocks, extractD2Blocks, errorHtml, rootFolderOf } from './utils.js';
+import { copyImages, embedImages } from './export-images.js';
 import { renderAllD2 } from './d2-renderer.js';
 import { findBrowser } from './browser-finder.js';
 import { exportOutputPath, fileNameWithoutExtension } from './markdown-files.js';
 import { DEFAULT_PREVIEW_FONT_SIZE, MERMAID_THEME_SET, type Config, type PdfPaperSize, type PreviewTextWidth, type TableVerticalAlign, type TableWrap } from './config.js';
 import katexPlugin, { type MarkdownKatexOptions } from '@vscode/markdown-it-katex';
 import taskLists from 'markdown-it-task-lists';
-import { strikethroughPlugin, autolinkPlugin, listLooseClassPlugin, footnotePlugin, alertPlugin, tableScrollFramePlugin, frontMatterPlugin } from './markdown-rules.js';
+import { strikethroughPlugin, autolinkPlugin, fileLinkPlugin, listLooseClassPlugin, footnotePlugin, alertPlugin, tableScrollFramePlugin, frontMatterPlugin } from './markdown-rules.js';
 import { TABLE_SCROLL_FRAME_CLASS, TABLE_SCROLL_SCRIPT } from './table-scroll-script.js';
 import { loadingOverlayHtml } from './loading-overlay.js';
 import { PREVIEW_ZOOM_VAR, TEXT_COLUMN_SCRIPT_ID, textColumnInitScript } from './text-column.js';
@@ -324,6 +325,7 @@ function getOrCreateMd(config: Config, withSourceMap?: boolean): MarkdownIt {
     const md = new MarkdownIt(MD_OPTIONS);
     // GitHub-style autolinks, `~`/`~~` strikethrough, footnotes and loose-list class (see markdown-rules.ts).
     md.use(autolinkPlugin);
+    md.use(fileLinkPlugin);
     md.use(strikethroughPlugin);
     // GFM task lists as read-only checkboxes: enabled: false keeps the `disabled` attribute,
     // since the preview never edits the document.
@@ -542,10 +544,31 @@ function requireOutputPath(mdFilePath: string, extension: string): string {
 }
 
 /**
+ * Give the local images of an exported page the handling the settings ask for.
+ *
+ * @param html - Rendered HTML string.
+ * @param config - Extension settings.
+ * @param mdFilePath - Absolute path to the Markdown file.
+ * @param outputPath - Absolute path of the exported HTML.
+ * @returns The HTML with the images embedded, copied or left as they are.
+ * @throws {@link ImagesFolderInUseError} when the images folder to replace holds files the document uses.
+ * @throws {@link ImagesFolderNameTakenError} when a file has the name of the images folder.
+ */
+async function exportHtmlImages(html: string, config: Config, mdFilePath: string, outputPath: string): Promise<string> {
+    if (config.htmlImages === 'keep') return html;
+    const baseDirPath = path.dirname(mdFilePath);
+    const workspaceFolder = rootFolderOf(mdFilePath);
+    return config.htmlImages === 'copy'
+        ? copyImages(html, baseDirPath, workspaceFolder, outputPath)
+        : embedImages(html, baseDirPath, workspaceFolder);
+}
+
+/**
  * Export a Markdown file to a standalone HTML file with PlantUML SVG inline embedding.
  *
  * Reads the Markdown file asynchronously, renders it to HTML (without source map or scripts),
- * and writes the result to the same directory with a .html extension.
+ * and writes the result to the same directory with a .html extension. Local images are embedded,
+ * copied to a folder next to the file or left as they are, as the `htmlImages` setting says.
  *
  * @param mdFilePath - Absolute path to the Markdown file.
  * @param config - PlantUML and theme configuration.
@@ -576,7 +599,9 @@ export async function exportToHtml(mdFilePath: string, config: Config, signal?: 
     const exportConfig = { ...config, previewTheme: resolveExportTheme(config.previewTheme) };
     const fullHtml = await renderHtmlAsync(source, fileNameWithoutExtension(mdFilePath), exportConfig, exportOptions, signal);
     if (signal?.aborted || !fullHtml) throw new Error('Aborted');
-    await fs.promises.writeFile(outputPath, fullHtml, 'utf8');
+    const exportedHtml = await exportHtmlImages(fullHtml, config, mdFilePath, outputPath);
+    if (signal?.aborted) throw new Error('Aborted');
+    await fs.promises.writeFile(outputPath, exportedHtml, 'utf8');
     return outputPath;
 }
 
@@ -866,7 +891,8 @@ export async function pdfExportOptions(config: Config): Promise<RenderOptions> {
  *
  * Launches Chrome/Edge/Chromium in headless mode with a remote debugging port,
  * connects via CDP, navigates to the HTML, and calls Page.printToPDF with
- * a scale parameter so text and diagrams shrink uniformly.
+ * a scale parameter so text and diagrams shrink uniformly. Local images are embedded whatever the
+ * `htmlImages` setting says: the printed page is a temporary file, so a relative path finds nothing.
  *
  * @param mdFilePath - Absolute path to the Markdown file.
  * @param config - PlantUML and theme configuration.
@@ -891,9 +917,11 @@ export async function exportToPdf(mdFilePath: string, config: Config, signal?: A
     const fullHtml = await renderHtmlAsync(source, fileNameWithoutExtension(mdFilePath), exportConfig, exportOptions, signal);
     if (signal?.aborted || !fullHtml) throw new Error('Aborted');
 
+    const embeddedHtml = await embedImages(fullHtml, path.dirname(mdFilePath), rootFolderOf(mdFilePath));
+    if (signal?.aborted) throw new Error('Aborted');
     const isLandscape = landscape ?? false;
     const pageCss = pdfPageCss(config.pdfPaperSize, isLandscape, getThemeBgColor(exportConfig.previewTheme));
-    const printHtml = fullHtml.replace('</head>', `<style>${pageCss}${PDF_PRINT_CSS}</style>\n</head>`);
+    const printHtml = embeddedHtml.replace('</head>', `<style>${pageCss}${PDF_PRINT_CSS}</style>\n</head>`);
 
     const tmpHtml = path.join(os.tmpdir(), `plantuml-md-preview-${Date.now()}.html`);
 

@@ -44,7 +44,7 @@ Consulta [Modos de renderizado](#modos-de-renderizado) para más detalles e [Ini
 - **Diagramas dentro de tu documento** — los diagramas PlantUML, Mermaid y D2 aparecen integrados en tu vista previa de Markdown, no en un panel separado.
 - **Seguro al abrir** — los scripts de tu Markdown nunca se ejecutan, ni en la vista previa ni en la exportación a HTML/PDF.
 - **Tamaños a tu medida** — ajusta la escala de visualización de los diagramas PlantUML, Mermaid y D2 de forma independiente.
-- **Exportación HTML en un solo archivo** — tu documento y tus diagramas en un único archivo HTML, con el ancho y la alineación que elijas.
+- **Exportación HTML en un solo archivo** — tu documento, tus diagramas y tus imágenes locales en un único archivo HTML, con el ancho y la alineación que elijas.
 - **Exportación a PDF con un clic** — imprime a través de Chrome, Edge o Chromium, con los diagramas escalados para ajustarse a la página.
 - **Desplazamiento sincronizado en ambos sentidos** — desplázate por el editor o por la vista previa, y el otro te sigue.
 - **Navegación sencilla** — salta al inicio o al final, o abre una barra lateral con la tabla de contenidos, directamente desde la vista previa.
@@ -492,7 +492,7 @@ Rara vez necesitarás configurar estas rutas. De forma predeterminada, la extens
 
 La vista previa tiene sus propios temas y empieza con un fondo blanco (GitHub Light). Elige `follow-vscode` para que coincida con el tema de color actual de VS Code.
 
-Haz clic en un enlace a otro archivo en la vista previa para abrirlo en una pestaña nueva del grupo de editores del código fuente. Un archivo Markdown, PlantUML, Mermaid o D2 se abre en el editor de texto; con un archivo Markdown, la vista previa cambia a él, desplazada al encabezado que sigue a `#` si el enlace lo tiene. Cualquier otro archivo se abre en su propio editor, con las líneas de `#L10` o `#L10-L20` seleccionadas. Una carpeta se muestra en el Explorador. Un enlace que empieza por `/` se toma desde la carpeta del espacio de trabajo.
+Haz clic en un enlace a otro archivo en la vista previa para abrirlo en una pestaña nueva del grupo de editores del código fuente. Un archivo Markdown, PlantUML, Mermaid o D2 se abre en el editor de texto; con un archivo Markdown, la vista previa cambia a él, desplazada al encabezado que sigue a `#` si el enlace lo tiene. Cualquier otro archivo se abre en su propio editor, con las líneas de `#L10` o `#L10-L20` seleccionadas. Una carpeta se muestra en el Explorador. Un enlace o una imagen que empieza por `/` se toma desde la carpeta del espacio de trabajo; en macOS, si no está ahí, se busca desde la raíz del disco. Una ruta completa se escribe como URI `file:///` (por ejemplo, `file:///Users/me/Pictures/cat.png`).
 
 ### Vista de lectura
 
@@ -825,7 +825,7 @@ Todos los ajustes usan el prefijo `plantumlMarkdownPreview.`.
 | `plantumlJarPath` | `""` | Ruta al archivo `plantuml.jar`. Déjalo vacío para usar el jar incluido (LGPL). (Modos Fast y Secure). |
 | `dotPath` | `"dot"` | Ruta al ejecutable `dot` de Graphviz (Modos Fast y Secure). |
 | `plantumlIncludePath` | `""` | Directorio base para las directivas `!include` de PlantUML. Los archivos fuera de este directorio, en general, no se pueden leer por ruta absoluta. Déjalo vacío para usar la raíz del espacio de trabajo. No disponible en el modo Easy. |
-| `allowLocalImages` | `"mode-default"` | Resuelve rutas de imágenes relativas (ej. `![](./image.png)`) en la vista previa. `"mode-default"` usa el preajuste del modo (Fast: activado, Secure: desactivado, Easy: activado). `"on"` / `"off"` para anular. |
+| `allowLocalImages` | `"mode-default"` | Muestra las imágenes locales en la vista previa: una ruta relativa (ej. `![](./image.png)`), una ruta que empieza por `/` o un URI `file:///`. `"mode-default"` usa el preajuste del modo (Fast: activado, Secure: desactivado, Easy: activado). `"on"` / `"off"` para anular. |
 | `allowHttpImages` | `false` | Permite cargar imágenes por HTTP (no cifrado) en la vista previa. Útil para intranets o servidores de desarrollo locales. |
 | `previewTheme` | `"github-light"` | Tema de vista previa (ver [Temas](#temas)). |
 | `previewZoom` | `100` | Zoom (%) de la vista previa de Markdown, de la vista de lectura y de la vista previa de revisiones de Git, un único nivel para todas. De 50 a 200 en pasos de 5. También se puede cambiar con `Ctrl`+rueda del ratón (`Cmd`+rueda del ratón en Mac) o desde la barra de estado. No afecta a la exportación HTML ni PDF. |
@@ -843,6 +843,7 @@ Todos los ajustes usan el prefijo `plantumlMarkdownPreview.`.
 | `htmlMaxWidth` | `"960px"` | Ancho máximo del cuerpo del HTML exportado. Opciones: `"640px"` – `"1440px"`, o `"none"` para sin límite. |
 | `htmlAlignment` | `"center"` | Alineación del cuerpo del HTML. `"center"` (predeterminado) o `"left"`. |
 | `htmlTableWrap` | `"words"` | Cómo se dividen las celdas de las tablas en el HTML exportado. `"words"` (predeterminado) divide en los espacios sin partir las palabras en japonés, chino y coreano, así que las tablas anchas se desplazan horizontalmente. `"characters"` divide también esos idiomas entre caracteres, así que las tablas anchas caben en el ancho del cuerpo. `"none"` divide las líneas solo en `<br>`, y las tablas anchas se extienden a la derecha hasta el ancho de la ventana. La exportación a ancho completo siempre usa `"characters"`. |
+| `htmlImages` | `"embed"` | Qué hace la exportación HTML con las imágenes locales. `"embed"` (predeterminado) las incrusta en el archivo HTML. `"copy"` las copia en una carpeta `<nombre del HTML>_images` junto al HTML; la carpeta se reemplaza en cada exportación. `"keep"` deja las rutas como están escritas. La exportación a PDF siempre las incrusta. |
 | `tableVerticalAlign` | `"middle"` | Alineación vertical del texto en las celdas de las tablas: `"top"`, `"middle"` (predeterminado, como en GitHub) o `"bottom"`. Se aplica a la vista previa de Markdown, la vista de lectura y la exportación a HTML y PDF, tanto a las tablas Markdown como a las tablas HTML. Las filas y celdas con un atributo `valign` mantienen su propia alineación. Los menús contextuales de la vista previa de Markdown, la vista de lectura y la vista previa de revisiones de Git, y la Paleta de comandos, también la cambian entre `"top"` y `"middle"`: muestran **Alinear celdas de tablas arriba** mientras es `"middle"` y **Alinear celdas de tablas en el medio** mientras es `"top"` o `"bottom"`. |
 | `pdfScale` | `100` | Escala (%) para exportación PDF. Escala texto y diagramas uniformemente. Rango: 10–200. |
 | `pdfPaperSize` | `"A4"` | Tamaño de papel para exportación PDF, tanto en vertical como en horizontal: `"A4"` (210 × 297 mm), `"Letter"` (8.5 × 11 in), `"Legal"` (8.5 × 14 in), `"A3"` (297 × 420 mm) o `"A5"` (148 × 210 mm). |
@@ -861,7 +862,7 @@ Todos los ajustes usan el prefijo `plantumlMarkdownPreview.`.
 | `retainPreviewContext` | `true` | Mantiene el contenido de la vista previa cuando la pestaña está oculta. Evita el re-renderizado al cambiar de pestaña, pero usa más memoria. Para aplicar un cambio, cierra y vuelve a abrir la vista previa. Para la vista de lectura, reinicia VS Code o recarga la ventana. |
 | `useAsDefaultPreview` | `true` | Usa esta extensión en lugar de la vista previa de Markdown integrada de VS Code: los botones, los elementos del menú contextual y los atajos estándar de vista previa de VS Code abren esta extensión. `Ctrl+K V` (`Cmd` en Mac) abre la vista previa junto al editor; `Ctrl+Shift+V` alterna entre el código fuente y la [Vista de lectura](#vista-de-lectura) en la misma pestaña, también para archivos PlantUML, Mermaid y D2. Antes de VS Code 1.119 solo se reemplazan los atajos, y antes de la 1.100 ambos abren la vista previa junto al editor. Si Markdown Preview Enhanced también está instalada, tienen efecto los atajos de esta extensión. Desactívalo para conservar los botones y atajos de la vista previa propia de VS Code, o para usar los atajos de Markdown Preview Enhanced. |
 
-`allowLocalImages` y `allowHttpImages` solo se aplican a la vista previa; la exportación HTML siempre conserva tus rutas de imagen originales.
+`allowLocalImages` y `allowHttpImages` solo se aplican a la vista previa; `htmlImages` determina qué hace la exportación HTML con las imágenes locales.
 
 <details>
 <summary><strong>Opciones de temas de vista previa</strong></summary>

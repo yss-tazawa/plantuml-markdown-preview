@@ -4,6 +4,7 @@
  * - strikethroughPlugin: `~text~` and `~~text~~` strikethrough with cmark-gfm pairing.
  * - autolinkPlugin: GFM autolinks (`http://`, `https://`, `www.`, e-mail, `mailto:` and `xmpp:`)
  *   with cmark-gfm's rules, in place of markdown-it's linkify.
+ * - fileLinkPlugin: allows `file:` destinations, which markdown-it rejects, in links and images.
  * - listLooseClassPlugin: adds the `list-loose` class to lists whose items are separated
  *   by blank lines (loose lists); render time only, the token stream is unchanged.
  * - footnotePlugin: GFM footnotes (`[^label]` / `[^label]: text`) laid out as on GitHub.
@@ -735,6 +736,17 @@ function looseRule(md: MarkdownIt, name: string): void {
         return original ? original(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options);
     };
     md.renderer.rules[name] = rule;
+}
+
+/**
+ * Allow `file:` destinations in links and images. markdown-it rejects them along with
+ * `javascript:`, `vbscript:` and most `data:` ones, which stay rejected.
+ *
+ * @param md - markdown-it instance.
+ */
+export function fileLinkPlugin(md: MarkdownIt): void {
+    const base = md.validateLink.bind(md);
+    md.validateLink = url => base(url) || /^file:/i.test(url);
 }
 
 /**

@@ -4,6 +4,8 @@
   "Java path \"{0}\" does not exist. Check the plantumlMarkdownPreview.javaPath setting.": "Java 경로 \"{0}\"이(가) 존재하지 않습니다. plantumlMarkdownPreview.javaPath 설정을 확인하세요.",
   "Open Settings": "설정 열기",
   "Export failed: {0}": "내보내기 실패: {0}",
+  "The \"{0}\" folder next to the document contains files this document uses, so nothing was exported. Set \"plantumlMarkdownPreview.htmlImages\" to \"embed\" or \"keep\".": "문서와 같은 폴더의 \"{0}\" 폴더에 이 문서에서 사용하는 파일이 있어 내보내지 않았습니다. \"plantumlMarkdownPreview.htmlImages\"를 \"embed\" 또는 \"keep\"으로 설정하세요.",
+  "A file named \"{0}\" is next to the document, so nothing was exported. Rename the file or move it to another folder.": "문서와 같은 폴더에 이름이 \"{0}\"인 파일이 있어 내보내지 않았습니다. 파일의 이름을 바꾸거나 다른 폴더로 옮기세요.",
   "HTML exported: {0}": "HTML 내보내기 완료: {0}",
   "Open in Browser": "브라우저에서 열기",
   "PlantUML jar is not configured.": "PlantUML jar가 설정되지 않았습니다.",

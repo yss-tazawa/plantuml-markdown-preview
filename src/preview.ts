@@ -21,7 +21,7 @@ import { getLocalServerUrl, isLocalServerRunning, handleServerEvent } from './lo
 import { scalePlantUmlSvg, scaleD2Svg } from './renderer.js';
 import { renderD2ToSvg } from './d2-renderer.js';
 import { getScrollSyncScriptTag } from './scroll-sync.js';
-import { getNonce, resolveLocalImagePaths, extractPlantUmlBlocks, PLANTUML_FENCE_TEST_RE, extractMermaidBlocks, MERMAID_FENCE_TEST_RE, extractD2Blocks, D2_FENCE_TEST_RE, escapeHtml, errorHtml, errorPage, buildThemeItems, showThemeQuickPick, isLiveSourceUri, findLiveSourceDocument } from './utils.js';
+import { getNonce, extractPlantUmlBlocks, PLANTUML_FENCE_TEST_RE, extractMermaidBlocks, MERMAID_FENCE_TEST_RE, extractD2Blocks, D2_FENCE_TEST_RE, escapeHtml, errorHtml, errorPage, buildThemeItems, showThemeQuickPick, isLiveSourceUri, findLiveSourceDocument, rootFolderOf } from './utils.js';
 import { fileNameWithoutExtension, isMarkdownFile } from './markdown-files.js';
 import { CONFIG_SECTION, MERMAID_THEME_KEYS, D2_THEME_KEYS, D2_THEME_MAP, type Config } from './config.js';
 import { updateDiagramViewer, closeStaleViewers, disposeViewersOf, setPendingSaveDiagram, getPendingDiagramContext, handlePngFromPreview, handleCopyResult } from './diagram-viewer.js';
@@ -32,9 +32,10 @@ import { trackZoomPanel, handleZoomChanged, getPreviewZoom, postPreviewZoom } fr
 import { trackTextWidthPanel, handleTextColumnChanged, getPreviewTextWidth, postPreviewTextWidth } from './preview-text-width.js';
 import type { PreviewTextWidth } from './config.js';
 import {
-    MAX_LINK_HREF_LENGTH, resolveLinkHref, markdownFallbackPath, classifyLinkTarget, parseLineFragment,
-    type LinkPathEnv, type LinkTargetKind,
+    MAX_LINK_HREF_LENGTH, resolveLinkHref, markdownFallbackPath, classifyLinkTarget, parseLineFragment, rootedPath,
+    type LinkPath, type LinkPathEnv, type LinkTargetKind,
 } from './link-open.js';
+import { findImageFiles, foldersOutside, resolveLocalImagePaths, searchesDiskRoot } from './local-images.js';
 import { READING_VIEW_TYPES, readingViewTypeForFile } from './preview-editor.js';
 import { allReadingViews } from './preview-registry.js';
 
@@ -93,22 +94,13 @@ async function statLinkPath(filePath: string): Promise<{ exists: boolean; isDire
 }
 
 /**
- * Find where a link of a view points and how its target opens. A path starting with `/` while no
- * workspace is open shows an error instead.
+ * Look up the path a link resolved to: the whole link as a name, then the link read with a `#`,
+ * or the name with `.md`.
  *
- * @param href - The link's `href`.
- * @param sourcePath - Absolute path of the file the view shows.
- * @returns The target, or null when the link opens nothing.
+ * @param resolved - The path, and the reading with a `#` if there is one.
+ * @returns The path that was found, or the last one tried or the path itself when nothing is there.
  */
-async function findLinkTarget(href: string, sourcePath: string): Promise<LinkTarget | null> {
-    const sourceUri = vscode.Uri.file(sourcePath);
-    const workspaceFolder = vscode.workspace.getWorkspaceFolder(sourceUri) ?? vscode.workspace.workspaceFolders?.[0];
-    const resolved = resolveLinkHref(href, sourcePath, workspaceFolder?.uri.fsPath, LINK_PATH_ENV);
-    if (!resolved) return null;
-    if (resolved.kind === 'noWorkspace') {
-        void vscode.window.showErrorMessage(vscode.l10n.t('Cannot locate the link target because no workspace is open: {0}', href));
-        return null;
-    }
+async function lookUpLinkPath(resolved: { path: string; atHash?: LinkPath }): Promise<LinkPath & { exists: boolean; isDirectory: boolean }> {
     let targetPath = vscode.Uri.file(resolved.path).fsPath;
     let fragment = '';
     let state = await statLinkPath(targetPath);
@@ -126,8 +118,36 @@ async function findLinkTarget(href: string, sourcePath: string): Promise<LinkTar
             state = fallbackState;
         }
     }
-    const languageId = findLiveSourceDocument(targetPath)?.languageId;
-    return { path: targetPath, fragment, kind: classifyLinkTarget(targetPath, { ...state, languageId }, LINK_PATH_ENV) };
+    return { path: targetPath, fragment, ...state };
+}
+
+/**
+ * Find where a link of a view points and how its target opens. A path starting with `/` while no
+ * workspace is open shows an error instead. On macOS, a path starting with `/` that is not in the
+ * workspace folder is looked up from the root of the disk.
+ *
+ * @param href - The link's `href`.
+ * @param sourcePath - Absolute path of the file the view shows.
+ * @returns The target, or null when the link opens nothing.
+ */
+async function findLinkTarget(href: string, sourcePath: string): Promise<LinkTarget | null> {
+    const resolved = resolveLinkHref(href, sourcePath, rootFolderOf(sourcePath), LINK_PATH_ENV);
+    if (!resolved) return null;
+    let found = resolved.kind === 'path' ? await lookUpLinkPath(resolved) : null;
+    if (!found?.exists && searchesDiskRoot() && rootedPath(href, path) !== null) {
+        const onDisk = resolveLinkHref(href, sourcePath, path.sep, LINK_PATH_ENV);
+        const foundOnDisk = onDisk?.kind === 'path' ? await lookUpLinkPath(onDisk) : null;
+        if (foundOnDisk?.exists) found = foundOnDisk;
+    }
+    if (!found) {
+        void vscode.window.showErrorMessage(vscode.l10n.t('Cannot locate the link target because no workspace is open: {0}', href));
+        return null;
+    }
+    const languageId = findLiveSourceDocument(found.path)?.languageId;
+    return {
+        path: found.path, fragment: found.fragment,
+        kind: classifyLinkTarget(found.path, { exists: found.exists, isDirectory: found.isDirectory, languageId }, LINK_PATH_ENV),
+    };
 }
 
 /**
@@ -285,6 +305,9 @@ export class PreviewManager implements vscode.Disposable {
     private pageZoom = 100;
     /** Text width setting the page last assigned to `webview.html` was built with. */
     private pageTextWidth: PreviewTextWidth = 'fixed';
+    /** Folders of images that are outside the other resource roots. They stay until the panel
+     *  closes, so switching documents does not reload the webview again. */
+    private imageRoots: string[] = [];
     private enableDiagramViewer = true;
 
     // -- include tracking ---------------------------------------------
@@ -417,6 +440,7 @@ export class PreviewManager implements vscode.Disposable {
             // Outside any workspace: fall back to the file's own directory.
             roots.push(vscode.Uri.file(path.dirname(filePath)));
         }
+        roots.push(...this.imageRoots.map(folder => vscode.Uri.file(folder)));
         return roots;
     }
 
@@ -505,6 +529,20 @@ export class PreviewManager implements vscode.Disposable {
         return true;
     }
 
+    /**
+     * Add folders of images to the resource roots; applyWebviewOptions lets the webview load from them.
+     *
+     * @param folders - Folders of the images outside the other resource roots.
+     * @returns True if a folder was added.
+     */
+    private addImageFolders(folders: Iterable<string>): boolean {
+        if (!this.currentFilePath) return false;
+        const roots = this.buildLocalResourceRoots(this.currentFilePath).map(uri => uri.fsPath);
+        const added = foldersOutside(folders, roots);
+        this.imageRoots.push(...added);
+        return added.length > 0;
+    }
+
     /** Dispose event subscriptions and cancel pending timers/renders. */
     private disposeEventHandlers(includePanelHandlers = false): void {
         if (includePanelHandlers) {
@@ -537,6 +575,7 @@ export class PreviewManager implements vscode.Disposable {
         this.lastAtBottom = false;
         this.scrolledLine = null;
         this.mermaidLoadFailed = false;
+        this.imageRoots = [];
         this.initialHtmlSet = false;
         this.initialHtmlHadMermaid = false;
         this.pendingScrollRestore = false;
@@ -1128,9 +1167,14 @@ export class PreviewManager implements vscode.Disposable {
                 let finalHtml = html;
                 if (this.lastConfig.allowLocalImages && this.currentFilePath) {
                     const webview = this.panel.webview;
+                    const filePath = this.currentFilePath;
+                    const images = await findImageFiles(html, path.dirname(filePath), rootFolderOf(filePath));
+                    if (!this.panel || !this.lastConfig || this.currentFilePath !== filePath || this.renderSeq !== mySeq || signal.aborted) return;
+                    this.addImageFolders(images.folders);
+                    this.applyWebviewOptions();
                     finalHtml = resolveLocalImagePaths(
                         html,
-                        path.dirname(this.currentFilePath),
+                        images.files,
                         (absPath) => webview.asWebviewUri(vscode.Uri.file(absPath)).toString()
                     );
                 }
@@ -1180,9 +1224,21 @@ export class PreviewManager implements vscode.Disposable {
                 let finalBody = bodyHtml;
                 if (this.lastConfig.allowLocalImages && this.currentFilePath) {
                     const webview = this.panel.webview;
+                    const filePath = this.currentFilePath;
+                    const images = await findImageFiles(bodyHtml, path.dirname(filePath), rootFolderOf(filePath));
+                    if (!this.panel || !this.lastConfig || this.currentFilePath !== filePath || this.renderSeq !== mySeq || signal.aborted) return;
+                    if (this.addImageFolders(images.folders)) {
+                        // The page is rebuilt with the new resource roots, as for the first Mermaid diagram.
+                        this.initialHtmlSet = false;
+                        htmlReplaced = true;
+                        if (this.renderAbortController === myController) {
+                            this.renderAbortController = null;
+                        }
+                        return await this.renderPanel(text, loading);
+                    }
                     finalBody = resolveLocalImagePaths(
                         bodyHtml,
-                        path.dirname(this.currentFilePath),
+                        images.files,
                         (absPath) => webview.asWebviewUri(vscode.Uri.file(absPath)).toString()
                     );
                 }

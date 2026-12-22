@@ -4,6 +4,8 @@
   "Java path \"{0}\" does not exist. Check the plantumlMarkdownPreview.javaPath setting.": "Java パス「{0}」が存在しません。plantumlMarkdownPreview.javaPath 設定を確認してください。",
   "Open Settings": "設定を開く",
   "Export failed: {0}": "エクスポートに失敗しました: {0}",
+  "The \"{0}\" folder next to the document contains files this document uses, so nothing was exported. Set \"plantumlMarkdownPreview.htmlImages\" to \"embed\" or \"keep\".": "文書と同じフォルダの「{0}」フォルダには、この文書が使っているファイルがあるため、エクスポートしませんでした。\"plantumlMarkdownPreview.htmlImages\" を \"embed\" か \"keep\" にしてください。",
+  "A file named \"{0}\" is next to the document, so nothing was exported. Rename the file or move it to another folder.": "文書と同じフォルダに「{0}」という名前のファイルがあるため、エクスポートしませんでした。ファイルの名前を変更するか、別のフォルダへ移動してください。",
   "HTML exported: {0}": "HTML をエクスポートしました: {0}",
   "Open in Browser": "ブラウザで開く",
   "PlantUML jar is not configured.": "PlantUML jar が設定されていません。",

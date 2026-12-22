@@ -44,7 +44,7 @@ Markdown 안에 다이어그램을 코드로 쓰면 입력하는 대로 바로 �
 - **문서 안에 바로 다이어그램** — PlantUML, Mermaid, D2 다이어그램이 별도의 패널이 아닌 Markdown 미리보기 안에 인라인으로 표시됩니다.
 - **안심하고 열 수 있음** — Markdown 안의 스크립트는 미리보기와 HTML/PDF 내보내기에서 절대 실행되지 않습니다.
 - **원하는 크기로** — PlantUML, Mermaid, D2 다이어그램의 표시 배율을 각각 따로 설정할 수 있습니다.
-- **단일 파일 HTML 내보내기** — 문서와 다이어그램을 하나의 HTML 파일로 내보내며, 레이아웃 너비와 정렬을 직접 고를 수 있습니다.
+- **단일 파일 HTML 내보내기** — 문서, 다이어그램, 로컬 이미지를 하나의 HTML 파일로 내보내며, 레이아웃 너비와 정렬을 직접 고를 수 있습니다.
 - **원클릭 PDF 내보내기** — Chrome, Edge 또는 Chromium으로 인쇄하며, 다이어그램은 페이지에 맞게 조정됩니다.
 - **양방향 스크롤 동기화** — 편집기나 미리보기 중 한쪽을 스크롤하면 다른 쪽이 따라옵니다.
 - **손쉬운 탐색** — 미리보기에서 바로 맨 위나 맨 아래로 이동하거나 목차 사이드바를 열 수 있습니다.
@@ -493,7 +493,7 @@ PlantUML(LGPL, v1.2026.10)이 내장되어 있어 따로 다운로드할 필요�
 
 미리보기는 자체 테마를 사용하며, 처음에는 흰색 배경(GitHub Light)으로 시작합니다. 현재 VS Code 색 테마에 맞추려면 `follow-vscode`를 선택하세요.
 
-미리보기에서 다른 파일로 가는 링크를 클릭하면, 그 파일이 소스의 편집기 그룹에 새 탭으로 열립니다. Markdown, PlantUML, Mermaid, D2 파일은 텍스트 편집기로 열리고, Markdown 파일이면 미리보기도 그 파일로 전환되며, 링크에 `#` 뒤의 부분이 있으면 그 제목까지 스크롤합니다. 그 밖의 파일은 해당 파일의 편집기로 열리고 `#L10`·`#L10-L20`의 줄이 선택됩니다. 폴더는 탐색기에 표시됩니다. `/`로 시작하는 링크는 워크스페이스 폴더를 기준으로 합니다.
+미리보기에서 다른 파일로 가는 링크를 클릭하면, 그 파일이 소스의 편집기 그룹에 새 탭으로 열립니다. Markdown, PlantUML, Mermaid, D2 파일은 텍스트 편집기로 열리고, Markdown 파일이면 미리보기도 그 파일로 전환되며, 링크에 `#` 뒤의 부분이 있으면 그 제목까지 스크롤합니다. 그 밖의 파일은 해당 파일의 편집기로 열리고 `#L10`·`#L10-L20`의 줄이 선택됩니다. 폴더는 탐색기에 표시됩니다. `/`로 시작하는 링크와 이미지는 워크스페이스 폴더를 기준으로 하며, macOS에서는 그곳에 없으면 디스크의 루트에서 찾습니다. 전체 경로는 `file:///` URI로 씁니다(예: `file:///Users/me/Pictures/cat.png`).
 
 ### 읽기용 보기
 
@@ -826,7 +826,7 @@ PlantUML, Mermaid, D2를 위한 컨텍스트 인식 키워드 제안을 제공�
 | `plantumlJarPath` | `""` | `plantuml.jar` 경로. 비워두면 내장 jar (LGPL)를 사용합니다. (Fast 및 Secure 모드) |
 | `dotPath` | `"dot"` | Graphviz `dot` 실행 파일 경로 (Fast 및 Secure 모드) |
 | `plantumlIncludePath` | `""` | PlantUML `!include` 지시어의 기준 디렉토리. 이 디렉토리 밖의 파일은 대체로 절대 경로로 읽을 수 없습니다. 비워두면 워크스페이스 루트를 사용합니다. Easy 모드에서는 사용할 수 없습니다. |
-| `allowLocalImages` | `"mode-default"` | 미리보기에서 상대 이미지 경로(예: `![](./image.png)`)를 해석합니다. `"mode-default"`는 모드 프리셋을 따릅니다 (Fast: 사용, Secure: 미사용, Easy: 사용). `"on"` / `"off"`로 덮어쓸 수 있습니다. |
+| `allowLocalImages` | `"mode-default"` | 미리보기에서 로컬 이미지(상대 경로(예: `![](./image.png)`), `/`로 시작하는 경로, `file:///` URI)를 표시합니다. `"mode-default"`는 모드 프리셋을 따릅니다 (Fast: 사용, Secure: 미사용, Easy: 사용). `"on"` / `"off"`로 덮어쓸 수 있습니다. |
 | `allowHttpImages` | `false` | 미리보기에서 HTTP(암호화되지 않음)를 통한 이미지 로딩을 허용합니다. 인트라넷이나 로컬 개발 서버에 유용합니다. |
 | `previewTheme` | `"github-light"` | 미리보기 테마 ([테마](#테마) 참조) |
 | `previewZoom` | `100` | Markdown 미리보기, 읽기용 보기, Git 리비전 미리보기의 확대/축소(%)이며 모두에 공통으로 적용됩니다. 50에서 200까지 5 단위입니다. `Ctrl`+마우스 휠(Mac에서는 `Cmd`+마우스 휠)이나 상태 표시줄에서도 변경할 수 있습니다. HTML 및 PDF 내보내기에는 영향을 주지 않습니다. |
@@ -844,6 +844,7 @@ PlantUML, Mermaid, D2를 위한 컨텍스트 인식 키워드 제안을 제공�
 | `htmlMaxWidth` | `"960px"` | 내보낸 HTML 본문의 최대 너비. 옵션: `"640px"` – `"1440px"`, 또는 제한 없음을 위한 `"none"`. |
 | `htmlAlignment` | `"center"` | HTML 본문 정렬. `"center"` (기본값) 또는 `"left"`. |
 | `htmlTableWrap` | `"words"` | HTML 내보내기에서 표 셀의 줄바꿈 방식. `"words"` (기본값)는 공백에서 줄바꿈하고 일본어·중국어·한국어는 단어 중간에서 줄바꿈하지 않으므로, 넓은 표는 가로로 스크롤됩니다. `"characters"`는 이들 언어도 글자 사이에서 줄바꿈하여 넓은 표를 본문 너비에 맞춥니다. `"none"`은 `<br>`에서만 줄바꿈하고, 넓은 표는 창 너비까지 오른쪽으로 넓어집니다. 전체 너비 내보내기는 항상 `"characters"`입니다. |
+| `htmlImages` | `"embed"` | HTML 내보내기에서 로컬 이미지를 처리하는 방식. `"embed"` (기본값)는 HTML 파일 안에 포함합니다. `"copy"`는 HTML과 같은 폴더의 `<HTML 이름>_images` 폴더에 복사하며, 이 폴더는 내보낼 때마다 교체됩니다. `"keep"`은 경로를 그대로 둡니다. PDF 내보내기에서는 항상 이미지를 포함합니다. |
 | `tableVerticalAlign` | `"middle"` | 표 셀 안 텍스트의 세로 정렬입니다. `"top"`, `"middle"`(기본값, GitHub와 같음), `"bottom"` 중에서 선택합니다. Markdown 미리보기, 읽기용 보기, HTML 및 PDF 내보내기에서 Markdown 표와 HTML로 작성한 표 모두에 적용됩니다. `valign` 속성을 지정한 행과 셀은 그 정렬을 유지합니다. Markdown 미리보기, 읽기용 보기, Git 리비전 미리보기의 오른쪽 클릭 메뉴와 명령 팔레트에서도 `"top"`과 `"middle"` 사이를 전환할 수 있으며, `"middle"`인 동안에는 **표 셀 위쪽 정렬**, `"top"` 또는 `"bottom"`인 동안에는 **표 셀 세로 가운데 정렬**이 표시됩니다. |
 | `pdfScale` | `100` | PDF 내보내기 배율(%). 텍스트와 다이어그램을 균일하게 조절. 범위: 10–200. |
 | `pdfPaperSize` | `"A4"` | PDF 내보내기 용지 크기. 세로와 가로 모두에 사용: `"A4"` (210 × 297 mm), `"Letter"` (8.5 × 11 in), `"Legal"` (8.5 × 14 in), `"A3"` (297 × 420 mm), 또는 `"A5"` (148 × 210 mm). |
@@ -862,7 +863,7 @@ PlantUML, Mermaid, D2를 위한 컨텍스트 인식 키워드 제안을 제공�
 | `retainPreviewContext` | `true` | 탭이 숨겨질 때 미리보기 내용을 유지합니다. 탭 전환 시 재렌더링을 방지하지만 메모리를 더 사용합니다. 변경 사항을 적용하려면 미리보기를 닫았다가 다시 여세요. 읽기용 보기의 경우 VS Code를 다시 시작하거나 창을 다시 로드하세요. |
 | `useAsDefaultPreview` | `true` | VS Code 내장 Markdown 미리보기 대신 이 확장을 사용합니다. VS Code 표준 미리보기의 버튼, 우클릭 메뉴 항목, 단축키가 이 확장을 엽니다. `Ctrl+K V`(Mac은 `Cmd`)는 편집기 옆에 미리보기를 열고, `Ctrl+Shift+V`는 같은 탭에서 소스와 [읽기용 보기](#읽기용-보기)를 전환합니다(PlantUML, Mermaid, D2 파일도 마찬가지). VS Code 1.119 이전에는 단축키만 대체되며, 1.100 이전에는 두 단축키 모두 편집기 옆에 미리보기를 엽니다. Markdown Preview Enhanced도 설치되어 있으면 이 확장의 단축키가 적용됩니다. VS Code 자체의 미리보기 버튼과 단축키를 그대로 쓰거나 Markdown Preview Enhanced의 단축키를 쓰려면 이 설정을 끄세요. |
 
-`allowLocalImages`와 `allowHttpImages`는 미리보기에만 적용되며, HTML 내보내기는 항상 원본 이미지 경로를 그대로 유지합니다.
+`allowLocalImages`와 `allowHttpImages`는 미리보기에만 적용되며, HTML 내보내기에서 로컬 이미지를 처리하는 방식은 `htmlImages`로 정합니다.
 
 <details>
 <summary><strong>미리보기 테마 옵션</strong></summary>
