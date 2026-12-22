@@ -18,9 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - On macOS, in the Markdown preview, Reading View and the preview of a Git revision, a link or an image starting with `/` that is not in the workspace folder is now also looked up from the root of the disk, so that a path such as `/Users/me/Pictures/cat.png` opens or is shown
 - HTML export now embeds local images in the HTML file, so that the file can be moved or sent on its own; set `htmlImages` to `keep` for the paths as written, as before
+- In the Markdown preview, Reading View, the preview of a Git revision, and exported HTML and PDF, URLs and e-mail addresses in plain text now become links by the rules of a `.md` file on GitHub instead of those of a comment on GitHub: a URL in square brackets (such as `[https://example.com]`) and `www.` in uppercase or right after a quotation mark or other punctuation (such as `"www.example.com"`) are now links, and an e-mail address inside an `ftp://` URL no longer is; unlike on GitHub, an e-mail address written with `\@` is no longer a link either
 
 ### Fixed
 
+- In the Markdown preview, Reading View, the preview of a Git revision, and exported HTML and PDF, a character written with a backslash or as an entity (such as `\*` or `&amp;`) is no longer missing from the alt text of an image
 - In PDF export, an image with a relative path (such as `![](img/a.png)`) is now shown instead of missing
 - In the Markdown preview, Reading View and the preview of a Git revision, an image with a relative path that contains a space or a non-ASCII character (such as `![](my%20cat.png)` or `![](設計.png)`), or that leads outside the workspace folder, is now shown
 - In the Markdown preview, Reading View and the preview of a Git revision, an image starting with `/` is now taken from the workspace folder, as links already were and as on GitHub, instead of the root of the disk; on Linux, an image in the workspace folder written with its full path from `/` is no longer shown (write it as `file:///…`)

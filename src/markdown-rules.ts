@@ -2,8 +2,9 @@
  * markdown-it rules that bring the rendering closer to GitHub (cmark-gfm):
  *
  * - strikethroughPlugin: `~text~` and `~~text~~` strikethrough with cmark-gfm pairing.
- * - autolinkPlugin: GFM autolinks (`http://`, `https://`, `www.`, e-mail, `mailto:` and `xmpp:`)
- *   with cmark-gfm's rules, in place of markdown-it's linkify.
+ * - autolinkPlugin: autolinks (`http://`, `https://`, `www.`, e-mail, `mailto:` and `xmpp:`) as in
+ *   a `.md` file on GitHub, in place of markdown-it's linkify.
+ * - imageAltPlugin: keeps escaped characters, entities and `ftp://` URLs in the alt text of images.
  * - fileLinkPlugin: allows `file:` destinations, which markdown-it rejects, in links and images.
  * - listLooseClassPlugin: adds the `list-loose` class to lists whose items are separated
  *   by blank lines (loose lists); render time only, the token stream is unchanged.
@@ -218,9 +219,13 @@ function gfmTrailingTrim(link: string): number {
     return link.length - end;
 }
 
-// GFM autolinks, ported from cmark-gfm's extensions/autolink.c (BSD-2-Clause, see
-// third-party-licenses/cmark-gfm-LICENSE.txt). As in cmark-gfm, URLs and `www.` are read by an
-// inline rule while the text is parsed, and e-mail addresses afterwards in the joined text.
+// Autolinks as in a `.md` file on GitHub, made in this order:
+// 1. URLs and `www.` in the source, by an inline rule while the text is parsed.
+// 2. E-mail addresses in the joined text.
+// 3. URLs and `www.` in the rest of the joined text (such as `[https://a.com]` and `"www.a.com"`).
+// 1 and 2 are ported from cmark-gfm's extensions/autolink.c (BSD-2-Clause, see
+// third-party-licenses/cmark-gfm-LICENSE.txt). 3 is not in cmark-gfm: its rules come from the
+// output of GitHub's Markdown API (`mode: markdown`; comments on GitHub, `mode: gfm`, skip it).
 
 const ASTERISK = 0x2a;
 const OPEN_PAREN = 0x28;
@@ -236,6 +241,9 @@ const LESS_THAN = 0x3c;
 const LOWER_W = 0x77;
 const OPEN_BRACKET = 0x5b;
 const CLOSE_BRACKET = 0x5d;
+
+/** `info` of a text_special token that stays text and that no later autolink rule reads. */
+const SKIP_INFO = 'autolink_skip';
 
 /** Characters that end markdown-it's text rule (a copy of its isTerminatorChar). */
 const TEXT_TERMINATORS = new Uint8Array(128);
@@ -256,14 +264,14 @@ function isAsciiSpace(code: number): boolean {
     return code === 0x20 || (code >= 0x09 && code <= 0x0d);
 }
 
-/** Whether `code` may come right before `www.`: ASCII whitespace, `*`, `_`, `~` or `(`. */
-function mayPrecedeWww(code: number): boolean {
+/** Whether `code` may come right before `www.` in the source: ASCII whitespace, `*`, `_`, `~` or `(`. */
+function mayPrecedeWwwInSource(code: number): boolean {
     return isAsciiSpace(code) || code === ASTERISK || code === UNDERSCORE || code === TILDE || code === OPEN_PAREN;
 }
 
 /**
  * Whether a `www.` link may start at `pos`: `www.` in lowercase, at the start of the text or
- * after a character of {@link mayPrecedeWww}.
+ * after a character of {@link mayPrecedeWwwInSource}.
  *
  * @param src - Inline source.
  * @param pos - Position of the first `w`.
@@ -272,7 +280,7 @@ function mayPrecedeWww(code: number): boolean {
  */
 function wwwMayStart(src: string, pos: number, max: number): boolean {
     return src.charCodeAt(pos) === LOWER_W
-        && (pos === 0 || mayPrecedeWww(src.charCodeAt(pos - 1)))
+        && (pos === 0 || mayPrecedeWwwInSource(src.charCodeAt(pos - 1)))
         && max - pos >= 4 && src.startsWith('www.', pos);
 }
 
@@ -340,20 +348,17 @@ function checkDomain(src: string, start: number, end: number, allowShort: boolea
 }
 
 /**
- * Whether the character at `pos` may be in a host (cmark-gfm's `is_valid_hostchar`): not
- * whitespace and not punctuation (ASCII punctuation or a Unicode punctuation character; Unicode
- * symbols such as emoji are host characters).
+ * Whether `code` is whitespace or punctuation (ASCII punctuation or a Unicode punctuation
+ * character; Unicode symbols such as emoji are not punctuation).
  *
- * @param state - Inline parse state.
- * @param pos - Position of the character.
- * @returns True for a host character.
+ * @param md - markdown-it instance.
+ * @param code - Code point.
+ * @returns True for whitespace and punctuation.
  */
-function isHostChar(state: StateInline, pos: number): boolean {
-    const code = state.src.codePointAt(pos);
-    if (code === undefined) return false;
-    const utils = state.md.utils;
-    return !utils.isWhiteSpace(code) && !utils.isMdAsciiPunct(code)
-        && !(utils.lib.ucmicro as { P: RegExp }).P.test(String.fromCodePoint(code));
+function isSpaceOrPunct(md: MarkdownIt, code: number): boolean {
+    const utils = md.utils;
+    return utils.isWhiteSpace(code) || utils.isMdAsciiPunct(code)
+        || (utils.lib.ucmicro as { P: RegExp }).P.test(String.fromCodePoint(code));
 }
 
 /**
@@ -380,8 +385,8 @@ interface FoundLink {
     end: number;
     /** Link text, as in the source. */
     text: string;
-    /** Link target, before percent-encoding. */
-    url: string;
+    /** Link target, before percent-encoding; null for a range that stays text (`ftp://`). */
+    url: string | null;
     /** The token of a backslash and the first letter of the scheme (`\h`), when the scheme starts there. */
     escaped?: Token;
 }
@@ -389,8 +394,8 @@ interface FoundLink {
 /**
  * A URL at the `://` at `state.pos` (cmark-gfm's `url_match`). The scheme is the run of ASCII
  * letters right before, at the end of the pending text (and the letter of a `\h` token right
- * before it), and must be `http` or `https` in any
- * case: cmark-gfm also links `ftp://`, GitHub does not.
+ * before it), and must be `http`, `https` or `ftp` in any case: cmark-gfm links `ftp://` and
+ * GitHub's HTML filter removes that link, so its range stays text.
  *
  * @param state - Inline parse state.
  * @returns The link, or null.
@@ -402,7 +407,7 @@ function matchUrl(state: StateInline): FoundLink | null {
     if (max - pos < 4 || src.charCodeAt(pos + 1) !== SLASH || src.charCodeAt(pos + 2) !== SLASH) return null;
     const pending = state.pending;
     let rewind = 0;
-    // Only `http` and `https` are taken, so reading stops after 6 letters.
+    // Only `http`, `https` and `ftp` are taken, so reading stops after 6 letters.
     while (rewind <= 5 && rewind < pending.length && isAsciiAlpha(pending.charCodeAt(pending.length - rewind - 1))) rewind++;
     // markdown-it reads a backslash and the letter after it (`\h`) as one token outside the pending
     // text; cmark-gfm reads that letter as part of the scheme (`\http://a.com` is a link,
@@ -411,15 +416,13 @@ function matchUrl(state: StateInline): FoundLink | null {
     const escaped = before && before.type === 'text_special' && before.info === 'escape' && before.content.length === 2
         && before.content.charCodeAt(0) === BACKSLASH && isAsciiAlpha(before.content.charCodeAt(1)) ? before : undefined;
     const scheme = (escaped ? escaped.content[1] : '') + pending.slice(pending.length - rewind);
-    if (scheme.length !== 4 && scheme.length !== 5) return null;
-    const lower = scheme.toLowerCase();
-    if (lower !== 'http' && lower !== 'https') return null;
-    if (!isHostChar(state, pos + 3)) return null;
+    if (!/^(?:https?|ftp)$/i.test(scheme)) return null;
+    if (isSpaceOrPunct(state.md, src.codePointAt(pos + 3)!)) return null;
     const host = checkDomain(src, pos + 3, max, true);
     if (host === 0) return null;
     const end = autolinkEnd(src, pos, pos + 3 + host, max);
     const text = scheme + src.slice(pos, end);
-    return { rewind, end, text, url: text, escaped };
+    return { rewind, end, text, url: scheme.toLowerCase() === 'ftp' ? null : text, escaped };
 }
 
 /**
@@ -447,8 +450,8 @@ const openBrackets = new WeakMap<StateInline, number>();
 /**
  * Inline rule after all the others, so it sees only a `[` that starts no link or image and a `]`
  * that closes none: it counts them as cmark-gfm's bracket stack does (a `]` closes the last open
- * `[`), so that no URL or `www.` link is made while a `[` is open, as on GitHub (`[www.a.com]`,
- * `[ www.a.com`).
+ * `[`), so that {@link autolinkTokenize} makes no link while a `[` is open (`[www.a.com]` and
+ * `[ www.a.com` are linked in the joined text, see {@link findTextUrls}).
  *
  * @param state - Inline parse state.
  * @param silent - Validation-only mode.
@@ -466,6 +469,9 @@ const bracketTokenize: RuleInline = (state, silent) => {
     return true;
 };
 
+/** Creates a token, as `state.push` or `new state.Token` does. */
+type MakeToken = (type: string, tag: string, nesting: Token['nesting']) => Token;
+
 /** Characters mdurl.encode leaves as they are: its default set and `%`, which GitHub keeps too (`50%`). */
 const HREF_KEEP = ";/?:@&=+$,-_.!~*'()#%";
 
@@ -475,11 +481,11 @@ const HREF_KEEP = ";/?:@&=+$,-_.!~*'()#%";
  * punycode, which GitHub does not: `www.例え.jp` links to `http://www.%E4%BE%8B%E3%81%88.jp`).
  *
  * @param md - markdown-it instance.
- * @param make - Creates a token, as `state.push` or `new state.Token` does.
+ * @param make - Creates a token.
  * @param url - Link target.
  * @param text - Link text.
  */
-function autolinkTokens(md: MarkdownIt, make: (type: string, tag: string, nesting: Token['nesting']) => Token, url: string, text: string): void {
+function autolinkTokens(md: MarkdownIt, make: MakeToken, url: string, text: string): void {
     const open = make('link_open', 'a', 1);
     open.attrs = [['href', md.utils.lib.mdurl.encode(url, HREF_KEEP)]];
     open.markup = 'linkify';
@@ -488,6 +494,19 @@ function autolinkTokens(md: MarkdownIt, make: (type: string, tag: string, nestin
     const close = make('link_close', 'a', -1);
     close.markup = 'linkify';
     close.info = 'auto';
+}
+
+/**
+ * The token of a range that stays text (`ftp://`). It is a text_special token because markdown-it
+ * joins neighboring text tokens, which would lose its `info`.
+ *
+ * @param make - Creates a token.
+ * @param text - Text of the range.
+ */
+function skippedToken(make: MakeToken, text: string): void {
+    const token = make('text_special', '', 0);
+    token.content = text;
+    token.info = SKIP_INFO;
 }
 
 /**
@@ -509,7 +528,9 @@ const autolinkTokenize: RuleInline = (state, silent) => {
     const link = code === COLON ? matchUrl(state) : matchWww(state);
     if (!link) return false;
     if (link.rewind > 0) state.pending = state.pending.slice(0, -link.rewind);
-    autolinkTokens(state.md, (type, tag, nesting) => state.push(type, tag, nesting), link.url, link.text);
+    const make: MakeToken = (type, tag, nesting) => state.push(type, tag, nesting);
+    if (link.url === null) skippedToken(make, link.text);
+    else autolinkTokens(state.md, make, link.url, link.text);
     if (link.escaped) link.escaped.content = '\\';
     state.pos = link.end;
     return true;
@@ -531,14 +552,14 @@ function isProtocolBefore(text: string, protocol: string, colonEnd: number, avai
     return protocol.length === available || !isAsciiAlnum(text.charCodeAt(start - 1));
 }
 
-/** An e-mail autolink found in a text. */
-interface EmailLink {
+/** An autolink found in a text. */
+interface TextLink {
     /** Start of the link in the text. */
     start: number;
     /** End of the link in the text. */
     end: number;
-    /** Link target. */
-    url: string;
+    /** Link target, before percent-encoding; null for a range that stays text (`ftp://`). */
+    url: string | null;
 }
 
 /**
@@ -550,11 +571,11 @@ interface EmailLink {
  * starts the search again from it, keeping what a protocol before the first one set, as
  * cmark-gfm does (`xmpp:a@b.com/c@d.e` links `c@d.e` to `c@d.e`).
  *
- * @param text - Text of a text token.
+ * @param text - Joined text.
  * @returns The links, in order.
  */
-function findEmails(text: string): EmailLink[] {
-    const links: EmailLink[] = [];
+function findEmails(text: string): TextLink[] {
+    const links: TextLink[] = [];
     const length = text.length;
     let start = 0;
     let offset = 0;
@@ -627,42 +648,220 @@ function findEmails(text: string): EmailLink[] {
     return links;
 }
 
-/** Raw HTML that opens or closes a link, as markdown-it's core linkify reads it. */
-const HTML_LINK_OPEN_RE = /^<a[>\s]/i;
-const HTML_LINK_CLOSE_RE = /^<\/a\s*>/i;
+/**
+ * Whether `www.` at `index` of a joined text may start a link: at the start of the text or after
+ * whitespace or punctuation.
+ *
+ * @param md - markdown-it instance.
+ * @param text - Joined text.
+ * @param index - Position of the first `w`.
+ * @returns True when a `www.` link may start at `index`.
+ */
+function mayPrecedeWww(md: MarkdownIt, text: string, index: number): boolean {
+    if (index === 0) return true;
+    const low = text.charCodeAt(index - 1);
+    const isPair = index >= 2 && low >= 0xdc00 && low <= 0xdfff;
+    return isSpaceOrPunct(md, text.codePointAt(isPair ? index - 2 : index - 1)!);
+}
+
+/** A host read in a joined text; a position is -1 when the character is not there. */
+interface HostRun {
+    /** End of the host. */
+    end: number;
+    /** Position of the last `.`. */
+    lastDot: number;
+    /** Position of the `.` before the last one. */
+    secondLastDot: number;
+    /** Position of the last `_`. */
+    lastUnderscore: number;
+}
 
 /**
- * Core rule after text_join (so `a&#64;b.com` and `a\@b.com` are one text, as in cmark-gfm's
- * postprocess): links the e-mail addresses of {@link findEmails} in the text tokens of each inline
- * token, outside links and outside raw `<a>` elements.
+ * The host at `start` of a joined text: it goes on over `-`, `.`, `_` and every character that is
+ * neither whitespace nor punctuation.
+ *
+ * @param md - markdown-it instance.
+ * @param text - Joined text.
+ * @param start - Start of the host.
+ * @returns The host.
+ */
+function hostRunAt(md: MarkdownIt, text: string, start: number): HostRun {
+    const run: HostRun = { end: start, lastDot: -1, secondLastDot: -1, lastUnderscore: -1 };
+    while (run.end < text.length) {
+        const code = text.codePointAt(run.end)!;
+        if (code === DOT) {
+            run.secondLastDot = run.lastDot;
+            run.lastDot = run.end;
+        } else if (code === UNDERSCORE) {
+            run.lastUnderscore = run.end;
+        } else if (code !== DASH && isSpaceOrPunct(md, code)) {
+            break;
+        }
+        run.end += code > 0xffff ? 2 : 1;
+    }
+    return run;
+}
+
+/** Whether the part of `run` from `start` on has a `.` and no `_` in its last two segments. */
+function isHost(run: HostRun, start: number): boolean {
+    return run.lastDot >= start && run.lastUnderscore < Math.max(start, run.secondLastDot);
+}
+
+/**
+ * Length of a link of {@link findTextUrls} without its trailing ``! " & ' ) , . : ; < > ? ] }``.
+ * While the link has more `(` than `)`, it goes on to the next `)` that was left out.
+ *
+ * @param link - Link text from the host on.
+ * @returns The length to keep.
+ */
+function trimmedLength(link: string): number {
+    let end = link.length;
+    while (end > 0 && '!"&\'),.:;<>?]}'.includes(link[end - 1]!)) end--;
+    let opening = 0;
+    for (let i = 0; i < end; i++) {
+        if (link[i] === '(') opening++;
+        else if (link[i] === ')') opening--;
+    }
+    for (let close = link.indexOf(')', end); close >= 0 && opening > 0; close = link.indexOf(')', end)) {
+        end = close + 1;
+        opening--;
+    }
+    return end;
+}
+
+/**
+ * The URLs and `www.` links of a joined text, in any case, as GitHub makes them in a `.md` file
+ * after cmark-gfm's autolinks. A link goes on to whitespace (not to `<`), and then loses its
+ * trailing characters by {@link trimmedLength}. Unlike on GitHub, and as in Plotdown, `www\.` and
+ * `http\://` start no link.
+ *
+ * @param md - markdown-it instance.
+ * @param text - Joined text.
+ * @param isEscaped - Whether the character at a position was written with a backslash.
+ * @returns The links, in order.
+ */
+function findTextUrls(md: MarkdownIt, text: string, isEscaped: (index: number) => boolean): TextLink[] {
+    const links: TextLink[] = [];
+    // Starts within one host share its end, so the host is read once (a long run of `.www.a_b`
+    // would otherwise take quadratic time).
+    let run: HostRun | null = null;
+    const starts = /www\.|(?:https?|ftp):\/\//gi;
+    for (let match = starts.exec(text); match; match = starts.exec(text)) {
+        const start = match.index;
+        const isUrl = match[0].endsWith('/');
+        const hostStart = isUrl ? starts.lastIndex : start;
+        const allowed = isUrl
+            ? !isEscaped(hostStart - 3) && !isAsciiAlpha(text.charCodeAt(start - 1)) && isAsciiAlnum(text.charCodeAt(hostStart))
+            : !isEscaped(start + 3) && mayPrecedeWww(md, text, start);
+        if (allowed && (run === null || hostStart >= run.end)) run = hostRunAt(md, text, hostStart);
+        if (!allowed || run === null || !isHost(run, hostStart)) {
+            starts.lastIndex = start + 1;
+            continue;
+        }
+        let end = run.end;
+        while (end < text.length && !md.utils.isWhiteSpace(text.charCodeAt(end))) end++;
+        end = hostStart + trimmedLength(text.slice(hostStart, end));
+        const link = text.slice(start, end);
+        if (!isUrl) links.push({ start, end, url: `http://${link}` });
+        else links.push({ start, end, url: /^ftp/i.test(link) ? null : link });
+        starts.lastIndex = end;
+    }
+    return links;
+}
+
+/** Whether `token` is a character written with a backslash (`\@`). */
+function isEscape(token: Token): boolean {
+    return token.type === 'text_special' && token.info === 'escape';
+}
+
+/** Whether `token` is text that the autolinks of the joined text read. */
+function isText(token: Token): boolean {
+    return token.type === 'text' || (token.type === 'text_special' && token.info !== SKIP_INFO);
+}
+
+/**
+ * Joins neighboring text tokens and finds the autolinks in them: the e-mail addresses, then the
+ * URLs and `www.` in each text between them. Unlike on GitHub, and as in Plotdown, `\@` is not the
+ * `@` of an address.
+ *
+ * @param md - markdown-it instance.
+ * @param tokens - Neighboring text tokens.
+ * @param withUrls - Whether to look for URLs and `www.` too.
+ * @returns The joined text and its links, in order.
+ */
+function findTextLinks(md: MarkdownIt, tokens: Token[], withUrls: boolean): { text: string; links: TextLink[] } {
+    const escaped = new Set<number>();
+    let text = '';
+    let masked = '';
+    for (const token of tokens) {
+        if (isEscape(token)) escaped.add(text.length);
+        masked += isEscape(token) && token.content === '@' ? ' ' : token.content;
+        text += token.content;
+    }
+    const emails = findEmails(masked);
+    if (!withUrls) return { text, links: emails };
+    const links: TextLink[] = [];
+    let from = 0;
+    const addUrls = (to: number): void => {
+        const offset = from;
+        for (const link of findTextUrls(md, text.slice(offset, to), index => escaped.has(offset + index))) {
+            links.push({ start: offset + link.start, end: offset + link.end, url: link.url });
+        }
+    };
+    for (const email of emails) {
+        addUrls(email.start);
+        links.push(email);
+        from = email.end;
+    }
+    addUrls(text.length);
+    return { text, links };
+}
+
+/** Raw HTML that opens or closes a link, or an element in which GitHub makes no link of {@link findTextUrls}. */
+const HTML_OPEN_RE = /^<(a|code|kbd|pre)[>\s]/i;
+const HTML_CLOSE_RE = /^<\/(a|code|kbd|pre)\s*>/i;
+
+/**
+ * Core rule before text_join, which would lose which characters were written with a backslash:
+ * makes the links of {@link findTextLinks} in the text of each inline token, outside links and
+ * outside raw `<a>` elements; in raw `<code>`, `<kbd>` and `<pre>` elements, only the e-mail
+ * addresses.
  *
  * @param state - markdown-it core state.
  */
-const emailAutolinkRule: RuleCore = (state) => {
+const textAutolinkRule: RuleCore = (state) => {
     for (const block of state.tokens) {
         if (block.type !== 'inline' || !block.children) continue;
         const children = block.children;
-        let result: Token[] | undefined;
+        const nodes: Token[] = [];
         let linkLevel = 0;
         let htmlLinkLevel = 0;
+        let htmlCodeLevel = 0;
         for (let i = 0; i < children.length; i++) {
             const token = children[i]!;
             if (token.type === 'link_open') linkLevel++;
             else if (token.type === 'link_close') linkLevel--;
             else if (token.type === 'html_inline') {
-                if (HTML_LINK_OPEN_RE.test(token.content)) htmlLinkLevel++;
-                else if (HTML_LINK_CLOSE_RE.test(token.content) && htmlLinkLevel > 0) htmlLinkLevel--;
+                const name = (HTML_OPEN_RE.exec(token.content) ?? HTML_CLOSE_RE.exec(token.content))?.[1]?.toLowerCase();
+                const step = token.content.startsWith('</') ? -1 : 1;
+                if (name === 'a') htmlLinkLevel = Math.max(htmlLinkLevel + step, 0);
+                else if (name) htmlCodeLevel = Math.max(htmlCodeLevel + step, 0);
             }
-            const links = token.type === 'text' && linkLevel === 0 && htmlLinkLevel === 0 && token.content.includes('@')
-                ? findEmails(token.content) : [];
-            if (links.length === 0) {
-                result?.push(token);
+            if (!isText(token) || linkLevel > 0 || htmlLinkLevel > 0) {
+                nodes.push(token);
                 continue;
             }
-            result ??= children.slice(0, i);
-            const nodes = result;
+            const first = i;
+            while (i + 1 < children.length && isText(children[i + 1]!)) i++;
+            const run = children.slice(first, i + 1);
+            const { text, links } = findTextLinks(state.md, run, htmlCodeLevel === 0);
+            if (links.length === 0) {
+                // Not push(...run): the number of arguments of one call is limited.
+                for (const child of run) nodes.push(child);
+                continue;
+            }
             let level = token.level;
-            const make = (type: string, tag: string, nesting: Token['nesting']): Token => {
+            const make: MakeToken = (type, tag, nesting) => {
                 const t = new state.Token(type, tag, nesting);
                 if (nesting < 0) level--;
                 t.level = level;
@@ -672,22 +871,24 @@ const emailAutolinkRule: RuleCore = (state) => {
             };
             let last = 0;
             for (const link of links) {
-                if (link.start > last) make('text', '', 0).content = token.content.slice(last, link.start);
-                autolinkTokens(state.md, make, link.url, token.content.slice(link.start, link.end));
+                if (link.start > last) make('text', '', 0).content = text.slice(last, link.start);
+                const linkText = text.slice(link.start, link.end);
+                if (link.url === null) skippedToken(make, linkText);
+                else autolinkTokens(state.md, make, link.url, linkText);
                 last = link.end;
             }
-            if (last < token.content.length) make('text', '', 0).content = token.content.slice(last);
+            if (last < text.length) make('text', '', 0).content = text.slice(last);
         }
-        if (result) block.children = result;
+        block.children = nodes;
     }
 };
 
 /**
- * GFM autolinks as cmark-gfm's autolink extension makes them, in place of markdown-it's linkify
- * (create the instance with `linkify: false`): a URL with `http://` or `https://`, a host starting
- * with a lowercase `www.` (any domain), an e-mail address, and `mailto:` and `xmpp:` addresses. A
- * bare domain (`example.com`, `other.md`), `ftp://` and `//` stay text. Ported from cmark-gfm's
- * extensions/autolink.c (BSD-2-Clause, see third-party-licenses/cmark-gfm-LICENSE.txt).
+ * Autolinks as in a `.md` file on GitHub, in place of markdown-it's linkify (create the instance
+ * with `linkify: false`): a URL with `http://` or `https://`, a host starting with `www.` (any
+ * domain), an e-mail address, and `mailto:` and `xmpp:` addresses. A bare domain (`example.com`,
+ * `other.md`), `ftp://` and `//` stay text, and so do, unlike on GitHub, `www\.a.com`,
+ * `http\://a.com` and `a\@b.com`.
  *
  * @param md - markdown-it instance.
  */
@@ -695,7 +896,51 @@ export function autolinkPlugin(md: MarkdownIt): void {
     md.inline.ruler.at('text', textTokenize);
     md.inline.ruler.at('linkify', autolinkTokenize);
     md.inline.ruler.push('autolink_bracket', bracketTokenize);
-    md.core.ruler.after('text_join', 'autolink_email', emailAutolinkRule);
+    md.core.ruler.before('text_join', 'autolink_text', textAutolinkRule);
+}
+
+/**
+ * Turns the text_special tokens of an alt text into text and joins neighboring text tokens, also
+ * in an image inside the alt text.
+ *
+ * @param children - Tokens of the alt text.
+ * @returns The joined tokens.
+ */
+function joinAltText(children: Token[]): Token[] {
+    const out: Token[] = [];
+    for (const child of children) {
+        if (child.type === 'text_special') child.type = 'text';
+        if (child.type === 'image' && child.children) child.children = joinAltText(child.children);
+        const last = out[out.length - 1];
+        if (child.type === 'text' && last?.type === 'text') last.content += child.content;
+        else out.push(child);
+    }
+    return out;
+}
+
+/**
+ * Applies {@link joinAltText} to the alt text of every image.
+ *
+ * @param tokens - Tokens to look for images in, with their children.
+ */
+function joinImageAlt(tokens: Token[]): void {
+    for (const token of tokens) {
+        if (token.type === 'image' && token.children) token.children = joinAltText(token.children);
+        else if (token.children) joinImageAlt(token.children);
+    }
+}
+
+/**
+ * Keeps escaped characters, entities and `ftp://` URLs in the alt text of images: markdown-it's
+ * text_join does not read the tokens of an alt text, and its renderer leaves text_special out
+ * (`![a\*b](u)` got the alt text `ab`).
+ *
+ * @param md - markdown-it instance.
+ */
+export function imageAltPlugin(md: MarkdownIt): void {
+    md.core.ruler.after('text_join', 'image_alt', (state) => {
+        joinImageAlt(state.tokens);
+    });
 }
 
 /** Class added to lists whose items are separated by blank lines (loose lists). */

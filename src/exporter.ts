@@ -35,7 +35,7 @@ import { exportOutputPath, fileNameWithoutExtension } from './markdown-files.js'
 import { DEFAULT_PREVIEW_FONT_SIZE, MERMAID_THEME_SET, type Config, type PdfPaperSize, type PreviewTextWidth, type TableVerticalAlign, type TableWrap } from './config.js';
 import katexPlugin, { type MarkdownKatexOptions } from '@vscode/markdown-it-katex';
 import taskLists from 'markdown-it-task-lists';
-import { strikethroughPlugin, autolinkPlugin, fileLinkPlugin, listLooseClassPlugin, footnotePlugin, alertPlugin, tableScrollFramePlugin, frontMatterPlugin } from './markdown-rules.js';
+import { strikethroughPlugin, autolinkPlugin, imageAltPlugin, fileLinkPlugin, listLooseClassPlugin, footnotePlugin, alertPlugin, tableScrollFramePlugin, frontMatterPlugin } from './markdown-rules.js';
 import { TABLE_SCROLL_FRAME_CLASS, TABLE_SCROLL_SCRIPT } from './table-scroll-script.js';
 import { loadingOverlayHtml } from './loading-overlay.js';
 import { PREVIEW_ZOOM_VAR, TEXT_COLUMN_SCRIPT_ID, textColumnInitScript } from './text-column.js';
@@ -325,6 +325,7 @@ function getOrCreateMd(config: Config, withSourceMap?: boolean): MarkdownIt {
     const md = new MarkdownIt(MD_OPTIONS);
     // GitHub-style autolinks, `~`/`~~` strikethrough, footnotes and loose-list class (see markdown-rules.ts).
     md.use(autolinkPlugin);
+    md.use(imageAltPlugin);
     md.use(fileLinkPlugin);
     md.use(strikethroughPlugin);
     // GFM task lists as read-only checkboxes: enabled: false keeps the `disabled` attribute,
