@@ -525,7 +525,7 @@ Markdown 파일(`.md`, `.markdown` 등 VS Code의 Markdown 미리보기가 다�
 | `*.d2` | `plantumlD2PreviewEditor` |
 
 - **이전 VS Code** — VS Code 1.100 이전에는 **읽기용 보기로 전환**과 **소스로 전환**이 표시되지 않으므로, 대신 **연결 프로그램...**으로 읽기용 보기를 여세요.
-- **Git diff** — VS Code 1.129 이상에서는 읽기용 보기로 열도록 설정한 파일이라도 diff는 텍스트 diff로 열립니다. Markdown 파일의 diff를 변경 전과 변경 후의 두 읽기용 보기로 나란히 열려면 설정에 `"workbench.diffEditorAssociations": { "*.md": "plantumlMarkdownPreviewEditor" }`를 추가하세요. VS Code 1.129 이전에는 읽기용 보기로 열도록 설정한 Markdown 파일의 diff가 이 설정 없이도 이렇게 열립니다.
+- **Git diff** — VS Code 1.121 이상에서는 Markdown 파일의 텍스트 diff에서 편집기 제목 표시줄의 미리보기 버튼이나 `Cmd+Shift+V`(Mac) / `Ctrl+Shift+V`(Windows / Linux)를 누르면 같은 탭에서 변경 전과 변경 후의 두 읽기용 보기를 나란히 놓은 화면으로 전환됩니다. 변경된 부분은 색으로 표시되고 양쪽이 함께 스크롤됩니다. 같은 키를 다시 누르면 텍스트 diff로 돌아갑니다. diff를 처음부터 이렇게 열려면 설정에 `"workbench.diffEditorAssociations": { "*.md": "plantumlMarkdownPreviewEditor" }`를 추가하세요(VS Code 1.120 이상). VS Code 1.129 이전에는 읽기용 보기로 열도록 설정한 Markdown 파일의 diff가 이 설정 없이도 이렇게 열립니다.
 - **표준 버튼** — `useAsDefaultPreview`가 켜져 있으면(기본값) VS Code의 **미리 보기로 열기** 버튼(VS Code 1.119 이상)과 `Ctrl+Shift+V`(VS Code 1.100 이상)가 읽기용 보기로 전환합니다. [설정](#설정)을 참조하세요.
 - **링크** — 다른 파일로 가는 링크를 클릭하면, 소스를 열지 않고 같은 편집기 그룹의 새 탭으로 엽니다. Markdown, PlantUML, Mermaid, D2 파일은 읽기용 보기로 열리고(Markdown 파일은 `#` 뒤의 제목까지 스크롤), 그 밖의 파일은 해당 파일의 편집기로 열리며, 폴더는 탐색기에 표시됩니다.
 

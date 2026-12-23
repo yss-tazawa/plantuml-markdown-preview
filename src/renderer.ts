@@ -11,6 +11,7 @@ import type { Options as MarkdownItOptions } from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs' with { "resolution-mode": "import" };
 import { renderToSvg } from './plantuml.js';
 import type { Config } from './config.js';
+import { SOURCE_RANGE_ATTR } from './diff-lines.js';
 import type { FrontMatterEnv } from './markdown-rules.js';
 
 /** Environment object passed to md.render() for pre-rendered diagram lookup. */
@@ -143,8 +144,10 @@ export function plantumlPlugin(md: MarkdownIt, config: Config): MarkdownIt {
         const lang = (token.info || '').trim().toLowerCase();
         const sourceLine = token.meta && token.meta.sourceLine != null
             ? token.meta.sourceLine : null;
-        const lineAttr = sourceLine != null
-            ? ` data-source-line="${sourceLine}"` : '';
+        const rangeAttr = token.meta && token.meta.sourceRange
+            ? ` ${SOURCE_RANGE_ATTR}="${token.meta.sourceRange}"` : '';
+        const lineAttr = (sourceLine != null
+            ? ` data-source-line="${sourceLine}"` : '') + rangeAttr;
 
         // End-of-fence marker: invisible span at the bottom of the block for scroll sync anchor density
         const sourceLineEnd = token.meta && token.meta.sourceLineEnd != null
@@ -175,7 +178,7 @@ export function plantumlPlugin(md: MarkdownIt, config: Config): MarkdownIt {
 
         if (lang !== 'plantuml') {
             const defaultOutput = defaultFence(tokens, idx, opts, env, self);
-            if (lineAttr) {
+            if (sourceLine != null) {
                 return `<div${lineAttr}>${defaultOutput}${endLineMarker}</div>\n`;
             }
             return defaultOutput;

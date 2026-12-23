@@ -15,6 +15,7 @@ import type { ReadingView, ReadingViewKind } from './reading-view.js';
 import { addReadingView, removeReadingView, getActiveReadingView, type ReadingViewEntry } from './preview-registry.js';
 import { createMarkdownReadingView } from './preview.js';
 import { showRevisionDocument } from './revision-preview.js';
+import { isDiffOfReadingViewsActive, switchActiveDiff, trackDiffView } from './diff-views.js';
 import { createPumlReadingView } from './puml-preview.js';
 import { createMermaidReadingView } from './mermaid-preview.js';
 import { createD2ReadingView } from './d2-preview.js';
@@ -40,6 +41,8 @@ const READING_VIEW_EXTENSIONS: Readonly<Record<ReadingViewKind, readonly string[
 
 /** Context key that shows the commands switching a tab in place. */
 const CAN_SWITCH_IN_PLACE_CONTEXT = 'plantumlMarkdownPreview.canSwitchInPlace';
+/** Context key set while {@link canSwitchDiffInPlace} is true. */
+const CAN_SWITCH_DIFF_IN_PLACE_CONTEXT = 'plantumlMarkdownPreview.canSwitchDiffInPlace';
 
 /** Whether this VS Code has `reopenActiveEditorWith`; false until {@link detectSwitchInPlace} finds it. */
 let switchInPlace = false;
@@ -74,6 +77,22 @@ export async function canSwitchInPlace(): Promise<boolean> {
 }
 
 /**
+ * Whether this VS Code can switch a text diff to two Reading Views in place. Before
+ * VS Code 1.121, the command replaces the diff with its right side alone.
+ *
+ * @returns True in a VS Code that keeps both sides.
+ */
+export async function canSwitchDiffInPlace(): Promise<boolean> {
+    return await canSwitchInPlace() && keepsDiffSides();
+}
+
+/** Whether `reopenActiveEditorWith` of this VS Code keeps both sides of a diff. */
+function keepsDiffSides(): boolean {
+    const [major, minor] = vscode.version.split('.').map(Number);
+    return major > 1 || (major === 1 && minor >= 121);
+}
+
+/**
  * Find out whether this VS Code has `reopenActiveEditorWith`, and set the context key
  * that shows the switching commands when it does.
  *
@@ -84,6 +103,7 @@ export function detectSwitchInPlace(): Promise<void> {
         const commands = await vscode.commands.getCommands();
         switchInPlace = commands.includes('reopenActiveEditorWith');
         if (switchInPlace) await vscode.commands.executeCommand('setContext', CAN_SWITCH_IN_PLACE_CONTEXT, true);
+        if (switchInPlace && keepsDiffSides()) await vscode.commands.executeCommand('setContext', CAN_SWITCH_DIFF_IN_PLACE_CONTEXT, true);
     })();
     detection = run.catch(() => {});
     return run;
@@ -97,6 +117,7 @@ export function detectSwitchInPlace(): Promise<void> {
 export async function releaseSwitchInPlace(): Promise<void> {
     if (!switchInPlace) return;
     await vscode.commands.executeCommand('setContext', CAN_SWITCH_IN_PLACE_CONTEXT, undefined);
+    await vscode.commands.executeCommand('setContext', CAN_SWITCH_DIFF_IN_PLACE_CONTEXT, undefined);
 }
 
 /**
@@ -109,7 +130,8 @@ export async function reopenAsSource(): Promise<void> {
     const reading = getActiveReadingView();
     const view = reading?.rendered && reading.view.kind === 'markdown' ? reading.view : undefined;
     const line = view?.getScrolledLine() ?? null;
-    await vscode.commands.executeCommand('reopenActiveEditorWith', 'default');
+    if (isDiffOfReadingViewsActive()) await switchActiveDiff('default');
+    else await vscode.commands.executeCommand('reopenActiveEditorWith', 'default');
     if (view && line !== null) revealLineInSource(view.filePath(), line);
 }
 
@@ -226,6 +248,7 @@ export class ReadingViewProvider implements vscode.CustomTextEditorProvider {
         if (this.kind === 'markdown' || this.kind === 'puml') this.host.handleOpenEvent(config);
         const view = createReadingView(this.kind, panel, document.uri.fsPath, config, this.host.outputChannel);
         this.track({ rendered: true, kind: this.kind, panel, view });
+        if (view.kind === 'markdown') trackDiffView({ panel, uri: document.uri, renderedText: () => view.getLastRenderedText() });
         await untilCancelled(view.firstRender, token);
     }
 

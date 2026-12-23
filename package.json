@@ -211,6 +211,15 @@
         "category": "%command.category%"
       },
       {
+        "command": "plantuml-markdown-preview.reopenDiffAsReadingView",
+        "title": "%command.reopenAsReadingView.title%",
+        "category": "%command.category%",
+        "icon": {
+          "light": "images/plotdown-preview-icon-light.svg",
+          "dark": "images/plotdown-preview-icon-dark.svg"
+        }
+      },
+      {
         "command": "plantuml-markdown-preview.showPreviewToSide",
         "title": "%command.showPreviewToSide.title%",
         "category": "%command.category%",
@@ -605,6 +614,10 @@
           "when": "false"
         },
         {
+          "command": "plantuml-markdown-preview.reopenDiffAsReadingView",
+          "when": "false"
+        },
+        {
           "command": "plantuml-markdown-preview.showFrontMatter",
           "when": "config.plantumlMarkdownPreview.showFrontMatter == false"
         },
@@ -711,12 +724,22 @@
         },
         {
           "command": "plantuml-markdown-preview.reopenAsSource",
-          "when": "plantumlMarkdownPreview.canSwitchInPlace && activeCustomEditorId =~ /^plantuml(Markdown|Puml|Mermaid|D2)PreviewEditor$/ && !activeCustomEditorTextDiff",
+          "when": "plantumlMarkdownPreview.canSwitchInPlace && activeWebviewPanelId =~ /^plantuml(Markdown|Puml|Mermaid|D2)PreviewEditor$/ && !activeCustomEditorTextDiff",
           "group": "navigation@3"
         },
         {
           "command": "plantuml-markdown-preview.openPreview",
-          "when": "editorLangId =~ /^(markdown|prompt|instructions|chatagent|skill)$/",
+          "when": "editorLangId =~ /^(markdown|prompt|instructions|chatagent|skill)$/ && activeEditor != workbench.editors.textDiffEditor",
+          "group": "navigation"
+        },
+        {
+          "command": "plantuml-markdown-preview.openPreview",
+          "when": "editorLangId =~ /^(markdown|prompt|instructions|chatagent|skill)$/ && activeEditor == workbench.editors.textDiffEditor && !plantumlMarkdownPreview.canSwitchDiffInPlace",
+          "group": "navigation"
+        },
+        {
+          "command": "plantuml-markdown-preview.reopenDiffAsReadingView",
+          "when": "editorLangId =~ /^(markdown|prompt|instructions|chatagent|skill)$/ && activeEditor == workbench.editors.textDiffEditor && plantumlMarkdownPreview.canSwitchDiffInPlace",
           "group": "navigation"
         },
         {
@@ -1201,7 +1224,7 @@
         "command": "plantuml-markdown-preview.reopenAsSource",
         "key": "ctrl+shift+v",
         "mac": "cmd+shift+v",
-        "when": "!terminalFocus && plantumlMarkdownPreview.canSwitchInPlace && activeCustomEditorId =~ /^plantuml(Markdown|Puml|Mermaid|D2)PreviewEditor$/"
+        "when": "!terminalFocus && plantumlMarkdownPreview.canSwitchInPlace && activeWebviewPanelId =~ /^plantuml(Markdown|Puml|Mermaid|D2)PreviewEditor$/"
       }
     ],
     "configuration": {

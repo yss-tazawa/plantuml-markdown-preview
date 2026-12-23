@@ -34,7 +34,8 @@ import { PreviewManager } from './src/preview.js';
 import { execJava, extractPlantUmlBlocks, findLiveSourceDocument, isLiveSourceUri } from './src/utils.js';
 import { isMarkdownFile } from './src/markdown-files.js';
 import { getActiveReadingView, allReadingViews, removeReadingView, pickTargetPath, landsOnNotice, markdownViewShowing } from './src/preview-registry.js';
-import { registerReadingViews, detectSwitchInPlace, canSwitchInPlace, releaseSwitchInPlace, reopenAsSource, reopenAsReadingView, READING_VIEW_TYPES, noticeMessage, readingViewTypeForFile } from './src/preview-editor.js';
+import { restoreDiffs } from './src/diff-views.js';
+import { registerReadingViews, detectSwitchInPlace, canSwitchDiffInPlace, canSwitchInPlace, releaseSwitchInPlace, reopenAsSource, reopenAsReadingView, READING_VIEW_TYPES, noticeMessage, readingViewTypeForFile } from './src/preview-editor.js';
 import { DIAGRAM_LINK_EXTENSIONS } from './src/link-open.js';
 import { registerDefaultPreview, syncBuiltinReplacement, releaseBuiltinReplacement, isReplacingBuiltin } from './src/default-preview.js';
 import { clearBrowserCache } from './src/browser-finder.js';
@@ -659,6 +660,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     );
     detectSwitchInPlace()
         .catch(err => channel.appendLine(`[reading view] could not detect in-place switching: ${err}`));
+    canSwitchDiffInPlace()
+        .then(canReopen => canReopen ? restoreDiffs(context.workspaceState, READING_VIEW_TYPES.markdown) : undefined)
+        .catch(err => channel.appendLine(`[reading view] could not open the diffs again: ${err}`));
     /** Hide or show the built-in preview entries for the setting, once in-place switching is known. */
     const syncDefaultPreview = (): void => {
         syncBuiltinReplacement()

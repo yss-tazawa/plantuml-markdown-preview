@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- The version of a Markdown file before a change can now be shown in Reading View: with `"workbench.diffEditorAssociations": { "*.md": "plantumlMarkdownPreviewEditor" }` in the settings (VS Code 1.120 or later), a Git diff opens as two Reading Views side by side
+- A text diff of a Markdown file can now be switched to two Reading Views side by side in the same tab, with the changes marked in color and both sides scrolling together, using the preview button in the editor title bar or `Cmd+Shift+V` / `Ctrl+Shift+V` (VS Code 1.121 or later); to open diffs this way from the start, see Reading View in the README
 - In the Markdown preview, Reading View, the preview of a Git revision, and exported HTML and PDF, an image or a link with a `file:///` path (such as `![](file:///Users/me/Pictures/cat.png)`) is now shown as an image or a link instead of plain text, also for an image outside the workspace folder
 - `htmlImages` setting for local images in HTML export: embedded in the HTML file (`embed`, default), copied to a folder next to the HTML (`copy`), or with the paths left as written (`keep`)
 
@@ -23,8 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - In the Markdown preview, Reading View, the preview of a Git revision, and exported HTML and PDF, a character written with a backslash or as an entity (such as `\*` or `&amp;`) is no longer missing from the alt text of an image
-- In PDF export, an image with a relative path (such as `![](img/a.png)`) is now shown instead of missing
-- In the Markdown preview, Reading View and the preview of a Git revision, an image with a relative path that contains a space or a non-ASCII character (such as `![](my%20cat.png)` or `![](設計.png)`), or that leads outside the workspace folder, is now shown
+- In PDF export, an image with a relative path (such as `img/a.png`) is now shown instead of missing
+- In the Markdown preview, Reading View and the preview of a Git revision, an image with a relative path that contains a space or a non-ASCII character (such as `my%20cat.png` or `設計.png`), or that leads outside the workspace folder, is now shown
 - In the Markdown preview, Reading View and the preview of a Git revision, an image starting with `/` is now taken from the workspace folder, as links already were and as on GitHub, instead of the root of the disk; on Linux, an image in the workspace folder written with its full path from `/` is no longer shown (write it as `file:///…`)
 - In the Markdown preview, Reading View and the preview of a Git revision, a link to a file whose name contains `#` or `?` (such as `a#1.md` or `a?1.md`) now opens that file instead of dropping the text after `#` or `?`; a `#` after a file name with an extension (such as `a.md#heading` or `notes.txt#L10`) still opens the file at the heading or lines, and a `#` after a name without an extension (such as `README#usage`) is now part of the file name
 - In the Markdown preview and Reading View, after scrolling, zooming or changing the text width, the view no longer shifts slightly when the document is edited, an image finishes loading or the view is reloaded

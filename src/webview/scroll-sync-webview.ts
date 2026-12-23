@@ -12,6 +12,7 @@
  * - A body update and a settled image put back the element the TOC or a link jumped to, or else the line
  * - A click on a link to a file posts openLink; jumpToFragment jumps to a link's target as an in-page link does
  * - A page or body rendered for a link jumps to its target once, in the frame after its Mermaid diagrams are drawn
+ * - In a diff of two Reading Views: marks the changes (diff-marks.ts), scrolls with the other side and reports the focus
  *
  * Dynamic parameters are passed via data-* attributes on the <script> element.
  */
@@ -26,6 +27,8 @@ import type { PreviewTextWidth } from '../config.js';
 import { scrollIntoViewWithTopGap } from './jump-top-gap.js';
 import { linkClickAction } from '../link-open.js';
 import { refreshTableScroll } from './table-scroll-hint.js';
+import { applyDiffMarks, clearDiffMarks, updateDiffColors } from './diff-marks.js';
+import type { SideChanges } from '../diff-lines.js';
 
 declare function acquireVsCodeApi(): { postMessage(msg: unknown): void; getState(): unknown; setState(state: unknown): void };
 
@@ -105,6 +108,13 @@ interface Anchor {
     type SyncMasterState = 'none' | 'editor' | 'preview';
     let syncMaster: SyncMasterState = 'none';
     let syncMasterTimer: ReturnType<typeof setTimeout> | null = null;
+
+    /** The side of a diff this page shows; null outside a diff. */
+    let diffSide: 'left' | 'right' | null = null;
+    /** Changes to mark; null until those of the body shown arrive. */
+    let diffChanges: SideChanges | null = null;
+    /** Anchors of the whole document for the scroll sync of a diff; dropped with `anchors`. */
+    let diffAnchors: { base: Anchor[] | null; list: Anchor[] } | null = null;
 
     // Coalescing state for rapid updateBody messages
     let pendingBodyUpdate: { html: string; hasMermaid: boolean; scrollTo: { line: number; maxTopLine: number; atBottom: boolean } | null; themeCss: string | null; linkFragment: string | null } | null = null;
@@ -363,6 +373,106 @@ interface Anchor {
         lastSentLine = line;
         vscode.postMessage({ type: 'revealLine', line: line });
     }
+
+    // --- Scroll sync between the two sides of a diff ---
+
+    /**
+     * Anchors from the top of the document to its end, not to the scroll position of the
+     * editor's end: the two sides are matched by what is on screen.
+     * @returns The anchors, or null when the page has no source lines.
+     */
+    function ensureDiffAnchors(): Anchor[] | null {
+        if (!diffChanges) return null;
+        const base = ensureAnchors(lastMaxTopLine);
+        if (diffAnchors && diffAnchors.base === base) return diffAnchors.list;
+        const list = buildAnchors(-1);
+        if (!list) return null;
+        const end = { line: diffChanges.lines.length, pixel: Math.max(document.body.scrollHeight, list[list.length - 1].pixel) };
+        diffAnchors = { base: base, list: [...list.filter(a => a.line < end.line), end] };
+        return diffAnchors.list;
+    }
+
+    /**
+     * Point of the view the two sides are matched at, for a scroll position: the middle, moving to
+     * the top edge at the top of the page and to the bottom edge at its end, so that both sides
+     * reach their ends together.
+     * @param scrollTop - Scroll position (px).
+     * @param maxTop - Largest scroll position (px).
+     * @returns The point in the document (px).
+     */
+    function diffPointAt(scrollTop: number, maxTop: number): number {
+        const height = window.innerHeight;
+        if (maxTop <= height) return scrollTop * (1 + height / Math.max(1, maxTop));
+        return scrollTop + Math.max(Math.min(scrollTop, height / 2), height - (maxTop - scrollTop));
+    }
+
+    /**
+     * Scroll position that shows a point where {@link diffPointAt} takes it.
+     * @param point - Point in the document (px).
+     * @param maxTop - Largest scroll position (px).
+     * @returns The scroll position (px).
+     */
+    function diffScrollTopFor(point: number, maxTop: number): number {
+        const height = window.innerHeight;
+        if (maxTop <= height) return point / (1 + height / Math.max(1, maxTop));
+        if (point <= height) return point / 2;
+        return Math.min(point - height / 2, (point - height + maxTop) / 2);
+    }
+
+    /** Tell the other side of the diff which line it has to show. */
+    function postDiffScroll(): void {
+        const list = ensureDiffAnchors();
+        if (!list) return;
+        const maxTop = Math.max(0, document.body.scrollHeight - window.innerHeight);
+        vscode.postMessage({ type: 'diffScroll', line: pixelToLine(list, diffPointAt(window.scrollY, maxTop)) });
+    }
+
+    /**
+     * Follow a scroll of the other side of the diff.
+     * @param line - The line of this side that corresponds to the one shown there.
+     */
+    function followDiffScroll(line: number): void {
+        const list = ensureDiffAnchors();
+        if (!list) return;
+        const maxTop = Math.max(0, document.body.scrollHeight - window.innerHeight);
+        const top = Math.round(diffScrollTopFor(lineToPixel(list, line), maxTop));
+        setSyncMaster('editor');
+        if (smoothScrollTimer) { clearTimeout(smoothScrollTimer); smoothScrollTimer = null; }
+        jumpTargetId = null;
+        if (Math.abs(top - window.scrollY) >= 1) {
+            expectingScrollEvent = true;
+            window.scrollTo({ top: top, behavior: 'instant' });
+            requestAnimationFrame(function () { expectingScrollEvent = false; });
+        }
+        // A body update and a settled image put this line back in the middle of the view.
+        const anc = ensureAnchors(lastMaxTopLine);
+        if (anc) lastSentLine = pixelToLine(anc, window.scrollY + window.innerHeight / 2);
+    }
+
+    /**
+     * Bring the first change into view when the diff opens. A page that starts at the position of
+     * the source it was switched from, or that the reader has scrolled, stays where it is.
+     * @param line - Line of the first change.
+     */
+    function revealFirstChange(line: number): void {
+        vscode.postMessage({ type: 'diffRevealed' });
+        if (INITIAL_LINE > 0 || INITIAL_AT_BOTTOM || window.scrollY > 0) return;
+        const list = ensureDiffAnchors();
+        if (list && lineToPixel(list, line + 1) > window.innerHeight) followDiffScroll(line);
+    }
+
+    /** Mark the changes in the page, or remove the marks when it is not in a diff. */
+    function showDiffMarks(): void {
+        const container = document.getElementById('preview-content');
+        if (!container) return;
+        if (diffSide && diffChanges) applyDiffMarks(container, diffSide, diffChanges);
+        else clearDiffMarks(container);
+    }
+
+    // VS Code does not select the editor group when a side of a diff is clicked: ask the extension to.
+    window.addEventListener('focus', function () {
+        if (diffSide) vscode.postMessage({ type: 'diffFocused' });
+    });
 
     // --- Preview zoom ---
 
@@ -799,6 +909,27 @@ interface Anchor {
             if (syncMaster === 'preview' && !message.force) return;
             setSyncMaster('editor');
             scrollToSourceLine(message.line, message.maxTopLine, message.atBottom, !!message.instant);
+        } else if (message && message.type === 'setDiff') {
+            const wasInDiff = diffSide !== null;
+            diffSide = message.side === 'left' || message.side === 'right' ? message.side : null;
+            diffChanges = message.changes || null;
+            diffAnchors = null;
+            // A body still to be shown gets its marks with it (applyPendingBodyUpdate).
+            if (!pendingBodyUpdate) showDiffMarks();
+            // The left side starts, and starts again after a render, at its top: bring it to where this side is.
+            if (diffSide === 'right') {
+                const revealLine = typeof message.revealLine === 'number' ? message.revealLine : null;
+                // The timer runs after that of a body still to be shown (applyPendingBodyUpdate).
+                setTimeout(function () {
+                    requestAnimationFrame(function () {
+                        if (revealLine !== null) revealFirstChange(revealLine);
+                        if (window.scrollY > 0) postDiffScroll();
+                    });
+                }, 0);
+            }
+            if (diffSide && !wasInDiff && document.hasFocus()) vscode.postMessage({ type: 'diffFocused' });
+        } else if (message && message.type === 'diffScrollTo' && typeof message.line === 'number') {
+            followDiffScroll(message.line);
         } else if (message && message.type === 'jumpToFragment' && typeof message.fragment === 'string') {
             jumpToFragment(message.fragment);
         } else if (message && message.type === 'updateTheme' && typeof message.css === 'string') {
@@ -806,6 +937,7 @@ interface Anchor {
             if (styleEl) styleEl.textContent = message.css;
             anchors = null;
             requestAnimationFrame(notifyDiagramViewers);
+            if (diffSide) updateDiffColors();
         } else if (message && message.type === 'reinitMermaid' && typeof message.theme === 'string') {
             // Re-initialize Mermaid with a new theme so the next __renderMermaid() uses it,
             // or leave it for the init that runs once the library has loaded.
@@ -831,6 +963,8 @@ interface Anchor {
             // The text after `#` of a link stays with a later update that has none.
             const linkFragment = typeof message.linkFragment === 'string' ? message.linkFragment
                 : pendingBodyUpdate ? pendingBodyUpdate.linkFragment : null;
+            // The changes sent so far are those of the body being replaced; the new ones follow it.
+            diffChanges = null;
             pendingBodyUpdate = { html: message.html, hasMermaid: !!message.hasMermaid, scrollTo: message.scrollTo || null, themeCss: message.themeCss || null, linkFragment: linkFragment };
             if (!bodyUpdateTimerId) {
                 bodyUpdateTimerId = setTimeout(applyPendingBodyUpdate, 0);
@@ -998,6 +1132,8 @@ interface Anchor {
      * Sends revealLine message to Extension Host with the computed source line.
      */
     let scrollThrottle: ReturnType<typeof setTimeout> | null = null;
+    /** Frame that tells the other side of a diff about a scroll, or 0. */
+    let diffScrollFrame = 0;
     window.addEventListener('scroll', function () {
         const target = jumpTargetId !== null ? document.getElementById(jumpTargetId) : null;
         const top = target ? target.getBoundingClientRect().top * measureScale() : null;
@@ -1010,6 +1146,12 @@ interface Anchor {
         jumpTargetTop = top;
         if (syncMaster === 'editor') return;
         setSyncMaster('preview');
+        if (diffSide && !diffScrollFrame) {
+            diffScrollFrame = requestAnimationFrame(function () {
+                diffScrollFrame = 0;
+                if (syncMaster !== 'editor') postDiffScroll();
+            });
+        }
         if (scrollThrottle) return;
         scrollThrottle = setTimeout(function () {
             scrollThrottle = null;
@@ -1059,6 +1201,7 @@ interface Anchor {
         if (current === lastThemeKey) return; // e.g. the context-menu class
         lastThemeKey = current;
         requestAnimationFrame(notifyDiagramViewers);
+        if (diffSide) updateDiffColors();
     });
     colorThemeObserver.observe(document.body, {
         attributes: true, attributeFilter: ['class', 'data-vscode-theme-id', 'data-vscode-theme-name'],
@@ -1159,6 +1302,7 @@ interface Anchor {
         }
 
         anchors = null;
+        if (diffSide) showDiffMarks();
 
         const linkFragment = update.linkFragment;
         /** Jump to the target of the link the body was rendered for, in the next frame. */
@@ -1305,6 +1449,7 @@ interface Anchor {
         scrollIntoViewWithTopGap(target, { behavior: 'instant' });
         requestAnimationFrame(function () { expectingScrollEvent = false; });
         previewSyncSource();
+        if (diffSide) postDiffScroll();
         // Set after previewSyncSource, which records the line restored when the element is gone.
         jumpTargetId = target.id;
         jumpTargetTop = target.getBoundingClientRect().top * measureScale();

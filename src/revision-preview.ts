@@ -29,6 +29,7 @@ import { RENDER_KEYS, SYNC_MASTER_TIMEOUT_MS, nextPreviewId, changeMarkdownTheme
 import { getScrollSyncScriptTag } from './scroll-sync.js';
 import { clearCache } from './plantuml.js';
 import { clearServerCache } from './plantuml-server.js';
+import { diffViewRendered, handleDiffMessage, trackDiffView } from './diff-views.js';
 import { handleServerEvent } from './local-server.js';
 import { updateDiagramViewer, closeStaleViewers, disposeViewersOf, setPendingSaveDiagram, handlePngFromPreview, handleCopyResult } from './diagram-viewer.js';
 import { trackZoomPanel, handleZoomChanged, getPreviewZoom, postPreviewZoom } from './preview-zoom.js';
@@ -57,6 +58,8 @@ interface RevisionPanel {
     document: vscode.TextDocument | null;
     /** Content at the revision last read, or null when the file does not exist there. */
     content: string | null;
+    /** Content the page shows, or null when it shows an error page or nothing yet. */
+    renderedText: string | null;
     /** Pending read after a change in the repository. */
     refreshTimer: ReturnType<typeof setTimeout> | null;
     /** Sequence number of the latest read; an older read that finishes later is dropped. */
@@ -239,6 +242,8 @@ async function renderPanel(entry: RevisionPanel, config: Config): Promise<void> 
         localResourceRoots: [...roots, ...foldersOutside(imageFolders, roots.map(uri => uri.fsPath)).map(folder => vscode.Uri.file(folder))],
     };
     panel.webview.html = page;
+    entry.renderedText = isErrorPage ? null : content;
+    diffViewRendered(panel);
 }
 
 /** A message the page's script posts (scroll-sync-webview.ts); the others are for the preview's editor sync. */
@@ -256,6 +261,7 @@ interface PageMessage {
     data?: string;
     success?: boolean;
     href?: unknown;
+    line?: unknown;
 }
 
 /**
@@ -268,7 +274,9 @@ interface PageMessage {
  * @param message - The message.
  */
 function handlePageMessage(entry: RevisionPanel, message: PageMessage): void {
+    if (handleDiffMessage(entry.panel, message)) return;
     if (message.type === 'webviewReady') {
+        diffViewRendered(entry.panel);
         postPreviewZoom(entry.panel);
         postPreviewTextWidth(entry.panel, true);
     } else if (message.type === 'zoomChanged') {
@@ -401,13 +409,14 @@ export async function showRevisionDocument(
         filePath: document.uri.fsPath,
         // The id keeps apart the panels of one document (VS Code can split a custom editor).
         revision: { ref: `${document.uri.toString()}\n${id}`, label: document.uri.scheme },
-        document, content: document.getText(), refreshTimer: null, readSeq: 0, renderSeq: 0, watchers: [],
+        document, content: document.getText(), renderedText: null, refreshTimer: null, readSeq: 0, renderSeq: 0, watchers: [],
     };
     trackPanel(entry);
     // The provider of the document changes its text when the revision moves.
     entry.watchers.push(vscode.workspace.onDidChangeTextDocument(event => {
         if (event.document === document) scheduleRefresh(entry);
     }));
+    trackDiffView({ panel, uri: document.uri, renderedText: () => entry.renderedText });
     lastConfig = config;
     await renderPanel(entry, config);
 }
@@ -471,7 +480,7 @@ export async function openRevisionPreview(
             panel, id: nextPreviewId(),
             enableDiagramViewer: vscode.workspace.getConfiguration('plantumlMarkdownPreview').get<boolean>('enableDiagramViewer', true),
             showsError: false,
-            filePath, revision, document: null, content, refreshTimer: null, readSeq: 0, renderSeq: 0, watchers: [],
+            filePath, revision, document: null, content, renderedText: null, refreshTimer: null, readSeq: 0, renderSeq: 0, watchers: [],
         };
         entry = created;
         trackPanel(created);

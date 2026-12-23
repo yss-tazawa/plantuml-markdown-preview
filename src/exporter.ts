@@ -33,6 +33,7 @@ import { renderAllD2 } from './d2-renderer.js';
 import { findBrowser } from './browser-finder.js';
 import { exportOutputPath, fileNameWithoutExtension } from './markdown-files.js';
 import { DEFAULT_PREVIEW_FONT_SIZE, MERMAID_THEME_SET, type Config, type PdfPaperSize, type PreviewTextWidth, type TableVerticalAlign, type TableWrap } from './config.js';
+import { SOURCE_RANGE_ATTR } from './diff-lines.js';
 import katexPlugin, { type MarkdownKatexOptions } from '@vscode/markdown-it-katex';
 import taskLists from 'markdown-it-task-lists';
 import { strikethroughPlugin, autolinkPlugin, imageAltPlugin, fileLinkPlugin, listLooseClassPlugin, footnotePlugin, alertPlugin, tableScrollFramePlugin, frontMatterPlugin } from './markdown-rules.js';
@@ -301,6 +302,31 @@ function invalidateMdCache(config: Config): void {
 }
 
 /**
+ * Write the lines a block spans into the output of the renderers that ignore a token's
+ * attributes: a math block gets the attribute, and raw HTML, which may hold any part of an
+ * element, is put between two comments.
+ *
+ * @param md - markdown-it instance with the source_map core rule.
+ */
+function addRangesToRawBlocks(md: MarkdownIt): void {
+    for (const name of ['math_block', 'math_inline_block', 'math_inline_bare_block']) {
+        const render = md.renderer.rules[name];
+        if (!render) continue;
+        md.renderer.rules[name] = (tokens, idx, options, env, self) => {
+            const range = tokens[idx].attrGet(SOURCE_RANGE_ATTR);
+            const html = render(tokens, idx, options, env, self);
+            return range ? html.replace(/^<p /, `<p ${SOURCE_RANGE_ATTR}="${range}" `) : html;
+        };
+    }
+    const renderHtmlBlock = md.renderer.rules.html_block!;
+    md.renderer.rules.html_block = (tokens, idx, options, env, self) => {
+        const range = tokens[idx].attrGet(SOURCE_RANGE_ATTR);
+        const html = renderHtmlBlock(tokens, idx, options, env, self);
+        return range ? `<!--${SOURCE_RANGE_ATTR}=${range}-->${html}<!--/${SOURCE_RANGE_ATTR}-->` : html;
+    };
+}
+
+/**
  * Return a markdown-it instance with highlight.js and plantumlPlugin applied.
  *
  * When withSourceMap is true, a core rule (`source_map`) is added to attach
@@ -356,7 +382,7 @@ function getOrCreateMd(config: Config, withSourceMap?: boolean): MarkdownIt {
      * @returns HTML string for the code block.
      */
     md.renderer.rules.code_block = function (tokens, idx) {
-        return `<pre class="hljs"><code>${escapeHtml(tokens[idx].content)}</code></pre>\n`;
+        return `<pre class="hljs"${md.renderer.renderAttrs(tokens[idx])}><code>${escapeHtml(tokens[idx].content)}</code></pre>\n`;
     };
 
     // Add id attributes to headings so that anchor links (#section-name) work
@@ -404,6 +430,9 @@ function getOrCreateMd(config: Config, withSourceMap?: boolean): MarkdownIt {
          * Tokens inside the footnote section get no line: markdown-it-footnote moves the
          * definitions to the end of the document, and their lines would pin every later
          * line to the end in scroll sync.
+         * Every block, in the footnote section too, also gets the lines it spans as
+         * `data-source-range` (`start-end`, the end exclusive), from which a diff marks the
+         * changed blocks (diff-marks.ts).
          *
          * @param state - markdown-it core state containing the token stream.
          */
@@ -412,8 +441,8 @@ function getOrCreateMd(config: Config, withSourceMap?: boolean): MarkdownIt {
             for (const token of state.tokens) {
                 if (token.type === 'footnote_block_open') inFootnotes = true;
                 else if (token.type === 'footnote_block_close') inFootnotes = false;
-                if (inFootnotes) continue;
-                if (token.map && token.map.length >= 2) {
+                if (!token.map || token.map.length < 2) continue;
+                if (!inFootnotes) {
                     if (token.nesting === 1) {
                         token.attrSet('data-source-line', String(token.map[0]));
                     } else if (token.nesting === 0 && token.type === 'fence') {
@@ -424,8 +453,13 @@ function getOrCreateMd(config: Config, withSourceMap?: boolean): MarkdownIt {
                         token.attrSet('data-source-line', String(token.map[0]));
                     }
                 }
+                if (token.nesting < 0 || token.type === 'inline') continue;
+                const range = `${token.map[0]}-${token.map[1]}`;
+                if (token.type === 'fence') token.meta = { ...token.meta, sourceRange: range };
+                else token.attrSet(SOURCE_RANGE_ATTR, range);
             }
         });
+        addRangesToRawBlocks(md);
         cachedMdSourceMap = md;
     } else {
         cachedMd = md;

@@ -38,6 +38,7 @@ import {
 import { findImageFiles, foldersOutside, resolveLocalImagePaths, searchesDiskRoot } from './local-images.js';
 import { READING_VIEW_TYPES, readingViewTypeForFile } from './preview-editor.js';
 import { allReadingViews } from './preview-registry.js';
+import { diffViewRendered, handleDiffMessage } from './diff-views.js';
 
 /** Config keys that affect &lt;head&gt; content and require a full HTML reload. */
 const HEAD_KEYS = new Set(['allowLocalImages', 'allowHttpImages', 'mermaidScale', 'enableMath', 'tableVerticalAlign', 'fontAliasing', 'previewFontFamily', 'previewFontSize', 'previewCodeFontFamily']);
@@ -668,6 +669,7 @@ export class PreviewManager implements vscode.Disposable {
     // `any` VS Code hands to onDidReceiveMessage; payload shape varies by type.
     private handleWebviewMessage(message: any): void {
         {
+            if (this.panel && handleDiffMessage(this.panel, message)) return;
             if (message.type === 'revealLine' && typeof message.line === 'number') {
                 // Always track the preview's position regardless of editor visibility.
                 // lastScrollLine is used by onDidChangeViewState to restore the preview's
@@ -760,6 +762,7 @@ export class PreviewManager implements vscode.Disposable {
         // A load of a page replaced since, e.g. the old page reloaded by a change of the
         // webview options right before the new HTML was assigned.
         if (this.pageToken === null || token !== this.pageToken) return;
+        if (this.panel) diffViewRendered(this.panel);
         // The page shows the zoom it was built with; the level may have changed since.
         if (this.panel && getPreviewZoom() !== this.pageZoom) postPreviewZoom(this.panel);
         // The same for the text width setting.
@@ -1052,6 +1055,7 @@ export class PreviewManager implements vscode.Disposable {
             this.lastD2Blocks = newD2;
             this.lastRenderedText = text;
             this.updateIncludePaths(text);
+            if (this.panel) diffViewRendered(this.panel);
         } catch (err) {
             if (!myController.signal.aborted) {
                 this.outputChannel.appendLine(`[patchDiagrams error] ${err}`);
@@ -1287,6 +1291,7 @@ export class PreviewManager implements vscode.Disposable {
                 this.lastMermaidBlocks = extractMermaidBlocks(text);
                 this.lastD2Blocks = extractD2Blocks(text);
                 this.lastRenderedText = text;
+                if (this.panel) diffViewRendered(this.panel);
             }
         }
     }
