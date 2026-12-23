@@ -501,37 +501,6 @@ export function showThemeQuickPick<T extends vscode.QuickPickItem & { category?:
     return showQuickPickAtCurrent(items, placeholder, item => item.category === category && item.themeKey === currentKey);
 }
 
-/** Regex matching <img ...src="..." ...> or <img ...src='...' ...> tags. Captures prefix, quote, src value, and suffix. */
-const IMG_SRC_RE = /<img\s([^>]*?)src=(["'])(.*?)\2([^>]*?)>/gi;
-
-/** Schemes that should not be resolved as local paths. */
-const ABSOLUTE_SRC_RE = /^(https?:|data:|vscode-webview:|\/\/)/i;
-
-/**
- * Replace relative image paths in rendered HTML with resolved URIs.
- *
- * Finds all `<img src="...">` and `<img src='...'>` tags whose src is a
- * relative path and converts them using the provided resolver function.
- * Absolute URLs, data URIs, and vscode-webview URIs are left untouched.
- *
- * Note: Absolute filesystem paths (e.g. `/usr/share/img.png`) are resolved
- * via toUri, but the Webview will block them if the path falls outside
- * localResourceRoots (file directory + workspace root).
- *
- * @param html - Rendered HTML string.
- * @param baseDirPath - Absolute directory path to resolve relative paths against.
- * @param toUri - Converts an absolute file path to a displayable URI.
- * @returns HTML with resolved image paths.
- */
-export function resolveLocalImagePaths(html: string, baseDirPath: string, toUri: (absolutePath: string) => string): string {
-    return html.replace(IMG_SRC_RE, (match, pre: string, quote: string, src: string, post: string) => {
-        if (ABSOLUTE_SRC_RE.test(src)) return match;
-        const absolutePath = path.isAbsolute(src) ? src : path.resolve(baseDirPath, src);
-        const uri = escapeHtml(toUri(absolutePath));
-        return `<img ${pre}src=${quote}${uri}${quote}${post}>`;
-    });
-}
-
 /** Schemes whose documents hold live, editable content for a path. */
 const LIVE_SOURCE_SCHEMES: ReadonlySet<string> = new Set(['file', 'untitled']);
 
@@ -572,6 +541,18 @@ export function findLiveSourceDocument(filePath: string): vscode.TextDocument | 
         d => isLiveSourceUri(d.uri) && d.uri.fsPath === filePath
     );
     return matches.find(d => d.uri.scheme === 'file') ?? matches[0];
+}
+
+/**
+ * The folder a path starting with `/` is taken from: the workspace folder of the file, or the
+ * first one when the file is in none.
+ *
+ * @param sourcePath - Absolute path of the file the view shows.
+ * @returns The folder, or undefined when no workspace is open.
+ */
+export function rootFolderOf(sourcePath: string): string | undefined {
+    const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(sourcePath)) ?? vscode.workspace.workspaceFolders?.[0];
+    return folder?.uri.fsPath;
 }
 
 /**

@@ -44,7 +44,7 @@ Veja [Modos de Renderização](#modos-de-renderização) para os detalhes e [In�
 - **Diagramas direto no documento** — diagramas PlantUML, Mermaid e D2 aparecem dentro da sua pré-visualização de Markdown, não em um painel separado.
 - **Seguro para abrir** — scripts no seu Markdown nunca são executados, nem na pré-visualização nem na exportação para HTML/PDF.
 - **Tamanhos sob seu controle** — você define a escala de exibição dos diagramas PlantUML, Mermaid e D2 de forma independente.
-- **Exportação para um único arquivo HTML** — seu documento e seus diagramas em um só arquivo HTML, com a largura e o alinhamento de layout que você escolher.
+- **Exportação para um único arquivo HTML** — seu documento, seus diagramas e suas imagens locais em um só arquivo HTML, com a largura e o alinhamento de layout que você escolher.
 - **Exportação para PDF com um clique** — a impressão é feita pelo Chrome, Edge ou Chromium, com os diagramas ajustados para caber na página.
 - **Sincronização de rolagem bidirecional** — quando você rola o editor ou a pré-visualização, o outro acompanha.
 - **Navegação fácil** — você vai para o topo ou o final, ou abre uma barra lateral de sumário, direto da pré-visualização.
@@ -492,7 +492,7 @@ Raramente você precisa definir esses caminhos. Por padrão, a extensão procura
 
 A pré-visualização tem seus próprios temas e começa com fundo branco (GitHub Light). Escolha `follow-vscode` para acompanhar o tema de cores atual do VS Code.
 
-Clique em um link para outro arquivo na pré-visualização para abri-lo em uma nova aba no grupo de editores do código-fonte. Um arquivo Markdown, PlantUML, Mermaid ou D2 abre no editor de texto; com um arquivo Markdown, a pré-visualização muda para ele, rolada até o título depois de `#` se o link tiver um. Qualquer outro arquivo abre no seu próprio editor, com as linhas de `#L10` ou `#L10-L20` selecionadas. Uma pasta é mostrada no Explorador. Um link que começa com `/` é resolvido a partir da pasta do workspace.
+Clique em um link para outro arquivo na pré-visualização para abri-lo em uma nova aba no grupo de editores do código-fonte. Um arquivo Markdown, PlantUML, Mermaid ou D2 abre no editor de texto; com um arquivo Markdown, a pré-visualização muda para ele, rolada até o título depois de `#` se o link tiver um. Qualquer outro arquivo abre no seu próprio editor, com as linhas de `#L10` ou `#L10-L20` selecionadas. Uma pasta é mostrada no Explorador. Um link ou uma imagem que começa com `/` é resolvido a partir da pasta do workspace; no macOS, se não estiver lá, é procurado a partir da raiz do disco. Um caminho completo é escrito como URI `file:///` (por exemplo, `file:///Users/me/Pictures/cat.png`).
 
 ### Modo de leitura
 
@@ -524,7 +524,7 @@ Para definir em `settings.json`:
 | `*.d2` | `plantumlD2PreviewEditor` |
 
 - **VS Code mais antigo** — antes do VS Code 1.100, **Alternar para o modo de leitura** e **Alternar para o código-fonte** não aparecem; abra o modo de leitura com **Abrir Com...** em vez disso.
-- **Diffs do Git** — os diffs continuam abrindo como diffs de texto, mesmo para arquivos configurados para abrir no modo de leitura.
+- **Diffs do Git** — a partir do VS Code 1.121, no diff de texto de um arquivo Markdown, o botão de visualização na barra de título do editor ou `Cmd+Shift+V` (Mac) / `Ctrl+Shift+V` (Windows / Linux) alterna, na mesma aba, para os dois lados no modo de leitura, lado a lado (antes e depois da alteração). As alterações são marcadas em cores, e os dois lados rolam juntos. Use as mesmas teclas para voltar ao diff de texto. Para abrir os diffs assim desde o início, adicione `"workbench.diffEditorAssociations": { "*.md": "plantumlMarkdownPreviewEditor" }` às suas configurações (VS Code 1.120 ou posterior). Antes do VS Code 1.129, o diff de um arquivo Markdown configurado para abrir no modo de leitura abre dessa forma sem essa configuração.
 - **Botões padrão** — com `useAsDefaultPreview` ativado (o padrão), o botão **Abrir como Visualização** do VS Code (a partir do VS Code 1.119) e `Ctrl+Shift+V` (a partir do VS Code 1.100) alternam para o modo de leitura; veja [Configuração](#configuração).
 - **Links** — clique em um link para outro arquivo para abri-lo em uma nova aba no mesmo grupo de editores, sem abrir o código-fonte. Um arquivo Markdown, PlantUML, Mermaid ou D2 abre no modo de leitura (um arquivo Markdown rolado até o título depois de `#`), qualquer outro arquivo abre no seu próprio editor e uma pasta é mostrada no Explorador.
 
@@ -827,7 +827,7 @@ Todas as configurações usam o prefixo `plantumlMarkdownPreview.`.
 | `plantumlJarPath` | `""` | Caminho para o `plantuml.jar`. Deixe vazio para usar o JAR incluído (LGPL). (Modos Fast e Secure) |
 | `dotPath` | `"dot"` | Caminho para o executável `dot` do Graphviz (Modos Fast e Secure) |
 | `plantumlIncludePath` | `""` | Diretório base para diretivas `!include` do PlantUML. Os arquivos fora deste diretório, em geral, não podem ser lidos por caminho absoluto. Deixe vazio para usar a raiz do workspace. Não disponível no modo Easy. |
-| `allowLocalImages` | `"mode-default"` | Resolve caminhos de imagem relativos (ex.: `![](./image.png)`) na pré-visualização. `"mode-default"` usa a predefinição do modo (Fast: ligado, Secure: desligado, Easy: ligado). `"on"` / `"off"` para sobrescrever. |
+| `allowLocalImages` | `"mode-default"` | Mostra as imagens locais na pré-visualização: um caminho relativo (ex.: `![](./image.png)`), um caminho que começa com `/` ou um URI `file:///`. `"mode-default"` usa a predefinição do modo (Fast: ligado, Secure: desligado, Easy: ligado). `"on"` / `"off"` para sobrescrever. |
 | `allowHttpImages` | `false` | Permite carregar imagens via HTTP (não criptografado) na pré-visualização. Útil para intranet ou servidores de desenvolvimento local. |
 | `previewTheme` | `"github-light"` | Tema da pré-visualização (veja [Temas](#temas)) |
 | `previewZoom` | `100` | Zoom (%) da pré-visualização de Markdown, do modo de leitura e da pré-visualização de revisões do Git, um único nível para todos. De 50 a 200 em passos de 5. Também pode ser alterado com `Ctrl`+roda do mouse (`Cmd`+roda do mouse no Mac) ou pela barra de status. Não afeta a exportação para HTML nem PDF. |
@@ -845,6 +845,7 @@ Todas as configurações usam o prefixo `plantumlMarkdownPreview.`.
 | `htmlMaxWidth` | `"960px"` | Largura máxima do corpo do HTML exportado. Opções: `"640px"` – `"1440px"`, ou `"none"` para sem limite. |
 | `htmlAlignment` | `"center"` | Alinhamento do corpo do HTML. `"center"` (padrão) ou `"left"`. |
 | `htmlTableWrap` | `"words"` | Como as células das tabelas quebram linha no HTML exportado. `"words"` (padrão) quebra nos espaços sem partir palavras em japonês, chinês e coreano, então tabelas largas rolam horizontalmente. `"characters"` quebra também esses idiomas entre caracteres, então tabelas largas cabem na largura do corpo. `"none"` quebra linhas só em `<br>`, e tabelas largas se estendem para a direita até a largura da janela. A exportação em largura total sempre usa `"characters"`. |
+| `htmlImages` | `"embed"` | O que a exportação para HTML faz com as imagens locais. `"embed"` (padrão) as embute no arquivo HTML. `"copy"` as copia para uma pasta `<nome do HTML>_images` ao lado do HTML; a pasta é substituída a cada exportação. `"keep"` deixa os caminhos como estão escritos. A exportação para PDF sempre as embute. |
 | `tableVerticalAlign` | `"middle"` | Alinhamento vertical do texto nas células das tabelas: `"top"`, `"middle"` (padrão, como no GitHub) ou `"bottom"`. Aplica-se à pré-visualização de Markdown, ao modo de leitura e à exportação para HTML e PDF, tanto às tabelas Markdown quanto às tabelas HTML. Linhas e células com um atributo `valign` mantêm o próprio alinhamento. Os menus de contexto da pré-visualização de Markdown, do modo de leitura e da pré-visualização de revisões do Git, e a Paleta de Comandos, também o alternam entre `"top"` e `"middle"`: mostram **Alinhar células das tabelas ao topo** enquanto é `"middle"` e **Alinhar células das tabelas no meio** enquanto é `"top"` ou `"bottom"`. |
 | `pdfScale` | `100` | Escala (%) para exportação PDF. Escala texto e diagramas uniformemente. Faixa: 10–200. |
 | `pdfPaperSize` | `"A4"` | Tamanho do papel para exportação PDF, tanto em retrato quanto em paisagem: `"A4"` (210 × 297 mm), `"Letter"` (8.5 × 11 in), `"Legal"` (8.5 × 14 in), `"A3"` (297 × 420 mm) ou `"A5"` (148 × 210 mm). |
@@ -863,7 +864,7 @@ Todas as configurações usam o prefixo `plantumlMarkdownPreview.`.
 | `retainPreviewContext` | `true` | Retém o conteúdo da pré-visualização quando a aba está oculta. Evita re-renderização ao trocar de aba, mas usa mais memória. Para aplicar uma alteração, feche e reabra a pré-visualização. Para o modo de leitura, reinicie o VS Code ou recarregue a janela. |
 | `useAsDefaultPreview` | `true` | Usa esta extensão no lugar da pré-visualização de Markdown integrada do VS Code: os botões, os itens do menu de contexto e os atalhos padrão de pré-visualização do VS Code abrem esta extensão. `Ctrl+K V` (`Cmd` no Mac) abre a pré-visualização ao lado; `Ctrl+Shift+V` alterna entre o código-fonte e o [modo de leitura](#modo-de-leitura) na mesma aba, também para arquivos PlantUML, Mermaid e D2. Antes do VS Code 1.119, apenas os atalhos são substituídos; antes da 1.100, os dois abrem a pré-visualização ao lado. Se o Markdown Preview Enhanced também estiver instalado, os atalhos desta extensão têm efeito. Desative para manter os botões e atalhos de pré-visualização do próprio VS Code, ou para usar os atalhos do Markdown Preview Enhanced. |
 
-`allowLocalImages` e `allowHttpImages` se aplicam apenas à pré-visualização; a exportação para HTML sempre mantém os caminhos originais das suas imagens.
+`allowLocalImages` e `allowHttpImages` se aplicam apenas à pré-visualização; `htmlImages` define o que a exportação para HTML faz com as imagens locais.
 
 <details>
 <summary><strong>Opções de tema da pré-visualização</strong></summary>

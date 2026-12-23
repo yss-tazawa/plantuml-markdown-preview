@@ -6,11 +6,15 @@
  * extension passes in the path functions and the Markdown test ({@link LinkPathEnv}).
  *
  * Key behaviors:
- * - Follows the built-in Markdown preview: a path without a scheme and a `file:` URI open,
- *   other schemes are left to the webview, `#…` jumps in the page
+ * - Opens the same links as the built-in Markdown preview: a path without a scheme and a `file:`
+ *   URI open, other schemes are left to the webview, `#…` jumps in the page
  * - A path starting with `/` is taken from the workspace folder; `//host/…` and `\\host\…`
  *   never open, so no path on the network is looked up
- * - A path with no extension, or one the built-in preview does not know, also tries `.md`
+ * - A path, or a `file:` URI, names the file as written, `?` and `#` included; when nothing is
+ *   there, a `#` after a file name with an extension starts the heading or lines (`a.md#h`,
+ *   `notes.txt#L10`), and `a#1.md` stays one name
+ * - A path with no extension, or one the built-in preview does not know, also tries `.md`,
+ *   unless a `#` in it was read as the start of the heading or lines
  */
 import type { PlatformPath } from 'path';
 
@@ -34,12 +38,27 @@ export type LinkClickAction = 'inPage' | 'open' | 'block' | 'default';
  * @param value - Text to decode.
  * @returns The decoded text, or the text itself.
  */
-function decodeOrKeep(value: string): string {
+export function decodeOrKeep(value: string): string {
     try {
         return decodeURIComponent(value);
     } catch {
         return value;
     }
+}
+
+/**
+ * Read a link or an image path that starts with `/` (on Windows, also with one `\`), which is
+ * taken from the workspace folder.
+ *
+ * @param href - The path as written, percent-encoded or not.
+ * @param p - Path functions of the platform.
+ * @returns The decoded path, or null for any other path, `//host/…` and `\\host\…` included.
+ */
+export function rootedPath(href: string, p: PlatformPath): string | null {
+    if (href.startsWith('//')) return null;
+    const decoded = decodeOrKeep(href);
+    if (decoded.startsWith('\\\\') || decoded.startsWith('//')) return null;
+    return decoded.startsWith('/') || (p.sep === '\\' && decoded.startsWith('\\')) ? decoded : null;
 }
 
 /**
@@ -70,16 +89,39 @@ export interface LinkPathEnv {
     isMarkdown(filePath: string, document?: { languageId: string }): boolean;
 }
 
+/** A path on disk and the text after the `#` that ends it in the link. */
+export interface LinkPath {
+    path: string;
+    fragment: string;
+}
+
 /** Where a link points. */
 export type ResolvedLink =
-    /** A path on disk and the text after `#` as written (empty when none). */
-    | { kind: 'path'; path: string; fragment: string }
+    /**
+     * The whole link as the name of a path on disk, and in `atHash` the link read with a `#` as
+     * the start of the text after it, which opens when nothing is at `path`.
+     */
+    | { kind: 'path'; path: string; atHash?: LinkPath }
     /** A path starting with `/` while no workspace is open. */
     | { kind: 'noWorkspace' };
 
 /**
- * Resolve a link to a path. The text after `?` and after `#` is cut off before the
- * percent-encoding is decoded, so `%23` and `%3F` stay in the name.
+ * Whether a file name has an extension: one or more characters after its last `.` that is not
+ * its first character (`a.md`, not `a.`, `..` or `.gitignore`).
+ *
+ * @param name - The file name.
+ * @returns True when the name has an extension.
+ */
+function hasExtension(name: string): boolean {
+    const dotAt = name.lastIndexOf('.');
+    return dotAt > 0 && dotAt < name.length - 1;
+}
+
+/**
+ * Resolve a link to a path. `?` and `#` stay in the name, and the percent-encoding is decoded
+ * (`%23` and `%3F` included). The first `#` in the file name after a part with an extension
+ * (`a.md#h`, `notes.txt#L10`, `a.md#1#2`; not `a#1.md`, `.gitignore#x` or `v1.0#old/a.md`) also
+ * gives the reading in `atHash`. A `file:` URI is read the same way after the scheme and host.
  *
  * @param href - The link's `href`, one {@link linkClickAction} gives `open`.
  * @param sourcePath - Absolute path of the file the view shows; a relative path is taken from its folder.
@@ -90,44 +132,86 @@ export type ResolvedLink =
  *   a `file:` URI naming another host).
  */
 export function resolveLinkHref(href: string, sourcePath: string, workspaceFolder: string | undefined, env: LinkPathEnv): ResolvedLink | null {
-    const p = env.path;
-    const hashAt = href.indexOf('#');
-    const fragment = hashAt < 0 ? '' : href.slice(hashAt + 1);
-    let rest = hashAt < 0 ? href : href.slice(0, hashAt);
-    const queryAt = rest.indexOf('?');
-    if (queryAt >= 0) rest = rest.slice(0, queryAt);
-
-    const fileUri = /^file:/i.test(rest);
-    if (fileUri) {
-        rest = rest.slice('file:'.length);
-        if (rest.startsWith('//')) {
-            const slashAt = rest.indexOf('/', 2);
-            const host = rest.slice(2, slashAt < 0 ? rest.length : slashAt);
-            if (host !== '' && host.toLowerCase() !== 'localhost') return null;
-            rest = rest.slice(2 + host.length);
-        }
+    const resolve = (value: string): ResolvedLink | null => {
+        if (!/^file:/i.test(href)) return resolveLocalPath(value, sourcePath, workspaceFolder, env);
+        const filePath = resolveFileUri(value, env.path);
+        return filePath === null ? null : { kind: 'path', path: filePath };
+    };
+    const whole = resolve(href);
+    if (whole?.kind !== 'path') return whole;
+    const separator = env.path.sep === '\\' ? /[\\/]/ : /\//;
+    // The name starts after the scheme and host of a `file:` URI: `file:.gitignore#x` is not split.
+    const start = pathStart(href);
+    for (let hashAt = href.indexOf('#', start); hashAt >= 0; hashAt = href.indexOf('#', hashAt + 1)) {
+        const fragment = href.slice(hashAt + 1);
+        // A `#` in a folder name: `v1.0#old/a.md` is a.md in the folder v1.0#old.
+        if (separator.test(decodeOrKeep(fragment))) continue;
+        const name = decodeOrKeep(href.slice(start, hashAt)).split(separator).pop()!;
+        if (!hasExtension(name)) continue;
+        const atHash = resolve(href.slice(0, hashAt));
+        return atHash?.kind === 'path' ? { ...whole, atHash: { path: atHash.path, fragment } } : whole;
     }
+    return whole;
+}
+
+/**
+ * Resolve a path without a scheme to a path on disk, keeping `?` and `#` in the name.
+ *
+ * @param href - The path, percent-encoded or not.
+ * @param sourcePath - Absolute path of the file the view shows.
+ * @param workspaceFolder - Folder a path starting with `/` is taken from; undefined when no workspace is open.
+ * @param env - Path functions of the platform.
+ * @returns Where the path points, or null for `//host/…` and `\\host\…`.
+ */
+function resolveLocalPath(href: string, sourcePath: string, workspaceFolder: string | undefined, env: LinkPathEnv): ResolvedLink | null {
+    const p = env.path;
+    if (href.startsWith('//')) return null;
+    const decoded = decodeOrKeep(href);
+    if (decoded.startsWith('\\\\') || decoded.startsWith('//')) return null;
+    if (decoded === '') return { kind: 'path', path: sourcePath };
+    if (/^[a-zA-Z]:[\\/]/.test(decoded)) return { kind: 'path', path: p.normalize(decoded) };
+    if (rootedPath(href, p) !== null) {
+        if (workspaceFolder === undefined) return { kind: 'noWorkspace' };
+        return { kind: 'path', path: p.join(workspaceFolder, decoded) };
+    }
+    return { kind: 'path', path: p.resolve(p.dirname(sourcePath), decoded) };
+}
+
+/**
+ * Where the path of a link starts: after `file:` and its `//host` for a `file:` URI.
+ *
+ * @param href - The link's `href`.
+ * @returns The index of the path in `href`; 0 for a link that is not a `file:` URI.
+ */
+function pathStart(href: string): number {
+    if (!/^file:/i.test(href)) return 0;
+    if (!href.startsWith('//', 'file:'.length)) return 'file:'.length;
+    const slashAt = href.indexOf('/', 'file://'.length);
+    return slashAt < 0 ? href.length : slashAt;
+}
+
+/**
+ * Resolve a `file:` URI to a path on disk, keeping `?` and `#` in the name.
+ *
+ * @param href - The `file:` URI.
+ * @param p - Path functions of the platform.
+ * @returns The path, or null for a URI naming another host.
+ */
+export function resolveFileUri(href: string, p: PlatformPath): string | null {
+    const start = pathStart(href);
+    const host = href.slice('file://'.length, start);
+    if (host !== '' && host.toLowerCase() !== 'localhost') return null;
+    const rest = href.slice(start);
     if (rest.startsWith('//')) return null;
     let decoded = decodeOrKeep(rest);
     if (decoded.startsWith('\\\\') || decoded.startsWith('//')) return null;
 
-    const windows = p.sep === '\\';
-    const drive = /^[a-zA-Z]:[\\/]/;
-    if (fileUri) {
-        // file:///C:/x/a.md names C:/x/a.md.
-        if (decoded.startsWith('/') && drive.test(decoded.slice(1))) decoded = decoded.slice(1);
-        const filePath = p.normalize(decoded);
-        // On Windows, `/\host/share` and `\/host/share` normalize to `\\host\share`.
-        if (windows && filePath.startsWith('\\\\')) return null;
-        return { kind: 'path', path: filePath, fragment };
-    }
-    if (decoded === '') return { kind: 'path', path: sourcePath, fragment };
-    if (drive.test(decoded)) return { kind: 'path', path: p.normalize(decoded), fragment };
-    if (decoded.startsWith('/') || (windows && decoded.startsWith('\\'))) {
-        if (workspaceFolder === undefined) return { kind: 'noWorkspace' };
-        return { kind: 'path', path: p.join(workspaceFolder, decoded), fragment };
-    }
-    return { kind: 'path', path: p.resolve(p.dirname(sourcePath), decoded), fragment };
+    // file:///C:/x/a.md names C:/x/a.md.
+    if (decoded.startsWith('/') && /^[a-zA-Z]:[\\/]/.test(decoded.slice(1))) decoded = decoded.slice(1);
+    const filePath = p.normalize(decoded);
+    // On Windows, `/\host/share` and `\/host/share` normalize to `\\host\share`.
+    if (p.sep === '\\' && filePath.startsWith('\\\\')) return null;
+    return filePath;
 }
 
 /**

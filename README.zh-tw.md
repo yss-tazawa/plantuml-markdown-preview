@@ -44,7 +44,7 @@
 - **圖表直接顯示在文件中** — PlantUML、Mermaid 和 D2 圖表內嵌顯示在 Markdown 預覽中，而不是另外的面板。
 - **安心開啟** — Markdown 中的指令碼絕不會在預覽和 HTML/PDF 匯出中執行。
 - **大小由你決定** — 可分別設定 PlantUML、Mermaid 和 D2 圖表的顯示比例。
-- **單一檔案 HTML 匯出** — 文件和圖表收在一個 HTML 檔案中，版面寬度和對齊方式由你選擇。
+- **單一檔案 HTML 匯出** — 文件、圖表和本機圖片收在一個 HTML 檔案中，版面寬度和對齊方式由你選擇。
 - **一鍵 PDF 匯出** — 透過 Chrome、Edge 或 Chromium 列印，圖表會縮放以符合頁面。
 - **雙向捲動同步** — 捲動編輯器或預覽，另一側會跟著捲動。
 - **輕鬆導覽** — 直接在預覽中跳到頂端或末端，或開啟目錄側邊欄。
@@ -507,7 +507,7 @@ PlantUML 已內建（LGPL，v1.2026.10）— 不需要另外下載。唯一的�
 
 預覽有自己的主題，一開始是白色背景（GitHub Light）。若要配合目前的 VS Code 色彩佈景主題，請選擇 `follow-vscode`。
 
-在預覽中按一下指向其他檔案的連結，會在原始碼所在的編輯器群組中以新索引標籤開啟該檔案。Markdown、PlantUML、Mermaid、D2 檔案以文字編輯器開啟，如果是 Markdown 檔案，預覽也會切換到該檔案；如果連結帶有 `#` 之後的部分，會捲動到該標題。其他檔案在各自的編輯器中開啟，並選取 `#L10` 或 `#L10-L20` 指定的行。資料夾會顯示在檔案總管中。以 `/` 開頭的連結從工作區資料夾解析。
+在預覽中按一下指向其他檔案的連結，會在原始碼所在的編輯器群組中以新索引標籤開啟該檔案。Markdown、PlantUML、Mermaid、D2 檔案以文字編輯器開啟，如果是 Markdown 檔案，預覽也會切換到該檔案；如果連結帶有 `#` 之後的部分，會捲動到該標題。其他檔案在各自的編輯器中開啟，並選取 `#L10` 或 `#L10-L20` 指定的行。資料夾會顯示在檔案總管中。以 `/` 開頭的連結和圖片從工作區資料夾解析；在 macOS 上，如果那裡沒有，則從磁碟根目錄尋找。完整路徑請寫成 `file:///` URI（例如 `file:///Users/me/Pictures/cat.png`）。
 
 ### 閱讀檢視
 
@@ -539,7 +539,7 @@ PlantUML 已內建（LGPL，v1.2026.10）— 不需要另外下載。唯一的�
 | `*.d2` | `plantumlD2PreviewEditor` |
 
 - **較舊的 VS Code** — 在 VS Code 1.100 之前，不會顯示**切換到閱讀檢視**和**切換到原始碼**，因此請改用**開啟方式...**開啟閱讀檢視。
-- **Git 差異** — 即使檔案已設定為以閱讀檢視開啟，差異仍會以文字差異開啟。
+- **Git 差異** — 在 VS Code 1.121 或更新版本中，在 Markdown 檔案的文字差異裡，按一下編輯器標題列的預覽按鈕，或按 `Cmd+Shift+V`（Mac）/ `Ctrl+Shift+V`（Windows / Linux），即可在同一個索引標籤中切換為左右並排的兩個閱讀檢視（變更前和變更後）。變更之處以顏色標示，兩側同步捲動。再按相同的快速鍵可返回文字差異。若要讓差異一開始就這樣開啟，請在設定中新增 `"workbench.diffEditorAssociations": { "*.md": "plantumlMarkdownPreviewEditor" }`（VS Code 1.120 或更新版本）。在 VS Code 1.129 之前，已設定為以閱讀檢視開啟的 Markdown 檔案，其差異不需要此設定也會這樣開啟。
 - **標準按鈕** — `useAsDefaultPreview` 開啟（預設）時，VS Code 的**以預覽模式開啟**按鈕（VS Code 1.119 或更新版本）和 `Ctrl+Shift+V`（VS Code 1.100 或更新版本）會切換到閱讀檢視；請參閱[設定](#設定)。
 - **連結** — 按一下指向其他檔案的連結，會在同一個編輯器群組中以新索引標籤開啟，不會開啟原始碼。Markdown、PlantUML、Mermaid、D2 檔案以閱讀檢視開啟（Markdown 檔案會捲動到 `#` 之後的標題），其他檔案在各自的編輯器中開啟，資料夾會顯示在檔案總管中。
 
@@ -842,7 +842,7 @@ $$\int_0^\infty e^{-x}\,dx = 1$$
 | `plantumlJarPath` | `""` | `plantuml.jar` 的路徑。留空則使用內建 jar（LGPL）。（Fast 和 Secure 模式） |
 | `dotPath` | `"dot"` | Graphviz `dot` 執行檔的路徑（Fast 和 Secure 模式） |
 | `plantumlIncludePath` | `""` | PlantUML `!include` 指令的基準目錄。此目錄之外的檔案，一般無法透過絕對路徑讀取。留空則使用工作區根目錄。Easy 模式下不可用。 |
-| `allowLocalImages` | `"mode-default"` | 在預覽中解析相對圖片路徑（例如 `![](./image.png)`）。`"mode-default"` 使用模式的預設值（Fast: 開，Secure: 關，Easy: 開）。以 `"on"` / `"off"` 覆寫。 |
+| `allowLocalImages` | `"mode-default"` | 在預覽中顯示本機圖片：相對路徑（例如 `![](./image.png)`）、以 `/` 開頭的路徑或 `file:///` URI。`"mode-default"` 使用模式的預設值（Fast: 開，Secure: 關，Easy: 開）。以 `"on"` / `"off"` 覆寫。 |
 | `allowHttpImages` | `false` | 允許在預覽中透過 HTTP（非加密）載入圖片。適用於內部網路或本機開發伺服器。 |
 | `previewTheme` | `"github-light"` | 預覽主題（請參閱[主題](#主題)） |
 | `previewZoom` | `100` | Markdown 預覽、閱讀檢視和 Git 版本預覽的縮放比例（%），所有預覽共用。50 到 200，以 5 為間隔。也可以透過 `Ctrl`+滑鼠滾輪（Mac 為 `Cmd`+滑鼠滾輪）或狀態列變更。不影響 HTML 或 PDF 匯出。 |
@@ -860,6 +860,7 @@ $$\int_0^\infty e^{-x}\,dx = 1$$
 | `htmlMaxWidth` | `"960px"` | 匯出 HTML 本文的最大寬度。選項：`"640px"` – `"1440px"`，或 `"none"` 表示無限制。 |
 | `htmlAlignment` | `"center"` | HTML 本文的對齊方式。`"center"`（預設）或 `"left"`。 |
 | `htmlTableWrap` | `"words"` | HTML 匯出中表格儲存格的換行方式。`"words"`（預設）在空格處換行，日文、中文和韓文不在詞中間換行，較寬的表格可橫向捲動。`"characters"` 讓這些語言也可在字與字之間換行，使較寬的表格收進本文寬度。`"none"` 只在 `<br>` 處換行，較寬的表格向右擴展到視窗寬度。全寬匯出一律使用 `"characters"`。 |
+| `htmlImages` | `"embed"` | HTML 匯出中本機圖片的處理方式。`"embed"`（預設）將圖片內嵌在 HTML 檔案中。`"copy"` 將圖片複製到 HTML 所在資料夾中的 `<HTML 檔案名稱>_images` 資料夾，該資料夾在每次匯出時都會被取代。`"keep"` 保持路徑不變。PDF 匯出一律內嵌圖片。 |
 | `tableVerticalAlign` | `"middle"` | 表格儲存格中文字的垂直對齊方式：`"top"`、`"middle"`（預設，與 GitHub 相同）或 `"bottom"`。適用於 Markdown 預覽、閱讀檢視以及 HTML 和 PDF 匯出，Markdown 表格和 HTML 表格都適用。指定了 `valign` 屬性的列和儲存格保持其本身的對齊方式。也可以透過 Markdown 預覽、閱讀檢視和 Git 版本預覽的右鍵選單以及命令選擇區在 `"top"` 和 `"middle"` 之間切換：為 `"middle"` 時顯示 **表格儲存格頂端對齊**，為 `"top"` 或 `"bottom"` 時顯示 **表格儲存格垂直置中**。 |
 | `pdfScale` | `100` | PDF 匯出縮放比例（%）。均勻縮放文字和圖表。範圍: 10–200。 |
 | `pdfPaperSize` | `"A4"` | PDF 匯出的紙張大小，直向和橫向皆適用：`"A4"`（210 × 297 mm）、`"Letter"`（8.5 × 11 in）、`"Legal"`（8.5 × 14 in）、`"A3"`（297 × 420 mm）或 `"A5"`（148 × 210 mm）。 |
@@ -878,7 +879,7 @@ $$\int_0^\infty e^{-x}\,dx = 1$$
 | `retainPreviewContext` | `true` | 索引標籤隱藏時保留預覽內容。防止切換索引標籤時重新渲染，但會使用更多記憶體。若要套用變更，請關閉並重新開啟預覽。若為閱讀檢視，請重新啟動 VS Code 或重新載入視窗。 |
 | `useAsDefaultPreview` | `true` | 使用本擴充功能取代 VS Code 內建的 Markdown 預覽：VS Code 標準的預覽按鈕、右鍵選單項目和快速鍵會改為開啟本擴充功能。`Ctrl+K V`（Mac 為 `Cmd`）在一側開啟預覽；`Ctrl+Shift+V` 在同一個索引標籤中切換原始碼和[閱讀檢視](#閱讀檢視)，PlantUML、Mermaid 和 D2 檔案也一樣。在 VS Code 1.119 之前只會取代快速鍵；在 1.100 之前，兩者都會在一側開啟預覽。如果也安裝了 Markdown Preview Enhanced，會以本擴充功能的快速鍵為準。若想保留 VS Code 本身的預覽按鈕和快速鍵，或想使用 Markdown Preview Enhanced 的快速鍵，請將其關閉。 |
 
-`allowLocalImages` 和 `allowHttpImages` 只適用於預覽；HTML 匯出一律保留原始的圖片路徑。
+`allowLocalImages` 和 `allowHttpImages` 只適用於預覽；HTML 匯出中本機圖片的處理方式由 `htmlImages` 決定。
 
 <details>
 <summary><strong>預覽主題選項</strong></summary>

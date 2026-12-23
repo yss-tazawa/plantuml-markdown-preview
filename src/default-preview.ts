@@ -14,7 +14,8 @@
 import * as vscode from 'vscode';
 import { CONFIG_SECTION } from './config.js';
 import { isFileUri, isMarkdownFile, MARKDOWN_LANGUAGE_IDS } from './markdown-files.js';
-import { canSwitchInPlace, readingViewTypeForFile, READING_VIEW_TYPES } from './preview-editor.js';
+import { switchActiveDiff } from './diff-views.js';
+import { canSwitchDiffInPlace, canSwitchInPlace, readingViewTypeForFile, READING_VIEW_TYPES } from './preview-editor.js';
 import type { ReadingViewKind } from './reading-view.js';
 import { switchSourceToReadingView } from './reading-view-position.js';
 
@@ -194,6 +195,18 @@ function opensInReadingView(target: Target, kind: ReadingViewKind): boolean {
 }
 
 /**
+ * Whether the active tab is a text diff of two Markdown files the Reading View's selector
+ * takes, on disk or not (`git:` and other revisions).
+ *
+ * @returns True when the diff switches in place to two Reading Views.
+ */
+function isMarkdownTextDiff(): boolean {
+    const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+    return input instanceof vscode.TabInputTextDiff
+        && [input.original, input.modified].every(uri => readingViewTypeForFile(uri.fsPath) === READING_VIEW_TYPES.markdown);
+}
+
+/**
  * Run the built-in command an entry stands for, with the arguments the entry passed.
  * When this VS Code lacks it (or the built-in Markdown extension is disabled), fall
  * back to the built-in preview, then to a notice.
@@ -247,7 +260,8 @@ function kindOfLanguage(languageId: string): ReadingViewKind | undefined {
 }
 
 /**
- * `Ctrl+Shift+V` from a source: switch the tab in place to its Reading View. A Markdown
+ * `Ctrl+Shift+V` from a source: switch the tab in place to its Reading View, and a text
+ * diff of a Markdown file to two Reading Views side by side. A Markdown
  * document the Reading View does not take goes to the built-in toggle; a diagram file
  * stays as it is (VS Code has no preview of its own for it). A VS Code that cannot
  * switch a tab in place opens the Preview beside the editor instead.
@@ -266,9 +280,25 @@ async function toggleReadingView(): Promise<void> {
     }
     if (opensInReadingView(target, kind)) {
         await switchSourceToReadingView(READING_VIEW_TYPES[kind]);
+    } else if (kind === 'markdown' && await canSwitchDiffInPlace() && isMarkdownTextDiff()) {
+        await switchSourceToReadingView(READING_VIEW_TYPES.markdown, switchActiveDiff);
     } else if (kind === 'markdown') {
         await runBuiltin('markdown.togglePreview', []);
     }
+}
+
+/**
+ * The title button of this extension in a text diff: switch the diff of a Markdown file in
+ * place to two Reading Views side by side, or open the Preview beside it when it cannot switch.
+ *
+ * @param args - Arguments the entry passed.
+ */
+async function reopenDiffAsReadingView(...args: unknown[]): Promise<void> {
+    if (await canSwitchDiffInPlace() && isMarkdownTextDiff()) {
+        await switchSourceToReadingView(READING_VIEW_TYPES.markdown, switchActiveDiff);
+        return;
+    }
+    await vscode.commands.executeCommand(PREVIEW_COMMANDS.markdown, ...args);
 }
 
 /**
@@ -304,5 +334,6 @@ export function registerDefaultPreview(context: vscode.ExtensionContext, sync: (
             (...args: unknown[]) => openPreviewOr(BUILTIN_SHOW_PREVIEW, args)),
         vscode.commands.registerCommand('plantuml-markdown-preview.reopenAsPreview', reopenAsPreview),
         vscode.commands.registerCommand('plantuml-markdown-preview.toggleReadingView', () => toggleReadingView()),
+        vscode.commands.registerCommand('plantuml-markdown-preview.reopenDiffAsReadingView', reopenDiffAsReadingView),
     );
 }

@@ -34,7 +34,8 @@ import { PreviewManager } from './src/preview.js';
 import { execJava, extractPlantUmlBlocks, findLiveSourceDocument, isLiveSourceUri } from './src/utils.js';
 import { isMarkdownFile } from './src/markdown-files.js';
 import { getActiveReadingView, allReadingViews, removeReadingView, pickTargetPath, landsOnNotice, markdownViewShowing } from './src/preview-registry.js';
-import { registerReadingViews, detectSwitchInPlace, canSwitchInPlace, releaseSwitchInPlace, reopenAsSource, reopenAsReadingView, READING_VIEW_TYPES, noticeMessage, readingViewTypeForFile } from './src/preview-editor.js';
+import { restoreDiffs } from './src/diff-views.js';
+import { registerReadingViews, detectSwitchInPlace, canSwitchDiffInPlace, canSwitchInPlace, releaseSwitchInPlace, reopenAsSource, reopenAsReadingView, READING_VIEW_TYPES, noticeMessage, readingViewTypeForFile } from './src/preview-editor.js';
 import { DIAGRAM_LINK_EXTENSIONS } from './src/link-open.js';
 import { registerDefaultPreview, syncBuiltinReplacement, releaseBuiltinReplacement, isReplacingBuiltin } from './src/default-preview.js';
 import { clearBrowserCache } from './src/browser-finder.js';
@@ -50,7 +51,8 @@ import { initD2, disposeD2 } from './src/d2-renderer.js';
 import { setRevisionPreviewOutputChannel, openRevisionPreview, updateRevisionPreviewConfig, disposeRevisionPreviews, getOpenRevisionPreviews, getActiveRevisionPreview, changeActiveRevisionTheme } from './src/revision-preview.js';
 import { HEAD_REVISION, STAGED_REVISION, type Revision } from './src/git.js';
 import { BODY_FONT, MONO_FONT } from './src/themes/base.js';
-import { CONFIG_SECTION, MODE_PRESETS, OUTPUT_CHANNEL_NAME, isLazyDeferralActive, resolveAllowLocalImages, resolvePdfPaperSize, resolvePdfScale, resolveStartMode, resolveTableVerticalAlign, resolvePreviewTextWidth, resolveFontFamily, resolvePreviewFontSize, DEFAULT_PREVIEW_FONT_SIZE, DEFAULT_PREVIEW_TEXT_WIDTH, type Config, type Mode, type PreviewTextWidth, type TableVerticalAlign, type TableWrap } from './src/config.js';
+import { CONFIG_SECTION, MODE_PRESETS, OUTPUT_CHANNEL_NAME, isLazyDeferralActive, resolveAllowLocalImages, resolvePdfPaperSize, resolvePdfScale, resolveStartMode, resolveTableVerticalAlign, resolvePreviewTextWidth, resolveFontFamily, resolvePreviewFontSize, DEFAULT_PREVIEW_FONT_SIZE, DEFAULT_PREVIEW_TEXT_WIDTH, type Config, type HtmlImages, type Mode, type PreviewTextWidth, type TableVerticalAlign, type TableWrap } from './src/config.js';
+import { ImagesFolderInUseError, ImagesFolderNameTakenError } from './src/export-images.js';
 import { registerCompletionProviders } from './src/completion/register.js';
 import { registerColorProviders } from './src/color/register.js';
 import { rewriteLegacyAllowLocalImages } from './src/allow-local-images-legacy.js';
@@ -127,6 +129,7 @@ function getConfig(): Config {
         htmlMaxWidth: cfg.get<string>('htmlMaxWidth', '960px'),
         htmlAlignment: cfg.get<string>('htmlAlignment', 'center'),
         htmlTableWrap: cfg.get<TableWrap>('htmlTableWrap', 'words'),
+        htmlImages: cfg.get<HtmlImages>('htmlImages', 'embed'),
         tableVerticalAlign: resolveTableVerticalAlign(cfg.get<string>('tableVerticalAlign', 'middle')),
         enableMath: cfg.get<boolean>('enableMath', true),
         showFrontMatter: cfg.get<boolean>('showFrontMatter', true),
@@ -338,6 +341,14 @@ async function runExport(uri?: vscode.Uri, options?: ExportOptions): Promise<str
             }
         );
     } catch (err) {
+        if (err instanceof ImagesFolderInUseError) {
+            vscode.window.showWarningMessage(vscode.l10n.t('The "{0}" folder next to the document contains files this document uses, so nothing was exported. Set "plantumlMarkdownPreview.htmlImages" to "embed" or "keep".', err.folder));
+            return null;
+        }
+        if (err instanceof ImagesFolderNameTakenError) {
+            vscode.window.showWarningMessage(vscode.l10n.t('A file named "{0}" is next to the document, so nothing was exported. Rename the file or move it to another folder.', err.folder));
+            return null;
+        }
         vscode.window.showErrorMessage(vscode.l10n.t('Export failed: {0}', (err as Error).message));
         return null;
     }
@@ -649,6 +660,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     );
     detectSwitchInPlace()
         .catch(err => channel.appendLine(`[reading view] could not detect in-place switching: ${err}`));
+    canSwitchDiffInPlace()
+        .then(canReopen => canReopen ? restoreDiffs(context.workspaceState, READING_VIEW_TYPES.markdown) : undefined)
+        .catch(err => channel.appendLine(`[reading view] could not open the diffs again: ${err}`));
     /** Hide or show the built-in preview entries for the setting, once in-place switching is known. */
     const syncDefaultPreview = (): void => {
         syncBuiltinReplacement()
@@ -787,7 +801,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     /** Open the Settings editor filtered to the HTML and PDF export settings (the last item of the export submenus). */
     const openExportSettingsCmd = vscode.commands.registerCommand('plantuml-markdown-preview.openExportSettings', () =>
         vscode.commands.executeCommand('workbench.action.openSettings',
-            ['htmlMaxWidth', 'htmlAlignment', 'htmlTableWrap', 'pdfPaperSize', 'pdfScale']
+            ['htmlMaxWidth', 'htmlAlignment', 'htmlTableWrap', 'htmlImages', 'pdfPaperSize', 'pdfScale']
                 .map(name => `@id:plantumlMarkdownPreview.${name}`).join(' '))
     );
     /**
@@ -1525,6 +1539,7 @@ const builtInPreviewConfig: Config = {
     htmlMaxWidth: '960px',
     htmlAlignment: 'center',
     htmlTableWrap: 'words',
+    htmlImages: 'embed',
     tableVerticalAlign: 'middle',
     allowLocalImages: true,
     allowHttpImages: false,

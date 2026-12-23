@@ -13,6 +13,9 @@ export type Mode = 'fast' | 'secure' | 'easy';
 /** How wide tables wrap in HTML export, exposed via the `htmlTableWrap` setting. */
 export type TableWrap = 'words' | 'characters' | 'none';
 
+/** What HTML export does with local images, exposed via the `htmlImages` setting. */
+export type HtmlImages = 'embed' | 'copy' | 'keep';
+
 /** Vertical alignment of table cells, exposed via the `tableVerticalAlign` setting. */
 export type TableVerticalAlign = 'top' | 'middle' | 'bottom';
 
@@ -385,9 +388,11 @@ export interface Config {
     htmlAlignment: string;
     /** How wide tables wrap in HTML export ('words', 'characters' or 'none'). */
     htmlTableWrap: TableWrap;
+    /** What HTML export does with local images ('embed', 'copy' or 'keep'). */
+    htmlImages: HtmlImages;
     /** Vertical alignment of table cells in the preview and in HTML/PDF export ('top', 'middle' or 'bottom'), resolved by resolveTableVerticalAlign. */
     tableVerticalAlign: TableVerticalAlign;
-    /** When true, resolve relative image paths in the preview. */
+    /** When true, show local images in the preview. */
     allowLocalImages: boolean;
     /** When true, allow loading images over HTTP (unencrypted) in the preview CSP. */
     allowHttpImages: boolean;

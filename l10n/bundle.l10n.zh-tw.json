@@ -4,6 +4,8 @@
   "Java path \"{0}\" does not exist. Check the plantumlMarkdownPreview.javaPath setting.": "Java 路徑「{0}」不存在。請檢查 plantumlMarkdownPreview.javaPath 設定。",
   "Open Settings": "開啟設定",
   "Export failed: {0}": "匯出失敗: {0}",
+  "The \"{0}\" folder next to the document contains files this document uses, so nothing was exported. Set \"plantumlMarkdownPreview.htmlImages\" to \"embed\" or \"keep\".": "文件所在資料夾中的「{0}」資料夾包含此文件使用的檔案，因此未匯出。請將 \"plantumlMarkdownPreview.htmlImages\" 設為 \"embed\" 或 \"keep\"。",
+  "A file named \"{0}\" is next to the document, so nothing was exported. Rename the file or move it to another folder.": "文件所在資料夾中存在名為「{0}」的檔案，因此未匯出。請重新命名該檔案或將其移到其他資料夾。",
   "HTML exported: {0}": "HTML 已匯出: {0}",
   "Open in Browser": "在瀏覽器中開啟",
   "PlantUML jar is not configured.": "PlantUML jar 未設定。",

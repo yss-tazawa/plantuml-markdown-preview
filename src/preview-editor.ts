@@ -4,7 +4,8 @@
  *
  * Key behaviors:
  * - One custom text editor per file kind; VS Code hands each tab a panel
- * - A document that is not a file (`git:` and other revisions) gets a notice page instead
+ * - A Markdown document that is not a file (`git:` and other revisions) is rendered from its text;
+ *   one of another kind gets a notice page instead
  * - Tells whether this VS Code can switch a tab between the Reading View and the source
  */
 import * as vscode from 'vscode';
@@ -13,6 +14,8 @@ import { CONFIG_SECTION, type Config } from './config.js';
 import type { ReadingView, ReadingViewKind } from './reading-view.js';
 import { addReadingView, removeReadingView, getActiveReadingView, type ReadingViewEntry } from './preview-registry.js';
 import { createMarkdownReadingView } from './preview.js';
+import { showRevisionDocument } from './revision-preview.js';
+import { isDiffOfReadingViewsActive, switchActiveDiff, trackDiffView } from './diff-views.js';
 import { createPumlReadingView } from './puml-preview.js';
 import { createMermaidReadingView } from './mermaid-preview.js';
 import { createD2ReadingView } from './d2-preview.js';
@@ -38,6 +41,8 @@ const READING_VIEW_EXTENSIONS: Readonly<Record<ReadingViewKind, readonly string[
 
 /** Context key that shows the commands switching a tab in place. */
 const CAN_SWITCH_IN_PLACE_CONTEXT = 'plantumlMarkdownPreview.canSwitchInPlace';
+/** Context key set while {@link canSwitchDiffInPlace} is true. */
+const CAN_SWITCH_DIFF_IN_PLACE_CONTEXT = 'plantumlMarkdownPreview.canSwitchDiffInPlace';
 
 /** Whether this VS Code has `reopenActiveEditorWith`; false until {@link detectSwitchInPlace} finds it. */
 let switchInPlace = false;
@@ -72,6 +77,22 @@ export async function canSwitchInPlace(): Promise<boolean> {
 }
 
 /**
+ * Whether this VS Code can switch a text diff to two Reading Views in place. Before
+ * VS Code 1.121, the command replaces the diff with its right side alone.
+ *
+ * @returns True in a VS Code that keeps both sides.
+ */
+export async function canSwitchDiffInPlace(): Promise<boolean> {
+    return await canSwitchInPlace() && keepsDiffSides();
+}
+
+/** Whether `reopenActiveEditorWith` of this VS Code keeps both sides of a diff. */
+function keepsDiffSides(): boolean {
+    const [major, minor] = vscode.version.split('.').map(Number);
+    return major > 1 || (major === 1 && minor >= 121);
+}
+
+/**
  * Find out whether this VS Code has `reopenActiveEditorWith`, and set the context key
  * that shows the switching commands when it does.
  *
@@ -82,6 +103,7 @@ export function detectSwitchInPlace(): Promise<void> {
         const commands = await vscode.commands.getCommands();
         switchInPlace = commands.includes('reopenActiveEditorWith');
         if (switchInPlace) await vscode.commands.executeCommand('setContext', CAN_SWITCH_IN_PLACE_CONTEXT, true);
+        if (switchInPlace && keepsDiffSides()) await vscode.commands.executeCommand('setContext', CAN_SWITCH_DIFF_IN_PLACE_CONTEXT, true);
     })();
     detection = run.catch(() => {});
     return run;
@@ -95,6 +117,7 @@ export function detectSwitchInPlace(): Promise<void> {
 export async function releaseSwitchInPlace(): Promise<void> {
     if (!switchInPlace) return;
     await vscode.commands.executeCommand('setContext', CAN_SWITCH_IN_PLACE_CONTEXT, undefined);
+    await vscode.commands.executeCommand('setContext', CAN_SWITCH_DIFF_IN_PLACE_CONTEXT, undefined);
 }
 
 /**
@@ -107,7 +130,8 @@ export async function reopenAsSource(): Promise<void> {
     const reading = getActiveReadingView();
     const view = reading?.rendered && reading.view.kind === 'markdown' ? reading.view : undefined;
     const line = view?.getScrolledLine() ?? null;
-    await vscode.commands.executeCommand('reopenActiveEditorWith', 'default');
+    if (isDiffOfReadingViewsActive()) await switchActiveDiff('default');
+    else await vscode.commands.executeCommand('reopenActiveEditorWith', 'default');
     if (view && line !== null) revealLineInSource(view.filePath(), line);
 }
 
@@ -175,6 +199,21 @@ function createReadingView(kind: ReadingViewKind, panel: vscode.WebviewPanel, fi
     }
 }
 
+/**
+ * Wait for a render, or until VS Code cancels the request.
+ *
+ * @param render - The render to wait for.
+ * @param token - Cancelled when VS Code no longer needs the editor.
+ */
+async function untilCancelled(render: Promise<void>, token: vscode.CancellationToken): Promise<void> {
+    let cancelled: vscode.Disposable | undefined;
+    await Promise.race([
+        render,
+        new Promise<void>(resolve => { cancelled = token.onCancellationRequested(() => resolve()); }),
+    ]);
+    cancelled?.dispose();
+}
+
 /** Shows the files of one kind in custom editor tabs. */
 export class ReadingViewProvider implements vscode.CustomTextEditorProvider {
     /**
@@ -194,6 +233,12 @@ export class ReadingViewProvider implements vscode.CustomTextEditorProvider {
     async resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel, token: vscode.CancellationToken): Promise<void> {
         if (token.isCancellationRequested) return;
         if (!isLiveSourceUri(document.uri)) {
+            if (this.kind === 'markdown') {
+                const config = this.host.getConfig();
+                this.host.handleOpenEvent(config);
+                await untilCancelled(showRevisionDocument(document, panel, config), token);
+                return;
+            }
             panel.webview.html = noticePage();
             this.track({ rendered: false, kind: this.kind, panel });
             return;
@@ -203,12 +248,8 @@ export class ReadingViewProvider implements vscode.CustomTextEditorProvider {
         if (this.kind === 'markdown' || this.kind === 'puml') this.host.handleOpenEvent(config);
         const view = createReadingView(this.kind, panel, document.uri.fsPath, config, this.host.outputChannel);
         this.track({ rendered: true, kind: this.kind, panel, view });
-        let cancelled: vscode.Disposable | undefined;
-        await Promise.race([
-            view.firstRender,
-            new Promise<void>(resolve => { cancelled = token.onCancellationRequested(() => resolve()); }),
-        ]);
-        cancelled?.dispose();
+        if (view.kind === 'markdown') trackDiffView({ panel, uri: document.uri, renderedText: () => view.getLastRenderedText() });
+        await untilCancelled(view.firstRender, token);
     }
 
     /**

@@ -85,12 +85,16 @@ function storePosition(positions: Map<string, SourcePosition>, editor: vscode.Te
  * when the switch fails.
  *
  * @param viewType - View type of the Reading View.
+ * @param reopen - Reopens the active tab with a view type; in place unless given.
  */
-export async function switchSourceToReadingView(viewType: string): Promise<void> {
+export async function switchSourceToReadingView(
+    viewType: string,
+    reopen: (viewType: string) => Thenable<unknown> = type => vscode.commands.executeCommand('reopenActiveEditorWith', type),
+): Promise<void> {
     const editor = vscode.window.activeTextEditor;
     storePosition(switchedPositions, editor);
     try {
-        await vscode.commands.executeCommand('reopenActiveEditorWith', viewType);
+        await reopen(viewType);
     } catch (err) {
         if (editor) switchedPositions.delete(editor.document.uri.fsPath);
         throw err;
