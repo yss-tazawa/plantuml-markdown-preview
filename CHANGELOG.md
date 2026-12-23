@@ -6,6 +6,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- **Switch to Reading View** in the right-click menu and the Command Palette for a text diff of a Markdown file (VS Code 1.121 or later)
+
 ## 0.9.15 - 2026-12-23
 
 ### Added

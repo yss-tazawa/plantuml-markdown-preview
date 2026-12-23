@@ -615,7 +615,7 @@
         },
         {
           "command": "plantuml-markdown-preview.reopenDiffAsReadingView",
-          "when": "false"
+          "when": "editorLangId =~ /^(markdown|prompt|instructions|chatagent|skill)$/ && activeEditor == workbench.editors.textDiffEditor && plantumlMarkdownPreview.canSwitchDiffInPlace && resourceExtname =~ /^\\.(md|mkd|mkdn|mdwn|mdown|markdown|markdn|mdtxt|mdtext|litcoffee|ron|ronn|workbook)$/i"
         },
         {
           "command": "plantuml-markdown-preview.showFrontMatter",
@@ -934,6 +934,11 @@
         {
           "command": "plantuml-markdown-preview.reopenAsReadingView",
           "when": "plantumlMarkdownPreview.canSwitchInPlace && editorTextFocus && activeEditor == workbench.editors.files.textFileEditor && resourceExtname =~ /^\\.(md|mkd|mkdn|mdwn|mdown|markdown|markdn|mdtxt|mdtext|litcoffee|ron|ronn|workbook)$/i",
+          "group": "a_preview@0"
+        },
+        {
+          "command": "plantuml-markdown-preview.reopenDiffAsReadingView",
+          "when": "editorTextFocus && activeEditor == workbench.editors.textDiffEditor && plantumlMarkdownPreview.canSwitchDiffInPlace && resourceExtname =~ /^\\.(md|mkd|mkdn|mdwn|mdown|markdown|markdn|mdtxt|mdtext|litcoffee|ron|ronn|workbook)$/i",
           "group": "a_preview@0"
         },
         {

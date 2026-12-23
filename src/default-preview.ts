@@ -288,8 +288,9 @@ async function toggleReadingView(): Promise<void> {
 }
 
 /**
- * The title button of this extension in a text diff: switch the diff of a Markdown file in
- * place to two Reading Views side by side, or open the Preview beside it when it cannot switch.
+ * The title button and the "Switch to Reading View" entries of this extension in a text diff:
+ * switch the diff of a Markdown file in place to two Reading Views side by side, or open the
+ * Preview beside it when it cannot switch.
  *
  * @param args - Arguments the entry passed.
  */
