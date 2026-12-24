@@ -6,6 +6,7 @@
  * which is bundled by esbuild into dist/scroll-sync-webview.js.
  * Dynamic parameters are passed via data-* attributes on the <script> element.
  */
+import { findBarLabelsJson } from './find-bar-labels.js';
 import { escapeHtml } from './utils.js';
 
 /**
@@ -49,5 +50,6 @@ export function getScrollSyncScriptTag(
         ` data-enable-diagram-viewer="${enableDiagramViewer}"` +
         ` data-initial-loading="${initialLoading}"` +
         ` data-enable-link-open="${enableLinkOpen}"` +
-        ` data-link-fragment="${escapeHtml(linkFragment)}"></script>`;
+        ` data-link-fragment="${escapeHtml(linkFragment)}"` +
+        ` data-find-labels="${escapeHtml(findBarLabelsJson())}"></script>`;
 }

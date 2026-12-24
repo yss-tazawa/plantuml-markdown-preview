@@ -15,6 +15,7 @@ import { VSCODE_THEME_KEYS, LIGHT_THEME_KEYS, DARK_THEME_KEYS, getThemeBgColor }
 import { getNonce, buildThemeItems, showThemeQuickPick, readSource, isLiveSourceUri, errorPage } from './utils.js';
 import { handleViewerMessage } from './export-handler.js';
 import type { AdoptedPanel, DiagramReadingView } from './reading-view.js';
+import { trackFindPanel } from './page-find-host.js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -348,12 +349,12 @@ export function createStandalonePreview(def: StandalonePreviewDef, adopted?: Ado
             { viewColumn: vscode.ViewColumn.Two, preserveFocus: true },
             {
                 enableScripts: true,
-                enableFindWidget: true,
                 retainContextWhenHidden: vscode.workspace.getConfiguration(CONFIG_SECTION)
                     .get<boolean>('retainPreviewContext', true),
                 localResourceRoots: resolveLocalResourceRoots(),
             }
         );
+        trackFindPanel(created);
         // Take the file only once a panel exists, so a failed creation leaves none behind.
         panel = created;
         // A settings change during the read is newer than the config of this open.

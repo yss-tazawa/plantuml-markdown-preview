@@ -6,6 +6,44 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- The right-click menu of a diagram now has **Open Diagram** in place of **Open in Diagram Viewer**, which lets you choose where to open the diagram: in a window of its own that stays in front, in a tab, or in the Secondary Side Bar (VS Code 1.106 or later; earlier versions open a tab as before)
+- The navigation buttons at the top right of the Markdown preview, Reading View and the preview of a Git revision can now be hidden and shown with `Cmd+Alt+U` / `Ctrl+Alt+U`, from the right-click menu, or with the new `showNavigationButtons` setting
+- **Show Outline** in the right-click menu of the Markdown preview, Reading View, the preview of a Git revision and a Markdown source shows the headings in the Secondary Side Bar (VS Code 1.106 or later): the heading you are reading is selected, and a click jumps to a heading
+- **Insert PlantUML**, **Insert Mermaid** and **Insert D2** in the right-click menu of a Markdown source (under **PlantUML Markdown Preview**) insert a sample of the diagram you select
+- New Mermaid snippets for 11 more diagrams: use case, JSON, YAML, agentflow, Cynefin, event modeling, fishbone, railroad, tree, Venn, and Wardley map
+- `mermaidTheme` now has `classic` and `classic-dark`: the look before Mermaid 13, with the same colors for all items
+- New `mermaidLayout` setting: set it to `elk` to lay out Mermaid diagrams with ELK, unless a diagram sets its own layout
+- `d2Layout` now has `tala`
+- Code blocks in Odin and in systemd and `.desktop` files now have syntax highlighting
+
+### Changed
+
+- Find (`Cmd+F` / `Ctrl+F`) in the Markdown preview, Reading View, the Diagram Viewer and the PlantUML, Mermaid and D2 previews now uses a find bar like the one in the VS Code editor, with a match count and options for case, whole words and regular expressions. It jumps to the first match as you type, also finds text in diagrams, and is now available in the preview of a Git revision. Press `Esc` or the same key again, or use the right-click menu, to close it
+- The toolbar of the Diagram Viewer and of the PlantUML, Mermaid and D2 previews now floats over the diagram in the look of the find bar, and the diagram uses the full height of the view
+- The navigation buttons of the Markdown preview, Reading View and the preview of a Git revision now have the same look, the table of contents opens below them in the same look, and all bars keep the same distance from the edges and between their buttons; on a light preview in a dark VS Code, or the reverse, all of them are light or dark like the preview
+- Mermaid is updated from 11.16.0 to 13.0.0: the colors, fonts, spacing and arrow labels of most diagrams look different, and `layout: elk` in the settings of a diagram now works
+- D2 is updated to 0.12 (D2.js 0.5.0): shapes and connections look different, and a diagram can now use the TALA layout engine (`vars: { d2-config: { layout-engine: tala } }`)
+- KaTeX, which draws the math, is updated from 0.16.47 to 0.19.1
+- A diagram fitted to the Diagram Viewer now stays fitted when the viewer is resized
+- The two sides of a Git diff in Reading View are now separated by a line, and a strip at the right edge shows where in the document the changes are, as in a text diff; it takes the place of the scrollbars
+
+### Fixed
+
+- Markdown written to slow down a preview, such as thousands of unmatched quotes, no longer holds it up (markdown-it 14.4.0)
+- A Mermaid diagram with a line break in a label is now saved as an SVG file that other apps can open
+- On macOS, the right-click menu of a preview now opens at the pointer while another VS Code window is in front
+- Saving or copying a diagram from the right-click menu of the Markdown preview, Reading View or the preview of a Git revision while a Diagram Viewer tab is open now uses the diagram you right-clicked instead of the one in that tab
+- The table of contents now scrolls along to the heading you are reading in a long document, and marks the last heading at the end of the document
+- Jumping to a heading from the table of contents or a link no longer moves the whole preview up by a few pixels, which cut off its top
+- In a Git diff in Reading View, and between the source and the preview, the other side no longer stays behind at times when you scroll one side soon after the other
+- The Diagram Viewer no longer goes back to the fitted size at the first edit after you zoom
+- Fit and Actual Size now center a diagram that the preview shows at a scale other than 100%, which was drawn small and to one side
+- The D2 class diagram snippets now show their protected fields
+
 ## 0.9.16 - 2026-12-23
 
 ### Added

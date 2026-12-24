@@ -47,7 +47,7 @@ Markdown 안에 다이어그램을 코드로 쓰면 입력하는 대로 바로 �
 - **단일 파일 HTML 내보내기** — 문서, 다이어그램, 로컬 이미지를 하나의 HTML 파일로 내보내며, 레이아웃 너비와 정렬을 직접 고를 수 있습니다.
 - **원클릭 PDF 내보내기** — Chrome, Edge 또는 Chromium으로 인쇄하며, 다이어그램은 페이지에 맞게 조정됩니다.
 - **양방향 스크롤 동기화** — 편집기나 미리보기 중 한쪽을 스크롤하면 다른 쪽이 따라옵니다.
-- **손쉬운 탐색** — 미리보기에서 바로 맨 위나 맨 아래로 이동하거나 목차 사이드바를 열 수 있습니다.
+- **손쉬운 탐색** — 미리보기에서 바로 맨 위나 맨 아래로 이동하거나 목차를 열 수 있습니다.
 - **다이어그램 뷰어** — 다이어그램을 우클릭하면 별도의 패널에서 이동 및 확대/축소할 수 있으며, 편집 내용이 바로 반영됩니다.
 - **읽기용 보기(Reading View)** — Markdown, PlantUML, Mermaid, D2 파일을 전용 탭에 렌더링해 읽고, 그 자리에서 소스로 다시 전환할 수 있습니다.
 - **단독 다이어그램 미리보기** — `.puml`, `.plantuml`, `.mmd`, `.mermaid`, `.d2` 파일을 직접 열어 이동 및 확대/축소와 실시간 업데이트를 사용할 수 있습니다.
@@ -89,7 +89,7 @@ Markdown 안에 다이어그램을 코드로 쓰면 입력하는 대로 바로 �
 - **알기 쉬운 오류 메시지** — 구문 오류가 행 번호, 주변 소스와 함께 인라인으로 표시됩니다.
 - **PlantUML** — 내 컴퓨터의 Java(Fast / Secure 모드) 또는 PlantUML 서버(Easy 모드)로 렌더링됩니다. [렌더링 모드](#렌더링-모드)를 참조하세요.
 - **Mermaid** — [mermaid.js](https://mermaid.js.org/)로 렌더링되며, Java나 다른 도구를 설치할 필요가 없습니다.
-- **D2** — 내장 [@terrastruct/d2](https://d2lang.com/) (Wasm)로 렌더링되며, 다른 도구를 설치할 필요가 없습니다.
+- **D2** — 내장 [@d2lang/d2](https://d2lang.com/) (Wasm)로 렌더링되며, 다른 도구를 설치할 필요가 없습니다.
 
 ### 다이어그램 소스 하이라이팅
 
@@ -208,21 +208,29 @@ Markdown 파일의 모든 다이어그램을 개별 PNG 또는 SVG 파일로 내
 ### 탐색
 
 - **맨 위로 / 맨 아래로** — 미리보기 오른쪽 위의 버튼을 클릭 한 번으로 이동합니다.
-- **목차 사이드바** — TOC 버튼을 클릭하면 모든 제목이 나열되며, 제목을 클릭하면 그 위치로 이동합니다.
+- **목차** — TOC 버튼을 클릭하면 모든 제목이 나열되며, 제목을 클릭하면 그 위치로 이동합니다.
+- **사이드바의 개요** — 본문을 우클릭 → **개요 표시**를 선택하면 보조 사이드바에 제목이 표시됩니다(VS Code 1.106 이상). 읽고 있는 위치의 제목이 선택되며, 제목을 클릭하면 그 위치로 이동합니다. 개요는 앞에 표시된 미리보기, 읽기용 보기, 소스에 맞춰 바뀌며, 소스에서는 소스 안에서 이동합니다. 소스에서는 우클릭 → **PlantUML Markdown Preview** 안에 있습니다.
 - **확대/축소** — `Ctrl`+마우스 휠(Mac에서는 `Cmd`+마우스 휠)로 미리보기, 읽기용 보기, Git 리비전 미리보기를 50%에서 200%까지 확대/축소합니다. 하나의 수준이 모두에 적용되며 재시작 후에도 유지됩니다.
 - **본문 너비** — 미리보기, 읽기용 보기, Git 리비전 미리보기의 본문은 고정 너비로 가운데에 표시됩니다. 너비는 HTML 내보내기 너비(640px~1440px) 중 미리보기에 들어가는 가장 넓은 너비이며, 640px 미만과 1680px 이상(확대/축소가 100%일 때)에서는 전체 너비가 됩니다. 너비가 바뀌면 새 너비가 미리보기 가운데에 잠시 표시됩니다. 미리보기를 오른쪽 클릭 → **본문을 전체 너비로 표시**를 선택하면 본문이 전체 너비로 표시됩니다.
+- **찾기** — 미리보기, 읽기용 보기, Git 리비전 미리보기에서 `Cmd+F` / `Ctrl+F`를 누르면 본문과 다이어그램 안의 텍스트를 찾을 수 있습니다. VS Code 편집기와 같은 형태의 찾기 표시줄에 일치 항목 수가 표시되며, 대/소문자 구분, 단어 단위, 정규식을 지정할 수 있습니다.
 
 ### 다이어그램 뷰어
 
-미리보기에서 PlantUML, Mermaid 또는 D2 다이어그램을 우클릭하고 **다이어그램 뷰어에서 열기**를 선택하면 별도의 이동 및 확대/축소 패널에서 다이어그램을 열 수 있습니다.
+미리보기에서 PlantUML, Mermaid 또는 D2 다이어그램을 우클릭하고 **다이어그램 열기**를 선택하면 어디에서 열지 고를 수 있습니다.
+
+- **창** — 별도의 창에서 열며, 다른 창보다 항상 앞에 표시됩니다. 다른 모니터에 표시할 때 편리합니다. 제목 표시줄의 고정 버튼으로 해제할 수 있습니다.
+- **탭** — 다른 탭과 나란히, 원하는 만큼 다이어그램을 열 수 있습니다.
+- **사이드바** — 보조 사이드바에 다이어그램을 하나씩 표시합니다. 위쪽의 버튼으로 같은 다이어그램을 탭에서도 열 수 있습니다.
+
+VS Code 1.105 이하에서는 선택할 수 없으며, 다이어그램이 탭에서 열립니다.
 
 - **이동 및 확대/축소** — 마우스 휠로 커서 위치를 중심으로 확대/축소하고, 드래그하여 이동합니다.
 - **툴바** — 창에 맞추기, 1:1 초기화, 단계별 확대/축소(+/-)를 제공합니다.
 - **실시간 동기화** — 편집 내용이 바로 반영되며, 확대/축소 위치는 그대로 유지됩니다.
 - **테마에 맞는 배경** — 배경색이 현재 미리보기 테마를 따릅니다.
-- **파일과 함께 닫힘** — 다른 소스 파일로 전환하면 뷰어가 닫힙니다.
+- **파일과 함께 닫힘** — 다른 소스 파일로 전환하면 탭과 창은 닫히고, 사이드바에는 다이어그램이 표시되지 않습니다.
 - **PNG / SVG로 저장 또는 복사** — 미리보기나 다이어그램 뷰어에서 다이어그램을 우클릭하여 파일로 저장하거나 PNG로 복사할 수 있습니다.
-- **뷰어에서 찾기** — `Cmd+F` / `Ctrl+F`를 눌러 찾기 위젯을 엽니다.
+- **뷰어에서 찾기** — `Cmd+F` / `Ctrl+F`를 누르면 VS Code 편집기와 같은 형태의 찾기 표시줄로 다이어그램 안의 텍스트를 찾을 수 있습니다.
 - **선택 사항** — `enableDiagramViewer: false`로 끌 수 있습니다.
 
 ### PlantUML `!include` 지원
@@ -244,10 +252,10 @@ Markdown 파일의 모든 다이어그램을 개별 PNG 또는 SVG 파일로 내
 - **탭을 따라감** — 같은 유형의 파일 사이를 이동하면 미리보기도 함께 바뀝니다.
 - **테마** — 미리보기 테마와 다이어그램 테마를 각각 따로 고를 수 있습니다.
 - **PNG / SVG로 저장 또는 복사** — 다이어그램을 우클릭합니다.
-- **미리보기에서 찾기** — `Cmd+F` / `Ctrl+F`를 눌러 찾기 위젯을 엽니다.
+- **미리보기에서 찾기** — `Cmd+F` / `Ctrl+F`를 누르면 다이어그램 뷰어와 같은 찾기 표시줄로 다이어그램 안의 텍스트를 찾을 수 있습니다.
 - **PlantUML** — 세 가지 렌더링 모드(Fast / Secure / Easy)에서 모두 작동합니다.
 - **Mermaid** — mermaid.js로 렌더링됩니다.
-- **D2** — @terrastruct/d2 (Wasm)로 렌더링되며, 테마와 레이아웃 엔진을 고를 수 있습니다.
+- **D2** — @d2lang/d2 (Wasm)로 렌더링되며, 테마와 레이아웃 엔진을 고를 수 있습니다.
 
 ### Git 리비전 미리보기
 
@@ -306,7 +314,7 @@ Markdown 파일을 Git 리비전 시점의 내용으로 렌더링하여 옆 패�
 
 **PlantUML 테마**는 다이어그램 스타일을 독립적으로 제어합니다. 확장은 설치된 PlantUML에서 사용 가능한 테마를 찾아 미리보기 테마와 같은 빠른 선택에 표시합니다.
 
-**Mermaid 테마**는 Mermaid 다이어그램 스타일을 제어합니다: `default`, `dark`, `forest`, `neutral`, `base`. 이 테마들도 같은 빠른 선택에 있습니다.
+**Mermaid 테마**는 Mermaid 다이어그램 스타일을 제어합니다: `default`, `dark`, `forest`, `neutral`, `base`, `classic`, `classic-dark`. 이 테마들도 같은 빠른 선택에 있습니다.
 
 **D2 테마** — 19가지 내장 테마(예: `Neutral Default`, `Dark Mauve`, `Terminal`)가 있으며, 설정 또는 같은 빠른 선택에서 고를 수 있습니다.
 
@@ -525,7 +533,7 @@ Markdown 파일(`.md`, `.markdown` 등 VS Code의 Markdown 미리보기가 다�
 | `*.d2` | `plantumlD2PreviewEditor` |
 
 - **이전 VS Code** — VS Code 1.100 이전에는 **읽기용 보기로 전환**과 **소스로 전환**이 표시되지 않으므로, 대신 **연결 프로그램...**으로 읽기용 보기를 여세요.
-- **Git diff** — VS Code 1.121 이상에서는 Markdown 파일의 텍스트 diff에서 편집기 제목 표시줄의 미리보기 버튼이나 `Cmd+Shift+V`(Mac) / `Ctrl+Shift+V`(Windows / Linux)를 누르면 같은 탭에서 변경 전과 변경 후의 두 읽기용 보기를 나란히 놓은 화면으로 전환됩니다. 변경된 부분은 색으로 표시되고 양쪽이 함께 스크롤됩니다. 같은 키를 다시 누르면 텍스트 diff로 돌아갑니다. diff를 처음부터 이렇게 열려면 설정에 `"workbench.diffEditorAssociations": { "*.md": "plantumlMarkdownPreviewEditor" }`를 추가하세요(VS Code 1.120 이상). VS Code 1.129 이전에는 읽기용 보기로 열도록 설정한 Markdown 파일의 diff가 이 설정 없이도 이렇게 열립니다.
+- **Git diff** — VS Code 1.121 이상에서는 Markdown 파일의 텍스트 diff에서 편집기 제목 표시줄의 미리보기 버튼이나 `Cmd+Shift+V`(Mac) / `Ctrl+Shift+V`(Windows / Linux)를 누르면 같은 탭에서 변경 전과 변경 후의 두 읽기용 보기를 나란히 놓은 화면으로 전환됩니다. 변경된 부분은 색으로 표시되고 양쪽이 함께 스크롤됩니다. 오른쪽 가장자리의 띠에는 문서 전체에서 변경된 위치가 표시되며(빨간색: 삭제, 초록색: 추가), 클릭하면 그 위치로 이동합니다. 같은 키를 다시 누르면 텍스트 diff로 돌아갑니다. diff를 처음부터 이렇게 열려면 설정에 `"workbench.diffEditorAssociations": { "*.md": "plantumlMarkdownPreviewEditor" }`를 추가하세요(VS Code 1.120 이상). VS Code 1.129 이전에는 읽기용 보기로 열도록 설정한 Markdown 파일의 diff가 이 설정 없이도 이렇게 열립니다.
 - **표준 버튼** — `useAsDefaultPreview`가 켜져 있으면(기본값) VS Code의 **미리 보기로 열기** 버튼(VS Code 1.119 이상)과 `Ctrl+Shift+V`(VS Code 1.100 이상)가 읽기용 보기로 전환합니다. [설정](#설정)을 참조하세요.
 - **링크** — 다른 파일로 가는 링크를 클릭하면, 소스를 열지 않고 같은 편집기 그룹의 새 탭으로 엽니다. Markdown, PlantUML, Mermaid, D2 파일은 읽기용 보기로 열리고(Markdown 파일은 `#` 뒤의 제목까지 스크롤), 그 밖의 파일은 해당 파일의 편집기로 열리며, 폴더는 탐색기에 표시됩니다.
 
@@ -594,6 +602,8 @@ PDF 파일은 소스 Markdown 파일과 같은 위치에 저장됩니다. Chrome
 - **목차** — 미리보기 오른쪽 위의 TOC 버튼을 클릭하면 모든 제목이 나열되며, 제목을 클릭하면 그 위치로 이동합니다.
 - **확대/축소** — 미리보기 위에서 `Ctrl`(Mac에서는 `Cmd`)을 누른 채 마우스 휠을 돌리거나, 상태 표시줄의 확대/축소 수준을 클릭하여 수준을 선택합니다. HTML 및 PDF 내보내기에는 영향을 주지 않습니다.
 - **본문 너비** — 미리보기를 오른쪽 클릭 → **본문을 전체 너비로 표시** 또는 **본문을 고정 너비로 표시**로 전환합니다. PDF 내보내기에는 영향을 주지 않습니다.
+- **찾기** — `Cmd+F` / `Ctrl+F`로 찾기 표시줄을 열고, `Cmd+G` / `F3`으로 다음 일치 항목, `Shift+Cmd+G` / `Shift+F3`으로 이전 일치 항목으로 이동합니다.
+- **버튼 표시/숨기기** — `Cmd+Alt+U` / `Ctrl+Alt+U`를 누르거나, 미리보기를 오른쪽 클릭 → **탐색 버튼 숨기기** 또는 **탐색 버튼 표시**로 전환합니다.
 
 ### 테마 변경
 
@@ -654,6 +664,8 @@ $$\int_0^\infty e^{-x}\,dx = 1$$
 
 - **Markdown 스니펫** (코드 블록 밖에서) — `plantuml`, `mermaid`, `d2`로 시작하는 접두사는 전체 코드 블록으로 확장됩니다.
 - **템플릿 스니펫** (코드 블록 안에서) — `tmpl-`로 시작하는 접두사는 다이어그램 본문만 확장됩니다. `tmpl`을 입력하면 모두 볼 수 있습니다.
+
+접두사 없이 샘플을 삽입하려면 Markdown 소스에서 우클릭 → **PlantUML Markdown Preview** → **PlantUML 삽입**, **Mermaid 삽입** 또는 **D2 삽입**에서 다이어그램을 선택합니다. 스니펫과 마찬가지로 `Tab`으로 다음 이름으로 이동합니다.
 
 ### Markdown 스니펫 (코드 블록 밖에서)
 
@@ -719,6 +731,17 @@ $$\int_0^\infty e^{-x}\,dx = 1$$
 | `mermaid-mindmap` | 마인드맵 |
 | `mermaid-timeline` | 타임라인 |
 | `mermaid-git` | Git 그래프 |
+| `mermaid-usecase` | 유스케이스 다이어그램 |
+| `mermaid-json` | JSON 데이터 |
+| `mermaid-yaml` | YAML 데이터 |
+| `mermaid-agentflow` | 에이전트 흐름 다이어그램 |
+| `mermaid-cynefin` | 커네빈 프레임워크 |
+| `mermaid-eventmodel` | 이벤트 모델링 다이어그램 |
+| `mermaid-fishbone` | 피시본 다이어그램 |
+| `mermaid-railroad` | 구문 다이어그램 |
+| `mermaid-tree` | 트리 다이어그램 |
+| `mermaid-venn` | 벤 다이어그램 |
+| `mermaid-wardley` | 워들리 맵 |
 
 ### Mermaid 스니펫 (코드 블록 안에서)
 
@@ -736,6 +759,17 @@ $$\int_0^\infty e^{-x}\,dx = 1$$
 | `tmpl-mind` | 마인드맵 |
 | `tmpl-timeline` | 타임라인 |
 | `tmpl-git` | Git 그래프 |
+| `tmpl-usecase` | 유스케이스 다이어그램 |
+| `tmpl-json` | JSON 데이터 |
+| `tmpl-yaml` | YAML 데이터 |
+| `tmpl-agentflow` | 에이전트 흐름 다이어그램 |
+| `tmpl-cynefin` | 커네빈 프레임워크 |
+| `tmpl-eventmodel` | 이벤트 모델링 다이어그램 |
+| `tmpl-fishbone` | 피시본 다이어그램 |
+| `tmpl-railroad` | 구문 다이어그램 |
+| `tmpl-tree` | 트리 다이어그램 |
+| `tmpl-venn` | 벤 다이어그램 |
+| `tmpl-wardley` | 워들리 맵 |
 
 ### D2 Markdown 스니펫 (코드 블록 밖에서)
 
@@ -835,11 +869,12 @@ PlantUML, Mermaid, D2를 위한 컨텍스트 인식 키워드 제안을 제공�
 | `previewFontSize` | `16` | Markdown 미리보기, 읽기용 보기, Git 리비전 미리보기, 내보낸 HTML과 PDF의 본문 글꼴 크기(px)입니다. 코드의 크기는 본문에 대한 비율로 정해집니다. 범위: 4–96. |
 | `previewCodeFontFamily` | `"ui-monospace, …"` | Markdown 미리보기, 읽기용 보기, Git 리비전 미리보기, 내보낸 HTML과 PDF의 인라인 코드, 코드 블록, `samp`, `kbd`의 글꼴 패밀리입니다. 비워 두면 기본 목록을 사용합니다. `<`, `;`, `{`, `}` 또는 줄바꿈이 들어 있는 값은 사용할 수 없으므로 기본 목록을 사용합니다. 내보낸 HTML과 PDF에서는 값 뒤에 기본 목록이 추가되므로, 그 글꼴이 없는 PC에서도 일반적인 글꼴로 표시됩니다. |
 | `plantumlTheme` | `"default"` | PlantUML 다이어그램 테마. `"default"`는 테마를 적용하지 않습니다. 다른 값(예: `"cyborg"`, `"mars"`)은 PlantUML CLI에 `-theme`으로 전달되거나 Easy 모드에서 `!theme` 지시어로 주입됩니다. |
-| `mermaidTheme` | `"default"` | Mermaid 다이어그램 테마: `"default"`, `"dark"`, `"forest"`, `"neutral"`, 또는 `"base"`. |
+| `mermaidTheme` | `"default"` | Mermaid 다이어그램 테마: `"default"`, `"dark"`, `"forest"`, `"neutral"`, `"base"`, `"classic"` (Mermaid 13 이전의 스타일, 요소마다 색을 바꾸지 않음), 또는 `"classic-dark"`. |
+| `mermaidLayout` | `"default"` | 다이어그램이 자체적으로 지정하지 않을 때(다이어그램 `config`의 `layout`) 쓰는 Mermaid 레이아웃 엔진: `"default"` (다이어그램 종류별 표준 레이아웃) 또는 `"elk"` (순서도, 클래스 다이어그램, ER 다이어그램, 마인드맵 등의 대체 레이아웃). |
 | `plantumlScale` | `"100%"` | PlantUML 다이어그램 배율. `"auto"`는 미리보기보다 넓은 다이어그램만 축소합니다. 백분율(70%–120%)은 원래 크기의 해당 비율로 렌더링합니다. |
 | `mermaidScale` | `"80%"` | Mermaid 다이어그램 배율. `"auto"`는 미리보기보다 넓은 다이어그램만 축소합니다. 백분율(50%–100%)은 원래 크기의 해당 비율로 렌더링합니다. |
 | `d2Theme` | `"Neutral Default"` | D2 다이어그램 테마. 19가지 내장 테마(예: `"Neutral Default"`, `"Dark Mauve"`, `"Terminal"`)를 사용할 수 있습니다. |
-| `d2Layout` | `"dagre"` | 다이어그램이 자체적으로 지정하지 않을 때(`d2-config`의 `layout-engine`) 쓰는 D2 레이아웃 엔진: `"dagre"` (기본값, 빠름) 또는 `"elk"` (노드가 많은 복잡한 그래프에 적합). |
+| `d2Layout` | `"dagre"` | 다이어그램이 자체적으로 지정하지 않을 때(`d2-config`의 `layout-engine`) 쓰는 D2 레이아웃 엔진: `"dagre"` (기본값, 빠름), `"elk"` (노드가 많은 복잡한 그래프에 적합), 또는 `"tala"` (소프트웨어 아키텍처 다이어그램용). |
 | `d2Scale` | `"70%"` | D2 다이어그램 배율. `"auto"`는 미리보기보다 넓은 다이어그램만 축소합니다. 백분율(50%–100%)은 원래 크기의 해당 비율로 렌더링합니다. |
 | `htmlMaxWidth` | `"960px"` | 내보낸 HTML 본문의 최대 너비. 옵션: `"640px"` – `"1440px"`, 또는 제한 없음을 위한 `"none"`. |
 | `htmlAlignment` | `"center"` | HTML 본문 정렬. `"center"` (기본값) 또는 `"left"`. |
@@ -850,6 +885,7 @@ PlantUML, Mermaid, D2를 위한 컨텍스트 인식 키워드 제안을 제공�
 | `pdfPaperSize` | `"A4"` | PDF 내보내기 용지 크기. 세로와 가로 모두에 사용: `"A4"` (210 × 297 mm), `"Letter"` (8.5 × 11 in), `"Legal"` (8.5 × 14 in), `"A3"` (297 × 420 mm), 또는 `"A5"` (148 × 210 mm). |
 | `enableMath` | `true` | KaTeX 수학 렌더링을 활성화합니다. `$...$` (인라인) 및 `$$...$$` (블록)을 지원합니다. |
 | `showFrontMatter` | `true` | Markdown 파일 맨 앞의 YAML Front Matter(첫 `---`부터 닫는 `---` 또는 `...`까지의 줄)를 Markdown 미리보기, 읽기용 보기, Git 리비전 미리보기에 표시합니다. 끄면 표시하지 않습니다. HTML 및 PDF 내보내기에는 포함되지 않습니다. Markdown 미리보기, 읽기용 보기, Git 리비전 미리보기의 오른쪽 클릭 메뉴와 명령 팔레트에서도 전환할 수 있으며, 켜져 있는 동안에는 **Front Matter 숨기기**, 꺼져 있는 동안에는 **Front Matter 표시**가 표시됩니다. |
+| `showNavigationButtons` | `true` | Markdown 미리보기, 읽기용 보기, Git 리비전 미리보기의 오른쪽 위에 탐색 버튼(맨 위로, 맨 아래로, 새로고침, 목차)을 표시합니다. 이 화면들의 오른쪽 클릭 메뉴, 명령 팔레트, `Cmd+Alt+U` / `Ctrl+Alt+U`로도 전환할 수 있으며, 켜져 있는 동안에는 **탐색 버튼 숨기기**, 꺼져 있는 동안에는 **탐색 버튼 표시**가 표시됩니다. |
 | `debounceNoDiagramChangeMs` | _(비어있음)_ | 다이어그램이 바뀌지 않았을 때, 입력을 멈춘 뒤 미리보기를 업데이트하기까지 기다리는 시간(ms). 비워두면 모드 기본값(Fast: 100, Secure: 100, Easy: 100)을 사용합니다. |
 | `debounceDiagramChangeMs` | _(비어있음)_ | 다이어그램이 바뀌었을 때, 입력을 멈춘 뒤 다이어그램을 다시 그리기까지 기다리는 시간(ms). 비워두면 모드 기본값(Fast: 100, Secure: 300, Easy: 300)을 사용합니다. |
 | `plantumlLocalServerStartMode` | `"lazy"` | 로컬 PlantUML 서버를 시작하는 시점(Fast 모드 전용): `"on"`(활성화 시), `"lazy"`(첫 다이어그램 렌더링 시), `"off"`(시작하지 않음 — 기존 서버에 연결). [Start Mode](#fast-모드-서버-시작-모드) 참조. |
@@ -859,7 +895,7 @@ PlantUML, Mermaid, D2를 위한 컨텍스트 인식 키워드 제안을 제공�
 | `plantumlLocalServerJvmInitialHeapMb` | `16` | `"custom"` 프리셋의 초기 힙(`-Xms`, MB). 다른 프리셋에서는 무시됩니다. 범위: 8–32768. |
 | `plantumlLocalServerJvmMaxHeapMb` | `512` | `"custom"` 프리셋의 최대 힙(`-Xmx`, MB). 다른 프리셋에서는 무시됩니다. 범위: 64–32768. |
 | `plantumlServerUrl` | `"https://www.plantuml.com/plantuml"` | Easy 모드용 PlantUML 서버 URL. 개인정보 보호를 위해 직접 호스팅한 서버 URL로 설정하세요. |
-| `enableDiagramViewer` | `true` | 다이어그램 우클릭 시 "다이어그램 뷰어에서 열기" 우클릭 메뉴 항목을 활성화합니다. 적용하려면 미리보기를 다시 열어야 합니다. |
+| `enableDiagramViewer` | `true` | 다이어그램 우클릭 시 "다이어그램 열기" 우클릭 메뉴 항목을 활성화합니다. 적용하려면 미리보기를 다시 열어야 합니다. |
 | `retainPreviewContext` | `true` | 탭이 숨겨질 때 미리보기 내용을 유지합니다. 탭 전환 시 재렌더링을 방지하지만 메모리를 더 사용합니다. 변경 사항을 적용하려면 미리보기를 닫았다가 다시 여세요. 읽기용 보기의 경우 VS Code를 다시 시작하거나 창을 다시 로드하세요. |
 | `useAsDefaultPreview` | `true` | VS Code 내장 Markdown 미리보기 대신 이 확장을 사용합니다. VS Code 표준 미리보기의 버튼, 우클릭 메뉴 항목, 단축키가 이 확장을 엽니다. `Ctrl+K V`(Mac은 `Cmd`)는 편집기 옆에 미리보기를 열고, `Ctrl+Shift+V`는 같은 탭에서 소스와 [읽기용 보기](#읽기용-보기)를 전환합니다(PlantUML, Mermaid, D2 파일도 마찬가지). VS Code 1.119 이전에는 단축키만 대체되며, 1.100 이전에는 두 단축키 모두 편집기 옆에 미리보기를 엽니다. Markdown Preview Enhanced도 설치되어 있으면 이 확장의 단축키가 적용됩니다. VS Code 자체의 미리보기 버튼과 단축키를 그대로 쓰거나 Markdown Preview Enhanced의 단축키를 쓰려면 이 설정을 끄세요. |
 
@@ -901,6 +937,10 @@ PlantUML, Mermaid, D2를 위한 컨텍스트 인식 키워드 제안을 제공�
 | 측면에서 미리 보기 열기 (`useAsDefaultPreview`가 켜져 있을 때(기본값); Markdown, PlantUML, Mermaid, D2) | `Cmd+K V` | `Ctrl+K V` |
 | 읽기용 보기로 전환 (`useAsDefaultPreview`가 켜져 있을 때(기본값); Markdown, PlantUML, Mermaid, D2) | `Cmd+Shift+V` | `Ctrl+Shift+V` |
 | 소스로 전환 (읽기용 보기 안에서, `useAsDefaultPreview`와 무관) | `Cmd+Shift+V` | `Ctrl+Shift+V` |
+| 미리보기에서 찾기 | `Cmd+F` | `Ctrl+F` |
+| 미리보기에서 다음 찾기 | `Cmd+G` | `F3` |
+| 미리보기에서 이전 찾기 | `Shift+Cmd+G` | `Shift+F3` |
+| 탐색 버튼 표시 / 숨기기 (Markdown 미리보기, 읽기용 보기, Git 리비전 미리보기 안에서) | `Cmd+Alt+U` | `Ctrl+Alt+U` |
 | 렌더링 모드 선택 | — | — |
 
 ## 자주 묻는 질문(FAQ)
@@ -996,7 +1036,7 @@ Easy 모드에서는 PlantUML 소스 텍스트가 구성된 서버로 전송됩�
 - [mermaid.js](https://mermaid.js.org/) — [MIT License](https://github.com/mermaid-js/mermaid/blob/develop/LICENSE)
 - [KaTeX](https://katex.org/) — [MIT License](https://github.com/KaTeX/KaTeX/blob/main/LICENSE)
 - [@vscode/markdown-it-katex](https://github.com/microsoft/vscode-markdown-it-katex) — [MIT License](https://github.com/microsoft/vscode-markdown-it-katex/blob/main/LICENSE)
-- [@terrastruct/d2](https://d2lang.com/) (Wasm 빌드) — [Mozilla Public License 2.0 (MPL-2.0)](https://github.com/terrastruct/d2/blob/master/LICENSE.txt)
+- [@d2lang/d2](https://d2lang.com/) (Wasm 빌드) — [Mozilla Public License 2.0 (MPL-2.0)](https://github.com/d2lang/d2/blob/master/LICENSE.txt)
 - [@primer/octicons](https://github.com/primer/octicons) — [MIT License](https://github.com/primer/octicons/blob/main/LICENSE)
 - [cmark-gfm](https://github.com/github/cmark-gfm) — [BSD 2-Clause License](https://github.com/github/cmark-gfm/blob/master/COPYING)
 - [markdown-it](https://github.com/markdown-it/markdown-it) — [MIT License](https://github.com/markdown-it/markdown-it/blob/master/LICENSE)

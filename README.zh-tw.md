@@ -47,7 +47,7 @@
 - **單一檔案 HTML 匯出** — 文件、圖表和本機圖片收在一個 HTML 檔案中，版面寬度和對齊方式由你選擇。
 - **一鍵 PDF 匯出** — 透過 Chrome、Edge 或 Chromium 列印，圖表會縮放以符合頁面。
 - **雙向捲動同步** — 捲動編輯器或預覽，另一側會跟著捲動。
-- **輕鬆導覽** — 直接在預覽中跳到頂端或末端，或開啟目錄側邊欄。
+- **輕鬆導覽** — 直接在預覽中跳到頂端或末端，或開啟目錄。
 - **圖表檢視器** — 在任一圖表上按右鍵，即可在專屬面板中平移和縮放，並與你的編輯保持同步。
 - **閱讀檢視** — 在專屬索引標籤中閱讀渲染後的 Markdown、PlantUML、Mermaid 或 D2 檔案，並可就地切換回原始碼。
 - **獨立圖表預覽** — 直接開啟 `.puml`、`.plantuml`、`.mmd`、`.mermaid` 和 `.d2` 檔案，支援平移縮放和即時更新。
@@ -89,7 +89,7 @@
 - **清楚的錯誤訊息** — 語法錯誤會內嵌顯示，並附上行號和周圍的原始碼。
 - **PlantUML** — 在你的電腦上以 Java 渲染（Fast / Secure 模式），或由 PlantUML 伺服器渲染（Easy 模式）；請參閱[渲染模式](#渲染模式)。
 - **Mermaid** — 以 [mermaid.js](https://mermaid.js.org/) 渲染，無需安裝 Java 或其他工具。
-- **D2** — 以內建的 [@terrastruct/d2](https://d2lang.com/)（Wasm）渲染，無需安裝其他工具。
+- **D2** — 以內建的 [@d2lang/d2](https://d2lang.com/)（Wasm）渲染，無需安裝其他工具。
 
 ### 圖表原始碼高亮
 
@@ -208,21 +208,29 @@
 ### 導覽與目錄
 
 - **跳到頂端 / 跳到末端** — 按一下預覽右上角的按鈕即可前往。
-- **目錄側邊欄** — 按一下 TOC 按鈕列出所有標題，再按一下標題即可跳到該處。
+- **目錄** — 按一下 TOC 按鈕列出所有標題，再按一下標題即可跳到該處。
+- **側邊欄中的大綱** — 在內文上按右鍵 → **顯示大綱**，即可在次要側邊欄中顯示標題（VS Code 1.106 或更新版本）。正在閱讀的標題會被選取，按一下標題即可跳到該處。大綱會隨最前面的預覽、閱讀檢視或原始碼切換；在原始碼中按一下標題時，會在原始碼內跳轉。在原始碼中，請透過按右鍵 → **PlantUML Markdown Preview** 選擇。
 - **縮放** — `Ctrl`+滑鼠滾輪（Mac 為 `Cmd`+滑鼠滾輪）可將預覽、閱讀檢視和 Git 版本預覽在 50% 至 200% 之間縮放；所有預覽共用同一比例，重新啟動後仍會保留。
 - **內文寬度** — 預覽、閱讀檢視和 Git 版本預覽的內文以固定寬度置中顯示：寬度為 HTML 匯出寬度（640px 至 1440px）中能放進預覽的最大寬度；小於 640px 和 1680px 以上（縮放為 100% 時）時佔滿整個寬度。寬度切換時，新的寬度會在預覽中央短暫顯示。在預覽中按右鍵 → **以全寬顯示內文**，即可讓內文佔滿預覽的整個寬度。
+- **尋找** — 在預覽、閱讀檢視或 Git 版本預覽中按 `Cmd+F` / `Ctrl+F`，可尋找內文和圖表中的文字；尋找列與 VS Code 編輯器的類似，會顯示相符項目的數量，並可設定大小寫須相符、全字拼寫須相符和規則運算式。
 
 ### 圖表檢視器
 
-在預覽中的任一 PlantUML、Mermaid 或 D2 圖表上按右鍵，選擇**在圖表檢視器中開啟**，即可在另外的平移縮放面板中開啟。
+在預覽中的任一 PlantUML、Mermaid 或 D2 圖表上按右鍵，選擇**開啟圖表**，再選擇開啟的位置：
+
+- **視窗** — 在獨立的視窗中開啟，並一律顯示在其他視窗前面，例如放在另一台顯示器上。按標題列中的圖釘按鈕即可取消。
+- **索引標籤** — 與其他索引標籤並排，可以開啟任意數量的圖表。
+- **側邊欄** — 在次要側邊欄中顯示，一次顯示一個圖表。按上方的按鈕，也可以在索引標籤中開啟同一圖表。
+
+在 VS Code 1.105 或更早版本中無法選擇位置，圖表會在索引標籤中開啟。
 
 - **平移和縮放** — 以滑鼠滾輪縮放（以游標為中心），拖曳即可平移。
 - **工具列** — 符合視窗、1:1 重設，以及逐步縮放（+/-）。
 - **即時同步** — 你的編輯會立即反映，縮放位置也會保留。
 - **相同的背景** — 背景色會跟隨目前的預覽主題。
-- **隨檔案關閉** — 切換到其他來源檔案時，檢視器會關閉。
+- **隨檔案關閉** — 切換到其他來源檔案時，索引標籤或視窗會關閉，側邊欄也不再顯示圖表。
 - **儲存或複製為 PNG / SVG** — 在預覽或圖表檢視器中的圖表上按右鍵，即可儲存為檔案或複製為 PNG。
-- **在檢視器中尋找** — 按 `Cmd+F` / `Ctrl+F` 開啟尋找工具。
+- **在檢視器中尋找** — 按 `Cmd+F` / `Ctrl+F` 尋找圖表中的文字，尋找列與 VS Code 編輯器的類似。
 - **可選用** — 以 `enableDiagramViewer: false` 停用。
 
 ### PlantUML `!include` 支援
@@ -244,10 +252,10 @@
 - **跟隨索引標籤** — 在相同類型的檔案之間切換時，預覽會跟著切換。
 - **主題** — 可分別選擇預覽主題和圖表主題。
 - **儲存或複製為 PNG / SVG** — 在圖表上按右鍵。
-- **在預覽中尋找** — 按 `Cmd+F` / `Ctrl+F` 開啟尋找工具。
+- **在預覽中尋找** — 按 `Cmd+F` / `Ctrl+F` 尋找圖表中的文字，尋找列與圖表檢視器相同。
 - **PlantUML** — 三種渲染模式（Fast / Secure / Easy）都可使用。
 - **Mermaid** — 以 mermaid.js 渲染。
-- **D2** — 以 @terrastruct/d2（Wasm）渲染，可選擇主題和版面配置引擎。
+- **D2** — 以 @d2lang/d2（Wasm）渲染，可選擇主題和版面配置引擎。
 
 ### Git 版本預覽
 
@@ -307,7 +315,7 @@
 **PlantUML 主題**可獨立控制圖表樣式。擴充功能會從你的 PlantUML 安裝中找出可用的主題，
 並與預覽主題列在同一個快速挑選中。
 
-**Mermaid 主題**控制 Mermaid 圖表樣式：`default`、`dark`、`forest`、`neutral`、`base`。它們也在同一個快速挑選中。
+**Mermaid 主題**控制 Mermaid 圖表樣式：`default`、`dark`、`forest`、`neutral`、`base`、`classic`、`classic-dark`。它們也在同一個快速挑選中。
 
 **D2 主題** — 19 種內建主題（例如 `Neutral Default`、`Dark Mauve`、`Terminal`），可在設定或同一個快速挑選中選擇。
 
@@ -539,7 +547,7 @@ PlantUML 已內建（LGPL，v1.2026.10）— 不需要另外下載。唯一的�
 | `*.d2` | `plantumlD2PreviewEditor` |
 
 - **較舊的 VS Code** — 在 VS Code 1.100 之前，不會顯示**切換到閱讀檢視**和**切換到原始碼**，因此請改用**開啟方式...**開啟閱讀檢視。
-- **Git 差異** — 在 VS Code 1.121 或更新版本中，在 Markdown 檔案的文字差異裡，按一下編輯器標題列的預覽按鈕，或按 `Cmd+Shift+V`（Mac）/ `Ctrl+Shift+V`（Windows / Linux），即可在同一個索引標籤中切換為左右並排的兩個閱讀檢視（變更前和變更後）。變更之處以顏色標示，兩側同步捲動。再按相同的快速鍵可返回文字差異。若要讓差異一開始就這樣開啟，請在設定中新增 `"workbench.diffEditorAssociations": { "*.md": "plantumlMarkdownPreviewEditor" }`（VS Code 1.120 或更新版本）。在 VS Code 1.129 之前，已設定為以閱讀檢視開啟的 Markdown 檔案，其差異不需要此設定也會這樣開啟。
+- **Git 差異** — 在 VS Code 1.121 或更新版本中，在 Markdown 檔案的文字差異裡，按一下編輯器標題列的預覽按鈕，或按 `Cmd+Shift+V`（Mac）/ `Ctrl+Shift+V`（Windows / Linux），即可在同一個索引標籤中切換為左右並排的兩個閱讀檢視（變更前和變更後）。變更之處以顏色標示，兩側同步捲動。右邊緣的色帶顯示變更在整份文件中的位置（紅色：刪除，綠色：新增），按一下即可跳到該處。再按相同的快速鍵可返回文字差異。若要讓差異一開始就這樣開啟，請在設定中新增 `"workbench.diffEditorAssociations": { "*.md": "plantumlMarkdownPreviewEditor" }`（VS Code 1.120 或更新版本）。在 VS Code 1.129 之前，已設定為以閱讀檢視開啟的 Markdown 檔案，其差異不需要此設定也會這樣開啟。
 - **標準按鈕** — `useAsDefaultPreview` 開啟（預設）時，VS Code 的**以預覽模式開啟**按鈕（VS Code 1.119 或更新版本）和 `Ctrl+Shift+V`（VS Code 1.100 或更新版本）會切換到閱讀檢視；請參閱[設定](#設定)。
 - **連結** — 按一下指向其他檔案的連結，會在同一個編輯器群組中以新索引標籤開啟，不會開啟原始碼。Markdown、PlantUML、Mermaid、D2 檔案以閱讀檢視開啟（Markdown 檔案會捲動到 `#` 之後的標題），其他檔案在各自的編輯器中開啟，資料夾會顯示在檔案總管中。
 
@@ -610,6 +618,8 @@ PDF 檔案會儲存在來源 Markdown 檔案旁邊。需要 Chrome、Edge 或 Ch
 - **目錄** — 按一下預覽右上角的 TOC 按鈕列出所有標題，再按一下標題即可跳到該處。
 - **縮放** — 在預覽上按住 `Ctrl`（Mac 為 `Cmd`）並轉動滑鼠滾輪，或按一下狀態列中的縮放比例並選擇比例；HTML 和 PDF 匯出不受影響。
 - **內文寬度** — 在預覽中按右鍵 → **以全寬顯示內文** 或 **以固定寬度顯示內文** 進行切換；PDF 匯出不受影響。
+- **尋找** — 按 `Cmd+F` / `Ctrl+F` 開啟尋找列，按 `Cmd+G` / `F3` 跳到下一個相符項目，按 `Shift+Cmd+G` / `Shift+F3` 跳到上一個相符項目。
+- **顯示或隱藏按鈕** — 按 `Cmd+Alt+U` / `Ctrl+Alt+U`，或在預覽中按右鍵 → **隱藏導覽按鈕** 或 **顯示導覽按鈕** 進行切換。
 
 ### 更改主題
 
@@ -670,6 +680,8 @@ $$\int_0^\infty e^{-x}\,dx = 1$$
 
 - **Markdown 程式碼片段**（圍欄區塊外）— 以 `plantuml`、`mermaid` 或 `d2` 開頭的前置詞會展開為完整的圍欄區塊。
 - **模板程式碼片段**（圍欄區塊內）— 以 `tmpl-` 開頭的前置詞只展開圖表主體；輸入 `tmpl` 即可查看全部。
+
+如果不想輸入前置詞，可在 Markdown 原始檔中按右鍵 → **PlantUML Markdown Preview** → **插入 PlantUML**、**插入 Mermaid** 或 **插入 D2**，然後選取圖表。與程式碼片段一樣，按 `Tab` 可在各個名稱之間移動。
 
 ### Markdown 程式碼片段（圍欄區塊外）
 
@@ -735,6 +747,17 @@ $$\int_0^\infty e^{-x}\,dx = 1$$
 | `mermaid-mindmap` | 心智圖 |
 | `mermaid-timeline` | 時間線 |
 | `mermaid-git` | Git 圖 |
+| `mermaid-usecase` | 使用案例圖 |
+| `mermaid-json` | JSON 資料 |
+| `mermaid-yaml` | YAML 資料 |
+| `mermaid-agentflow` | 代理程式流程圖 |
+| `mermaid-cynefin` | Cynefin 架構 |
+| `mermaid-eventmodel` | 事件建模圖 |
+| `mermaid-fishbone` | 魚骨圖 |
+| `mermaid-railroad` | 語法圖 |
+| `mermaid-tree` | 樹狀圖 |
+| `mermaid-venn` | 文氏圖 |
+| `mermaid-wardley` | 沃德利地圖 |
 
 ### Mermaid 程式碼片段（圍欄區塊內）
 
@@ -752,6 +775,17 @@ $$\int_0^\infty e^{-x}\,dx = 1$$
 | `tmpl-mind` | 心智圖 |
 | `tmpl-timeline` | 時間線 |
 | `tmpl-git` | Git 圖 |
+| `tmpl-usecase` | 使用案例圖 |
+| `tmpl-json` | JSON 資料 |
+| `tmpl-yaml` | YAML 資料 |
+| `tmpl-agentflow` | 代理程式流程圖 |
+| `tmpl-cynefin` | Cynefin 架構 |
+| `tmpl-eventmodel` | 事件建模圖 |
+| `tmpl-fishbone` | 魚骨圖 |
+| `tmpl-railroad` | 語法圖 |
+| `tmpl-tree` | 樹狀圖 |
+| `tmpl-venn` | 文氏圖 |
+| `tmpl-wardley` | 沃德利地圖 |
 
 ### D2 Markdown 程式碼片段
 
@@ -851,11 +885,12 @@ $$\int_0^\infty e^{-x}\,dx = 1$$
 | `previewFontSize` | `16` | Markdown 預覽、閱讀檢視、Git 版本預覽以及匯出的 HTML 和 PDF 的內文字級（px）。程式碼的字級按比例跟隨。範圍: 4–96。 |
 | `previewCodeFontFamily` | `"ui-monospace, …"` | Markdown 預覽、閱讀檢視、Git 版本預覽以及匯出的 HTML 和 PDF 中行內程式碼、程式碼區塊、`samp` 和 `kbd` 的字型系列。留空時使用預設清單。包含 `<`、`;`、`{`、`}` 或換行的值無法使用，此時使用預設清單。在匯出的 HTML 和 PDF 中，預設清單會附加在值的後面，因此在沒有該字型的電腦上也會以常用字型顯示。 |
 | `plantumlTheme` | `"default"` | PlantUML 圖表主題。`"default"` 表示不套用主題。其他值（例如 `"cyborg"`、`"mars"`）會以 `-theme` 傳給 PlantUML CLI，在 Easy 模式下則以 `!theme` 指令插入。 |
-| `mermaidTheme` | `"default"` | Mermaid 圖表主題：`"default"`、`"dark"`、`"forest"`、`"neutral"` 或 `"base"`。 |
+| `mermaidTheme` | `"default"` | Mermaid 圖表主題：`"default"`、`"dark"`、`"forest"`、`"neutral"`、`"base"`、`"classic"`（Mermaid 13 之前的樣式，不依元素區分顏色）或 `"classic-dark"`。 |
+| `mermaidLayout` | `"default"` | 圖表未自行指定（圖表 `config` 中的 `layout`）時使用的 Mermaid 版面配置引擎：`"default"`（各類圖表的標準版面配置）或 `"elk"`（流程圖、類別圖、ER 圖、心智圖等圖表的替代版面配置）。 |
 | `plantumlScale` | `"100%"` | PlantUML 圖表縮放比例。`"auto"` 只縮小比預覽寬的圖表。百分比（70%–120%）會以原始大小的該比例顯示。 |
 | `mermaidScale` | `"80%"` | Mermaid 圖表縮放比例。`"auto"` 只縮小比預覽寬的圖表。百分比（50%–100%）會以原始大小的該比例顯示。 |
 | `d2Theme` | `"Neutral Default"` | D2 圖表主題。提供 19 種內建主題（例如 `"Neutral Default"`、`"Dark Mauve"`、`"Terminal"`）。 |
-| `d2Layout` | `"dagre"` | 圖表未自行指定（`d2-config` 中的 `layout-engine`）時使用的 D2 版面配置引擎：`"dagre"`（預設，快速）或 `"elk"`（較適合節點眾多的複雜圖表）。 |
+| `d2Layout` | `"dagre"` | 圖表未自行指定（`d2-config` 中的 `layout-engine`）時使用的 D2 版面配置引擎：`"dagre"`（預設，快速）、`"elk"`（較適合節點眾多的複雜圖表）或 `"tala"`（適合軟體架構圖）。 |
 | `d2Scale` | `"70%"` | D2 圖表縮放比例。`"auto"` 只縮小比預覽寬的圖表。百分比（50%–100%）會以原始大小的該比例顯示。 |
 | `htmlMaxWidth` | `"960px"` | 匯出 HTML 本文的最大寬度。選項：`"640px"` – `"1440px"`，或 `"none"` 表示無限制。 |
 | `htmlAlignment` | `"center"` | HTML 本文的對齊方式。`"center"`（預設）或 `"left"`。 |
@@ -866,6 +901,7 @@ $$\int_0^\infty e^{-x}\,dx = 1$$
 | `pdfPaperSize` | `"A4"` | PDF 匯出的紙張大小，直向和橫向皆適用：`"A4"`（210 × 297 mm）、`"Letter"`（8.5 × 11 in）、`"Legal"`（8.5 × 14 in）、`"A3"`（297 × 420 mm）或 `"A5"`（148 × 210 mm）。 |
 | `enableMath` | `true` | 啟用 KaTeX 數學公式渲染。支援 `$...$`（行內）和 `$$...$$`（區塊）。 |
 | `showFrontMatter` | `true` | 在 Markdown 預覽、閱讀檢視和 Git 版本預覽中顯示 Markdown 檔案開頭的 YAML Front Matter（從第一個 `---` 到結尾的 `---` 或 `...` 之間的行）。關閉時不顯示。HTML 和 PDF 匯出一律不包含它。也可以透過 Markdown 預覽、閱讀檢視和 Git 版本預覽的右鍵選單以及命令選擇區切換：開啟時顯示 **隱藏 Front Matter**，關閉時顯示 **顯示 Front Matter**。 |
+| `showNavigationButtons` | `true` | 在 Markdown 預覽、閱讀檢視和 Git 版本預覽的右上角顯示導覽按鈕（跳到頂端、跳到末端、重新載入、目錄）。也可以透過這些檢視的右鍵選單、命令選擇區以及 `Cmd+Alt+U` / `Ctrl+Alt+U` 切換：開啟時顯示 **隱藏導覽按鈕**，關閉時顯示 **顯示導覽按鈕**。 |
 | `debounceNoDiagramChangeMs` | _(空)_ | 沒有圖表變更時，停止輸入後預覽要等待多久（毫秒）才更新。留空則使用模式預設值（Fast: 100, Secure: 100, Easy: 100）。 |
 | `debounceDiagramChangeMs` | _(空)_ | 停止輸入後要等待多久（毫秒）才重新繪製變更過的圖表。留空則使用模式預設值（Fast: 100, Secure: 300, Easy: 300）。 |
 | `plantumlLocalServerStartMode` | `"lazy"` | 本機 PlantUML 伺服器的啟動時機（僅 Fast 模式）：`"on"`（擴充功能啟用時）、`"lazy"`（第一次渲染圖表時）、`"off"`（永不啟動 — 連線到現有伺服器）。請參閱[Start Mode](#fast-模式伺服器啟動模式)。 |
@@ -875,7 +911,7 @@ $$\int_0^\infty e^{-x}\,dx = 1$$
 | `plantumlLocalServerJvmInitialHeapMb` | `16` | `"custom"` 預設值的初始堆積大小（`-Xms`，MB）。其他預設值會忽略此設定。範圍: 8–32768。 |
 | `plantumlLocalServerJvmMaxHeapMb` | `512` | `"custom"` 預設值的最大堆積大小（`-Xmx`，MB）。其他預設值會忽略此設定。範圍: 64–32768。 |
 | `plantumlServerUrl` | `"https://www.plantuml.com/plantuml"` | Easy 模式使用的 PlantUML 伺服器 URL。若重視隱私，可設定為自架伺服器的 URL。 |
-| `enableDiagramViewer` | `true` | 在圖表上按右鍵時，啟用「在圖表檢視器中開啟」選單項目。需要重新開啟預覽才會生效。 |
+| `enableDiagramViewer` | `true` | 在圖表上按右鍵時，啟用「開啟圖表」選單項目。需要重新開啟預覽才會生效。 |
 | `retainPreviewContext` | `true` | 索引標籤隱藏時保留預覽內容。防止切換索引標籤時重新渲染，但會使用更多記憶體。若要套用變更，請關閉並重新開啟預覽。若為閱讀檢視，請重新啟動 VS Code 或重新載入視窗。 |
 | `useAsDefaultPreview` | `true` | 使用本擴充功能取代 VS Code 內建的 Markdown 預覽：VS Code 標準的預覽按鈕、右鍵選單項目和快速鍵會改為開啟本擴充功能。`Ctrl+K V`（Mac 為 `Cmd`）在一側開啟預覽；`Ctrl+Shift+V` 在同一個索引標籤中切換原始碼和[閱讀檢視](#閱讀檢視)，PlantUML、Mermaid 和 D2 檔案也一樣。在 VS Code 1.119 之前只會取代快速鍵；在 1.100 之前，兩者都會在一側開啟預覽。如果也安裝了 Markdown Preview Enhanced，會以本擴充功能的快速鍵為準。若想保留 VS Code 本身的預覽按鈕和快速鍵，或想使用 Markdown Preview Enhanced 的快速鍵，請將其關閉。 |
 
@@ -917,6 +953,10 @@ $$\int_0^\infty e^{-x}\,dx = 1$$
 | 在一側開啟預覽（`useAsDefaultPreview` 開啟（預設）時；Markdown、PlantUML、Mermaid、D2） | `Cmd+K V` | `Ctrl+K V` |
 | 切換到閱讀檢視（`useAsDefaultPreview` 開啟（預設）時；Markdown、PlantUML、Mermaid、D2） | `Cmd+Shift+V` | `Ctrl+Shift+V` |
 | 切換到原始碼（在閱讀檢視中，與 `useAsDefaultPreview` 無關） | `Cmd+Shift+V` | `Ctrl+Shift+V` |
+| 在預覽中尋找 | `Cmd+F` | `Ctrl+F` |
+| 在預覽中尋找下一個 | `Cmd+G` | `F3` |
+| 在預覽中尋找上一個 | `Shift+Cmd+G` | `Shift+F3` |
+| 顯示 / 隱藏導覽按鈕（在 Markdown 預覽、閱讀檢視和 Git 版本預覽中） | `Cmd+Alt+U` | `Ctrl+Alt+U` |
 | 選擇渲染模式 | — | — |
 
 ## 常見問題
@@ -1012,7 +1052,7 @@ D2 使用內建的 Wasm 模組渲染 — 不需要外部 CLI。
 - [mermaid.js](https://mermaid.js.org/) — [MIT License](https://github.com/mermaid-js/mermaid/blob/develop/LICENSE)
 - [KaTeX](https://katex.org/) — [MIT License](https://github.com/KaTeX/KaTeX/blob/main/LICENSE)
 - [@vscode/markdown-it-katex](https://github.com/microsoft/vscode-markdown-it-katex) — [MIT License](https://github.com/microsoft/vscode-markdown-it-katex/blob/main/LICENSE)
-- [@terrastruct/d2](https://d2lang.com/)（Wasm 建置）— [Mozilla Public License 2.0 (MPL-2.0)](https://github.com/terrastruct/d2/blob/master/LICENSE.txt)
+- [@d2lang/d2](https://d2lang.com/)（Wasm 建置）— [Mozilla Public License 2.0 (MPL-2.0)](https://github.com/d2lang/d2/blob/master/LICENSE.txt)
 - [@primer/octicons](https://github.com/primer/octicons) — [MIT License](https://github.com/primer/octicons/blob/main/LICENSE)
 - [cmark-gfm](https://github.com/github/cmark-gfm) — [BSD 2-Clause License](https://github.com/github/cmark-gfm/blob/master/COPYING)
 - [markdown-it](https://github.com/markdown-it/markdown-it) — [MIT License](https://github.com/markdown-it/markdown-it/blob/master/LICENSE)

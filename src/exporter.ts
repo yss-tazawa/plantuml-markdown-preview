@@ -32,7 +32,7 @@ import { copyImages, embedImages } from './export-images.js';
 import { renderAllD2 } from './d2-renderer.js';
 import { findBrowser } from './browser-finder.js';
 import { exportOutputPath, fileNameWithoutExtension } from './markdown-files.js';
-import { DEFAULT_PREVIEW_FONT_SIZE, MERMAID_THEME_SET, type Config, type PdfPaperSize, type PreviewTextWidth, type TableVerticalAlign, type TableWrap } from './config.js';
+import { DEFAULT_PREVIEW_FONT_SIZE, MERMAID_LAYOUT_SET, MERMAID_THEME_SET, type Config, type PdfPaperSize, type PreviewTextWidth, type TableVerticalAlign, type TableWrap } from './config.js';
 import { SOURCE_RANGE_ATTR } from './diff-lines.js';
 import katexPlugin, { type MarkdownKatexOptions } from '@vscode/markdown-it-katex';
 import taskLists from 'markdown-it-task-lists';
@@ -43,6 +43,8 @@ import { PREVIEW_ZOOM_VAR, TEXT_COLUMN_SCRIPT_ID, textColumnInitScript } from '.
 import { shownScriptLoader } from './shown-script-loader.js';
 import { mermaidLoadErrorLiteral, SHOW_MERMAID_LOAD_ERROR_SCRIPT } from './mermaid-load-error.js';
 import { JUMP_TOP_GAP } from './webview/jump-top-gap.js';
+import { FLOATING_BAR, FLOATING_BOX, floatingIconButtons, floatingToneRules } from './webview/floating-bar-style.js';
+import { pageToneAttribute } from './webview/page-tone.js';
 
 // KaTeX plugin options. throwOnError:false renders invalid math as a katex-error
 // display instead of throwing.
@@ -225,6 +227,8 @@ export interface RenderOptions {
     mermaidScriptUri?: string;
     /** Mermaid theme name (e.g. 'default', 'dark', 'forest'). */
     mermaidTheme?: string;
+    /** Mermaid layout engine for diagrams that set none ('default' or 'elk'). */
+    mermaidLayout?: string;
     /** Mermaid diagram scale ('auto' or '50%'–'100%'). */
     mermaidScale?: string;
     /** Maximum width of the HTML export body (e.g. '960px', '1200px'). */
@@ -261,6 +265,10 @@ export interface RenderOptions {
     previewZoom?: number;
     /** Text width setting; the page starts in its column (preview, Reading View and revision preview; exports never pass it). */
     previewTextWidth?: PreviewTextWidth;
+    /** When false, the page starts with its navigation buttons hidden (preview, Reading View and revision preview). */
+    showNavButtons?: boolean;
+    /** When true, the page may be a side of a diff, which has no scrollbar: it leaves the scrollbar out of sight until it is told (diff-views.ts). */
+    mayBeInDiff?: boolean;
     /** VS Code's `workbench.fontAliasing`, which the text follows (preview, Reading View and revision preview; exports never pass it and smooth the text). */
     fontAliasing?: string;
     /** When true, a font family list that is not the default gets the default list after it, so the page still shows a usual font on a PC without the font (HTML and PDF export; the preview, Reading View and revision preview use the list alone). */
@@ -531,6 +539,46 @@ export async function renderBodyAsync(
     return { bodyHtml, hasMermaid: bodyHtml.includes('mermaid-diagram'), hasTableScrollFrame: bodyHtml.includes(TABLE_SCROLL_FRAME_CLASS) };
 }
 
+/** A heading of a Markdown source. */
+export interface SourceHeading {
+    /** The id the page gives it. */
+    id: string;
+    text: string;
+    level: number;
+    /** 0-based line it starts at. */
+    line: number;
+}
+
+/**
+ * Read the headings of a Markdown source with the rules of the preview, without rendering it.
+ *
+ * @param source - Raw Markdown text.
+ * @param config - Current extension settings.
+ * @returns The headings in the order of the page. Headings written in HTML are not among them.
+ */
+export function readSourceHeadings(source: string, config: Config): SourceHeading[] {
+    const headings: SourceHeading[] = [];
+    const tokens = getOrCreateMd(config, true).parse(source, {});
+    tokens.forEach((token, i) => {
+        if (token.type !== 'heading_open') return;
+        const text = (tokens[i + 1]?.children ?? []).map(({ type, content }) =>
+            type === 'softbreak' || type === 'hardbreak' ? ' ' : type === 'image' || type === 'html_inline' ? '' : content).join('');
+        headings.push({ id: token.attrGet('id') ?? `toc-heading-${headings.length}`, text: text.trim(), level: Number(token.tag[1]), line: token.map?.[0] ?? 0 });
+    });
+    return headings;
+}
+
+/**
+ * Read where the top-level blocks of a Markdown source are, without rendering it.
+ *
+ * @param source - Raw Markdown text.
+ * @param config - Current extension settings.
+ * @returns First line and line after the last one of each block, 0-based.
+ */
+export function readSourceBlocks(source: string, config: Config): [number, number][] {
+    return getOrCreateMd(config, true).parse(source, {}).flatMap(({ level, map }) => level === 0 && map ? [map] : []);
+}
+
 /**
  * Report an export of a document with PlantUML diagrams to the local server as an
  * event ({@link handleServerEvent}), before its render: a server that stopped
@@ -619,6 +667,7 @@ export async function exportToHtml(mdFilePath: string, config: Config, signal?: 
     handleExportEvent(source, config);
     const exportOptions: RenderOptions = {
         mermaidTheme: config.mermaidTheme,
+        mermaidLayout: config.mermaidLayout,
         mermaidScale: config.mermaidScale,
         htmlMaxWidth: config.htmlMaxWidth,
         htmlAlignment: config.htmlAlignment,
@@ -911,6 +960,7 @@ class CdpConnection {
 export async function pdfExportOptions(config: Config): Promise<RenderOptions> {
     return {
         mermaidTheme: config.mermaidTheme,
+        mermaidLayout: config.mermaidLayout,
         mermaidScale: config.mermaidScale,
         htmlMaxWidth: 'none',
         htmlAlignment: 'left',
@@ -1173,12 +1223,13 @@ declare const __KATEX_VERSION__: string;
 declare const __MERMAID_MAJOR__: string;
 
 /**
- * URL of mermaid.min.js that HTML export loads from the CDN.
+ * Folder of Mermaid with its plugins on the CDN, which HTML export loads it from.
+ * The module there loads the parts a diagram needs from the same folder.
  *
- * @returns The CDN URL for the bundled Mermaid major version.
+ * @returns The CDN URL for the bundled Mermaid major version, with a slash at its end.
  */
-function mermaidCdnUrl(): string {
-    return `https://cdn.jsdelivr.net/npm/mermaid@${__MERMAID_MAJOR__}/dist/mermaid.min.js`;
+function mermaidCdnFolder(): string {
+    return `https://cdn.jsdelivr.net/npm/@mermaid-js/mermaid-max@${__MERMAID_MAJOR__}/dist/`;
 }
 
 /**
@@ -1217,11 +1268,11 @@ function buildHtml(title: string, body: string, previewTheme?: string, options?:
     const theme = PREVIEW_THEMES[previewTheme || ''] || PREVIEW_THEMES[DEFAULT_PREVIEW_THEME];
     const {
         scriptHtml, cspNonce, cspSource, lang, allowHttpImages,
-        mermaidScriptUri, mermaidTheme, mermaidScale,
+        mermaidScriptUri, mermaidTheme, mermaidLayout, mermaidScale,
         htmlMaxWidth, htmlAlignment,
         navTopTitle, navBottomTitle, navReloadTitle, navTocTitle,
         fitToWidth, fitToWidthAlign, tableWrap, katexCssHtml, enableMath, hideBodyInitially, loadingText, previewZoom,
-        previewTextWidth, textWidthFullLabel, tableScrollScript, fontAliasing,
+        previewTextWidth, showNavButtons, mayBeInDiff, textWidthFullLabel, tableScrollScript, fontAliasing,
     } = options || {};
     // Written into the page so its first paint is already zoomed; 100% writes nothing.
     const zoomStyle = typeof previewZoom === 'number' && Number.isFinite(previewZoom) && previewZoom !== 100
@@ -1238,25 +1289,26 @@ function buildHtml(title: string, body: string, previewTheme?: string, options?:
         ? `\n  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src ${fontSrc}; img-src ${cspSource || "'self'"} https:${allowHttpImages ? ' http:' : ''} data:; script-src 'nonce-${cspNonce}'${cspSource ? ` ${cspSource}` : ''};">`
         : '';
     const mermaidThemeValue = MERMAID_THEME_SET.has(mermaidTheme || '') ? mermaidTheme! : 'default';
+    const mermaidLayoutValue = MERMAID_LAYOUT_SET.has(mermaidLayout || '') ? mermaidLayout! : 'default';
     const scaleNum = mermaidScale && mermaidScale !== 'auto' ? parseFloat(mermaidScale) / 100 : 0;
     // Mermaid initialization & rendering inline script (minified).
-    // 1. mermaid.initialize() — set theme, disable startOnLoad
+    // 1. mermaid.initialize() — set theme and layout engine, disable startOnLoad, enable HTML in labels
     // 2. window.__renderMermaid() — iterate pre.mermaid elements, render SVG via mermaid.render(),
+    //    put the HTML labels in (bindFunctions: the SVG string has only their places),
     //    apply scale factor to SVG width, show error message on failure
     // 3. Invoke immediately after definition
     const mermaidInitScript =
-        `mermaid.initialize({startOnLoad:false,theme:window.__mermaidTheme||'${mermaidThemeValue}'});` +
+        `var layout=window.__mermaidLayout||'${mermaidLayoutValue}';` +
+        `mermaid.initialize({startOnLoad:false,htmlLabels:true,theme:window.__mermaidTheme||'${mermaidThemeValue}',layout:layout==='default'?undefined:layout});` +
         `window.__renderMermaid=async function(){` +
         `var prefix='m'+Date.now()+'_';` +
         `var scale=${scaleNum};` +
         `var els=document.querySelectorAll('pre.mermaid');` +
         `for(var i=0;i<els.length;i++){` +
         `var el=els[i];` +
-        `try{var r=await mermaid.render(prefix+i,el.textContent||'');el.innerHTML=r.svg}` +
+        `try{var r=await mermaid.render(prefix+i,el.textContent||'');el.innerHTML=r.svg;if(r.bindFunctions)r.bindFunctions(el)}` +
         `catch(e){var msg=(e.message||String(e)).replace(/</g,'&lt;').replace(/>/g,'&gt;');` +
         `el.innerHTML='<div class="mermaid-error">'+msg+'</div>'}` +
-        `/* Remove temp divs mermaid leaves on body (not cleaned up on error) */` +
-        `document.querySelectorAll('body>[id^=\"d'+prefix+'\"]').forEach(function(x){x.remove()});` +
         `if(scale>0){var svg=el.querySelector('svg');` +
         `if(svg){var mw=svg.style.maxWidth;` +
         `var natW=mw?parseFloat(mw):parseFloat(svg.getAttribute('width'));` +
@@ -1266,6 +1318,9 @@ function buildHtml(title: string, body: string, previewTheme?: string, options?:
         `window.__renderMermaidDone=window.__renderMermaid();`;
     const includeMermaid = hasMermaid ?? body.includes('mermaid-diagram');
     let mermaidHtml = '';
+    // HTML export: a module, which loads Mermaid from the CDN
+    const mermaidExportScript = includeMermaid && !cspNonce
+        ? `import mermaid from '${mermaidCdnFolder()}mermaid-max.esm.min.mjs';${mermaidInitScript}` : '';
     if (mermaidScriptUri && cspNonce && includeMermaid) {
         // Webview preview: load from local bundled file once the page is shown (with its loading
         // overlay; see shown-script-loader). __renderMermaidDone stands for the load and the render.
@@ -1280,26 +1335,25 @@ function buildHtml(title: string, body: string, previewTheme?: string, options?:
             // The preview script also handles the failure; this keeps it from being reported as unhandled.
             `});window.__renderMermaidDone.catch(function(){});`;
         mermaidHtml = `\n<script nonce="${cspNonce}">${SHOW_MERMAID_LOAD_ERROR_SCRIPT}${loader}</script>`;
-    } else if (includeMermaid && !cspNonce) {
-        // HTML export: load from CDN
-        mermaidHtml = `\n<script src="${mermaidCdnUrl()}"></script>\n<script>${mermaidInitScript}</script>`;
+    } else if (mermaidExportScript) {
+        mermaidHtml = `\n<script type="module">${mermaidExportScript}</script>`;
     }
     // The table script goes in as it is, with no line break or space added, so that its hash matches.
     const includeTableScroll = !!tableScrollScript && (hasTableScrollFrame ?? body.includes(TABLE_SCROLL_FRAME_CLASS));
     const tableScrollHtml = includeTableScroll
         ? `\n<script${cspNonce ? ` nonce="${cspNonce}"` : ''}>${TABLE_SCROLL_SCRIPT}</script>` : '';
-    // HTML/PDF export: only the two Mermaid scripts above and the table script may run (none without
+    // HTML/PDF export: only the Mermaid script above with what it loads and the table script may run (none without
     // them), so scripts, event attributes and javascript: links in the Markdown and in diagram SVGs do
     // not, as in the preview. Only scripts are restricted; images, fonts and media load as before.
     const exportScriptSources = cspNonce ? [] : [
-        ...(includeMermaid ? [mermaidCdnUrl(), `'sha256-${crypto.createHash('sha256').update(mermaidInitScript, 'utf8').digest('base64')}'`] : []),
+        ...(mermaidExportScript ? [mermaidCdnFolder(), `'sha256-${crypto.createHash('sha256').update(mermaidExportScript, 'utf8').digest('base64')}'`] : []),
         ...(includeTableScroll ? [`'sha256-${crypto.createHash('sha256').update(TABLE_SCROLL_SCRIPT, 'utf8').digest('base64')}'`] : []),
     ];
     const exportCspMeta = cspNonce ? '' : `\n  <meta http-equiv="Content-Security-Policy" content="script-src ${exportScriptSources.length
         ? exportScriptSources.join(' ')
         : "'none'"};">`;
     return `<!DOCTYPE html>
-<html lang="${escapeHtml(lang || 'en')}"${zoomVarStyle}>
+<html lang="${escapeHtml(lang || 'en')}"${cspNonce ? pageToneAttribute(theme.bg) : ''}${zoomVarStyle}>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">${cspMeta}${exportCspMeta}
@@ -1309,38 +1363,44 @@ ${theme.css}
   </style>${buildFontSmoothingStyle(fontAliasing)}${fontStyleHtml || ''}${textColumnHtml}${katexCssHtml || ''}${buildLayoutOverrideStyle(htmlMaxWidth, htmlAlignment)}${fitToWidth ? `
   <style>${typeof fitToWidth === 'number' ? `body{max-width:${fitToWidth}px;margin:${fitToWidthAlign === 'left' ? '0' : '0 auto'}}` : `body{max-width:none;margin:0}.plantuml-diagram svg{max-width:100%;height:auto!important}.d2-diagram svg{max-width:100%;height:auto!important}pre.mermaid svg{max-width:100%!important;height:auto}img{max-width:100%;height:auto}`}</style>` : ''}${buildTableWrapStyle(tableWrap, typeof fitToWidth === 'number' ? fitToWidthAlign === 'left' : htmlAlignment === 'left')}${buildTableVerticalAlignStyle(tableVerticalAlign)}${cspNonce ? `
   <style>
-#nav-toolbar{position:fixed;top:8px;right:8px;display:flex;gap:2px;z-index:100}
-#nav-toolbar button{width:32px;height:32px;border:none;border-radius:4px;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background 0.15s,opacity 0.15s;padding:0;opacity:0.45}
-#nav-toolbar button:hover{opacity:0.85}
-#toc-sidebar{position:fixed;top:0;right:0;width:260px;height:100%;z-index:99;overflow-y:auto;padding:44px 0 16px;box-sizing:border-box;display:none;font-size:13px;line-height:1.6}
-#toc-sidebar::before{content:'';position:absolute;left:0;top:44px;bottom:16px;width:1px}
+#nav-toolbar{position:fixed;top:4px;right:4px;display:flex;z-index:100;
+    ${FLOATING_BAR}}
+${floatingIconButtons('#nav-toolbar button', '.active')}
+${floatingToneRules('#nav-toolbar, #toc-sidebar, #find-host')}
+#toc-sidebar{position:fixed;top:44px;right:4px;width:260px;max-width:calc(100% - 8px);max-height:calc(100% - 48px);z-index:99;overflow-y:auto;padding:4px 0;box-sizing:border-box;display:none;font-family:var(--vscode-font-family,sans-serif);font-size:13px;line-height:22px;
+    ${FLOATING_BOX}}
 #toc-sidebar.open{display:block}
+html:has(>body.may-be-in-diff){scrollbar-color:transparent transparent!important}
+body.no-nav-buttons #nav-toolbar,body.no-nav-buttons #toc-sidebar{display:none}
 #toc-sidebar ul{list-style:none;margin:0;padding:0}
 #toc-sidebar li{position:relative;margin:0}
 #toc-sidebar li>ul{display:none}
 #toc-sidebar li.open>ul{display:block}
-#toc-sidebar .toc-toggle{position:absolute;top:0;left:2px;width:20px;height:26px;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0.5;font-size:10px;user-select:none;z-index:1}
-#toc-sidebar .toc-toggle:hover{opacity:0.8}
-#toc-sidebar a{display:block;padding:1px 12px 1px 20px;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:2px solid transparent;opacity:0.75}
-#toc-sidebar a:hover{opacity:1}
-#toc-sidebar a.active{opacity:1}
-#toc-sidebar>ul>li>a{padding-left:20px}
-#toc-sidebar li ul .toc-toggle{left:14px}
-#toc-sidebar li ul a{padding-left:32px}
-#toc-sidebar li ul li ul .toc-toggle{left:26px}
-#toc-sidebar li ul li ul a{padding-left:44px}
-#toc-sidebar li ul li ul li ul .toc-toggle{left:38px}
-#toc-sidebar li ul li ul li ul a{padding-left:56px}
-#toc-sidebar li ul li ul li ul li ul .toc-toggle{left:50px}
-#toc-sidebar li ul li ul li ul li ul a{padding-left:68px}
+#toc-sidebar .toc-toggle{position:absolute;top:0;left:8px;width:16px;height:22px;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0.8;z-index:1}
+#toc-sidebar .toc-toggle:hover{opacity:1}
+#toc-sidebar .toc-toggle::before{content:'';width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateX(-1px) rotate(-45deg)}
+#toc-sidebar li.open>.toc-toggle::before{transform:translateY(-1px) rotate(45deg)}
+#toc-sidebar a{position:relative;display:block;margin:0 4px;padding:0 8px;border-radius:4px;color:inherit;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#toc-sidebar a:hover{background:var(--vscode-list-hoverBackground,rgba(128,128,128,0.15));color:var(--vscode-list-hoverForeground,inherit)}
+#toc-sidebar a:focus:not(:focus-visible){outline:none}
+#toc-sidebar a.active::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:15px;border-radius:2px;background:color-mix(in srgb,currentColor 35%,transparent)}
+#toc-sidebar a{padding-left:22px}
+#toc-sidebar li ul .toc-toggle{left:20px}
+#toc-sidebar li ul a{padding-left:34px}
+#toc-sidebar li ul li ul .toc-toggle{left:32px}
+#toc-sidebar li ul li ul a{padding-left:46px}
+#toc-sidebar li ul li ul li ul .toc-toggle{left:44px}
+#toc-sidebar li ul li ul li ul a{padding-left:58px}
+#toc-sidebar li ul li ul li ul li ul .toc-toggle{left:56px}
+#toc-sidebar li ul li ul li ul li ul a{padding-left:70px}
   </style>` : ''}${scriptHtml ? '' : NO_SCRIPT_IN_PAGE_JUMP_STYLE}
 </head>
-<body${cspNonce ? ' class="preview"' : ''}${hideBodyInitially ? ' style="visibility:hidden"' : ''}>
+<body${cspNonce ? ` class="preview${showNavButtons === false ? ' no-nav-buttons' : ''}${mayBeInDiff ? ' may-be-in-diff' : ''}"` : ''}${hideBodyInitially ? ' style="visibility:hidden"' : ''}>
 ${cspNonce ? `<div id="nav-toolbar">
-  <button id="nav-top" title="${escapeHtml(navTopTitle || 'Go to top')}"><svg width="20" height="20" viewBox="0 0 16 16"><path d="M3.5 10L8 5.5 12.5 10" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-  <button id="nav-bottom" title="${escapeHtml(navBottomTitle || 'Go to bottom')}"><svg width="20" height="20" viewBox="0 0 16 16"><path d="M3.5 6L8 10.5 12.5 6" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-  <button id="nav-reload" title="${escapeHtml(navReloadTitle || 'Reload')}"><svg width="20" height="20" viewBox="0 0 16 16"><path d="M13 8A5 5 0 1 1 8 3" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M8 0.5L11 3 8 5.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-  <button id="nav-toc" title="${escapeHtml(navTocTitle || 'Table of Contents')}"><svg width="20" height="20" viewBox="0 0 16 16"><circle cx="3" cy="4" r="1.2" fill="currentColor"/><line x1="6" y1="4" x2="13" y2="4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="3" cy="8" r="1.2" fill="currentColor"/><line x1="6" y1="8" x2="13" y2="8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="3" cy="12" r="1.2" fill="currentColor"/><line x1="6" y1="12" x2="13" y2="12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+  <button id="nav-top" title="${escapeHtml(navTopTitle || 'Go to top')}"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3.5 10L8 5.5 12.5 10" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button id="nav-bottom" title="${escapeHtml(navBottomTitle || 'Go to bottom')}"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3.5 6L8 10.5 12.5 6" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button id="nav-reload" title="${escapeHtml(navReloadTitle || 'Reload')}"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M13 8A5 5 0 1 1 8 3" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M8 0.5L11 3 8 5.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button id="nav-toc" title="${escapeHtml(navTocTitle || 'Table of Contents')}"><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="3" cy="4" r="1.2" fill="currentColor"/><line x1="6" y1="4" x2="13" y2="4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="3" cy="8" r="1.2" fill="currentColor"/><line x1="6" y1="8" x2="13" y2="8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="3" cy="12" r="1.2" fill="currentColor"/><line x1="6" y1="12" x2="13" y2="12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
 </div>
 <div id="toc-sidebar"><ul id="toc-list"></ul></div>
 ` : ''}<!-- NOTE: This ID is also referenced in src/webview/scroll-sync-webview.ts (applyPendingBodyUpdate). -->

@@ -24,12 +24,15 @@ import { getScrollSyncScriptTag } from './scroll-sync.js';
 import { getNonce, extractPlantUmlBlocks, PLANTUML_FENCE_TEST_RE, extractMermaidBlocks, MERMAID_FENCE_TEST_RE, extractD2Blocks, D2_FENCE_TEST_RE, escapeHtml, errorHtml, errorPage, buildThemeItems, showThemeQuickPick, isLiveSourceUri, findLiveSourceDocument, rootFolderOf } from './utils.js';
 import { fileNameWithoutExtension, isMarkdownFile } from './markdown-files.js';
 import { CONFIG_SECTION, MERMAID_THEME_KEYS, D2_THEME_KEYS, D2_THEME_MAP, type Config } from './config.js';
-import { updateDiagramViewer, closeStaleViewers, disposeViewersOf, setPendingSaveDiagram, getPendingDiagramContext, handlePngFromPreview, handleCopyResult } from './diagram-viewer.js';
+import { updateDiagramViewer, closeStaleViewers, disposeViewersOf, releaseDiagramsOf, setPendingSaveDiagram, getPendingDiagramContext, handlePngFromPreview, handleCopyResult } from './diagram-viewer.js';
 import type { AdoptedPanel, MarkdownReadingView } from './reading-view.js';
 import { takeSourcePosition, takeSourceMovedByReadingView, setLinkFragment, takeLinkFragment, clearLinkFragment } from './reading-view-position.js';
 import { LOADING_OVERLAY_ID } from './loading-overlay.js';
+import { trackFindPanel } from './page-find-host.js';
+import { trackOutlinePanel } from './outline-view.js';
 import { trackZoomPanel, handleZoomChanged, getPreviewZoom, postPreviewZoom } from './preview-zoom.js';
 import { trackTextWidthPanel, handleTextColumnChanged, getPreviewTextWidth, postPreviewTextWidth } from './preview-text-width.js';
+import { getNavButtonsShown, postNavButtons, trackNavButtonsPanel } from './nav-buttons.js';
 import type { PreviewTextWidth } from './config.js';
 import {
     MAX_LINK_HREF_LENGTH, resolveLinkHref, markdownFallbackPath, classifyLinkTarget, parseLineFragment, rootedPath,
@@ -51,7 +54,7 @@ export const SYNC_MASTER_TIMEOUT_MS = 300;
 
 
 /** Property keys that affect rendering output. */
-export const RENDER_KEYS = ['plantumlJarPath', 'javaPath', 'dotPath', 'plantumlTheme', 'plantumlScale', 'previewTheme', 'allowLocalImages', 'allowHttpImages', 'mode', 'plantumlServerUrl', 'plantumlLocalServerPort', 'mermaidTheme', 'mermaidScale', 'enableMath', 'tableVerticalAlign', 'showFrontMatter', 'plantumlIncludePath', 'd2Theme', 'd2Layout', 'd2Scale', 'fontAliasing', 'previewFontFamily', 'previewFontSize', 'previewCodeFontFamily'] as const;
+export const RENDER_KEYS = ['plantumlJarPath', 'javaPath', 'dotPath', 'plantumlTheme', 'plantumlScale', 'previewTheme', 'allowLocalImages', 'allowHttpImages', 'mode', 'plantumlServerUrl', 'plantumlLocalServerPort', 'mermaidTheme', 'mermaidLayout', 'mermaidScale', 'enableMath', 'tableVerticalAlign', 'showFrontMatter', 'plantumlIncludePath', 'd2Theme', 'd2Layout', 'd2Scale', 'fontAliasing', 'previewFontFamily', 'previewFontSize', 'previewCodeFontFamily'] as const;
 
 /** Source of preview ids; each PreviewManager and each revision preview takes the next one. */
 let previewIdSeq = 0;
@@ -306,6 +309,8 @@ export class PreviewManager implements vscode.Disposable {
     private pageZoom = 100;
     /** Text width setting the page last assigned to `webview.html` was built with. */
     private pageTextWidth: PreviewTextWidth = 'fixed';
+    /** Whether the page was built with the navigation buttons shown. */
+    private pageNavButtons = true;
     /** Folders of images that are outside the other resource roots. They stay until the panel
      *  closes, so switching documents does not reload the webview again. */
     private imageRoots: string[] = [];
@@ -712,7 +717,7 @@ export class PreviewManager implements vscode.Disposable {
             } else if (this.enableDiagramViewer && message.type === 'diagramCount') {
                 closeStaleViewers(this.id, message.count);
             } else if (this.enableDiagramViewer && message.type === 'saveDiagramContext') {
-                setPendingSaveDiagram(this.id, message.svg, message.diagramIndex, message.bgColor, message.diagramType, message.plantumlIndex);
+                setPendingSaveDiagram(this.id, path.basename(this.currentFilePath ?? ''), message.svg, message.diagramIndex, message.bgColor, message.diagramType, message.plantumlIndex, message.svgFile);
             } else if (this.enableDiagramViewer && message.type === 'exportDiagramFromPreview') {
                 void handlePngFromPreview(message.data);
             } else if (this.enableDiagramViewer && message.type === 'copyDiagramFromPreview') {
@@ -767,6 +772,8 @@ export class PreviewManager implements vscode.Disposable {
         if (this.panel && getPreviewZoom() !== this.pageZoom) postPreviewZoom(this.panel);
         // The same for the text width setting.
         if (this.panel && getPreviewTextWidth() !== this.pageTextWidth) postPreviewTextWidth(this.panel, true);
+        // And for the navigation buttons.
+        if (this.panel && getNavButtonsShown() !== this.pageNavButtons) postNavButtons(this.panel);
         if (!this.webviewLoaded) { this.webviewLoaded = true; return; }
         // A full rebuild is in progress, or deferred until the panel is shown
         // (pendingShowRender); the page it assigns brings the current state.
@@ -775,8 +782,8 @@ export class PreviewManager implements vscode.Disposable {
         this.pendingShowRender = false;
         this.pendingScrollRestore = true;
         this.scrollLineWhenHidden = -1;
-        // The page initialized Mermaid with the theme in its HTML; the next render uses this one.
-        void this.panel.webview.postMessage({ type: 'reinitMermaid', theme: this.lastConfig.mermaidTheme || 'default' });
+        // The page initialized Mermaid with the theme and layout engine in its HTML; the next render uses these.
+        void this.panel.webview.postMessage({ type: 'reinitMermaid', theme: this.lastConfig.mermaidTheme || 'default', layout: this.lastConfig.mermaidLayout || 'default' });
         void this.readFileContent(this.currentFilePath).then((text) => {
             if (text === null || !this.panel || !this.lastConfig) return;
             void this.renderPanel(text).catch(err =>
@@ -1150,6 +1157,7 @@ export class PreviewManager implements vscode.Disposable {
                     allowHttpImages: this.lastConfig.allowHttpImages,
                     mermaidScriptUri: mermaidUri,
                     mermaidTheme: this.lastConfig.mermaidTheme,
+                    mermaidLayout: this.lastConfig.mermaidLayout,
                     mermaidScale: this.lastConfig.mermaidScale,
                     navTopTitle: vscode.l10n.t('Go to top'),
                     navBottomTitle: vscode.l10n.t('Go to bottom'),
@@ -1161,6 +1169,8 @@ export class PreviewManager implements vscode.Disposable {
                     loadingText: startsLoading ? vscode.l10n.t('Rendering...') : undefined,
                     previewZoom: getPreviewZoom(),
                     previewTextWidth: getPreviewTextWidth(),
+                    showNavButtons: getNavButtonsShown(),
+                    mayBeInDiff: this.adopted,
                     textWidthFullLabel: vscode.l10n.t('Full'),
                     fontAliasing: this.lastConfig.fontAliasing,
                 };
@@ -1186,6 +1196,7 @@ export class PreviewManager implements vscode.Disposable {
                 if (linkFragment) this.sentLinkFragment();
                 this.pageZoom = renderOptions.previewZoom;
                 this.pageTextWidth = renderOptions.previewTextWidth;
+                this.pageNavButtons = renderOptions.showNavButtons;
                 this.lastRenderedHtml = finalHtml;
                 this.initialHtmlSet = true;
                 this.initialHtmlHadMermaid = finalHtml.includes('__renderMermaid');
@@ -1525,12 +1536,12 @@ export class PreviewManager implements vscode.Disposable {
                 this.makeTitle(),
                 { viewColumn: vscode.ViewColumn.Two, preserveFocus },
                 {
-                    enableFindWidget: true,
                     enableScripts: true,
                     retainContextWhenHidden: pmCfg.get<boolean>('retainPreviewContext', true),
                     localResourceRoots: config.allowLocalImages ? this.buildLocalResourceRoots(filePath) : [vscode.Uri.file(__dirname)],
                 }
             );
+            trackFindPanel(this.panel);
             this.setUpPanel();
         }
 
@@ -1583,11 +1594,21 @@ export class PreviewManager implements vscode.Disposable {
 </div></body></html>`);
 
         // A Reading View's panel is closed by VS Code; the preview's by the user.
-        this.disposeDisposable = this.panel.onDidDispose(() => this.adopted ? this.dispose() : this.resetState());
+        this.disposeDisposable = this.panel.onDidDispose(() => {
+            if (this.adopted) {
+                this.dispose();
+                return;
+            }
+            // The viewer panels stay open; the viewer in the side bar explains how to show a diagram.
+            releaseDiagramsOf(this.id);
+            this.resetState();
+        });
         if (this.zoomTracking) { this.zoomTracking.dispose(); this.zoomTracking = null; }
         this.zoomTracking = trackZoomPanel(this.panel);
         if (this.textWidthTracking) { this.textWidthTracking.dispose(); this.textWidthTracking = null; }
         this.textWidthTracking = trackTextWidthPanel(this.panel, () => this.currentFilePath);
+        trackNavButtonsPanel(this.panel);
+        trackOutlinePanel(this.panel, () => path.basename(this.currentFilePath ?? ''), () => this.currentFilePath ?? '');
         this.viewStateDisposable = this.panel.onDidChangeViewState(() => {
             if (!this.panel) return;
             if (!this.panel.visible) {
@@ -1708,10 +1729,11 @@ export class PreviewManager implements vscode.Disposable {
 
             if (changed.size === 0) return;
 
-            if (changed.has('mermaidTheme')) {
+            if (changed.has('mermaidTheme') || changed.has('mermaidLayout')) {
                 void this.panel.webview.postMessage({
                     type: 'reinitMermaid',
-                    theme: config.mermaidTheme || 'default'
+                    theme: config.mermaidTheme || 'default',
+                    layout: config.mermaidLayout || 'default'
                 });
             }
 

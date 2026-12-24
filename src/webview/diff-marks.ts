@@ -5,12 +5,19 @@
  * - A changed block (paragraph, heading, list item, table row) gets a background and a bar at its left
  * - In a code block each changed line gets them; a changed diagram or picture gets a frame
  * - The changed words of a block that has a counterpart on the other side get a stronger background
+ * - A line at the left edge of the right side parts the two sides. Its color goes by the page: that of VS Code's line between editors is made
+ *   for the editor, and a dark theme may have a faint white that a white page does not show
  *
  * A block is found from the source lines it spans (`data-source-range`, exporter.ts). The words are
  * found by comparing the tokens of those lines with the tokens of the rendered text, since the Markdown
  * syntax is not in the text. They are painted with the CSS Custom Highlight API, which leaves the DOM alone.
  */
+import { OVERVIEW_CLASS } from './diff-overview.js';
+import { toneOf } from './page-tone.js';
 import { SOURCE_RANGE_ATTR, matchSequences, tokenize, type ChangedLine, type SideChanges, type Token } from '../diff-lines.js';
+
+/** Width (px) of the strip at the right edge of a diff, and of the room the left side leaves for it. */
+export const OVERVIEW_WIDTH = 14;
 
 const STYLE_ID = 'pmp-diff-style';
 const SIDE_ATTR = 'data-pmp-diff-side';
@@ -32,9 +39,24 @@ const CONTAINER_TAGS = new Set(['UL', 'OL', 'DL', 'BLOCKQUOTE', 'TABLE', 'THEAD'
 
 const STYLE = `
 html[${SIDE_ATTR}="left"] { --pmp-diff-back: #ffebe9; --pmp-diff-bar: #cf222e; --pmp-diff-word: #ffc1bc; }
-html[${SIDE_ATTR}="right"] { --pmp-diff-back: #dafbe1; --pmp-diff-bar: #1a7f37; --pmp-diff-word: #9be9a8; }
+html[${SIDE_ATTR}="right"] { --pmp-diff-back: #dafbe1; --pmp-diff-bar: #1a7f37; --pmp-diff-word: #9be9a8; --pmp-diff-edge: #afb8c1; --pmp-diff-removed: #cf222e; }
 html[${SIDE_ATTR}="left"][${DARK_ATTR}] { --pmp-diff-back: #3c1618; --pmp-diff-bar: #f85149; --pmp-diff-word: #8e2b2b; }
-html[${SIDE_ATTR}="right"][${DARK_ATTR}] { --pmp-diff-back: #12311d; --pmp-diff-bar: #3fb950; --pmp-diff-word: #1f6f35; }
+html[${SIDE_ATTR}="right"][${DARK_ATTR}] { --pmp-diff-back: #12311d; --pmp-diff-bar: #3fb950; --pmp-diff-word: #1f6f35; --pmp-diff-edge: #6e7681; --pmp-diff-removed: #f85149; }
+html[${SIDE_ATTR}="right"]::before { content: ""; position: fixed; z-index: 98; top: 0; bottom: 0; left: 0; width: 1px; background: var(--pmp-diff-edge); pointer-events: none; }
+html[${SIDE_ATTR}] { scrollbar-width: none; box-sizing: border-box; padding-right: ${OVERVIEW_WIDTH}px; }
+html[${SIDE_ATTR}="right"] #nav-toolbar, html[${SIDE_ATTR}="right"] #toc-sidebar { right: ${OVERVIEW_WIDTH + 4}px; }
+html[${SIDE_ATTR}="right"] #find-host { right: ${OVERVIEW_WIDTH}px !important; }
+/* The width at which the find bar takes the place of the buttons (scroll-sync-webview.ts), with the strip. */
+@media (max-width: ${265 + OVERVIEW_WIDTH}px) {
+    html[${SIDE_ATTR}="right"] #find-host .find-bar { width: calc(100% - 8px); margin: 4px 4px 0; }
+    html[${SIDE_ATTR}="right"]:has(#find-host .find-bar.open) #nav-toolbar { visibility: hidden; }
+}
+.${OVERVIEW_CLASS} { position: fixed; z-index: 97; top: 0; bottom: 0; right: 0; box-sizing: border-box; width: ${OVERVIEW_WIDTH}px; border-left: 1px solid color-mix(in srgb, var(--pmp-diff-edge) 45%, transparent); cursor: default; user-select: none; touch-action: none; }
+.${OVERVIEW_CLASS} i { position: absolute; width: 50%; opacity: 0.75; }
+.${OVERVIEW_CLASS} i.removed { left: 0; background: var(--pmp-diff-removed); }
+.${OVERVIEW_CLASS} i.added { right: 0; background: var(--pmp-diff-bar); }
+.${OVERVIEW_CLASS} b { position: absolute; left: 0; right: 0; background: rgba(110,118,129,0.32); }
+.${OVERVIEW_CLASS} b:hover, .${OVERVIEW_CLASS}.dragging b { background: rgba(110,118,129,0.5); }
 .${BLOCK_CLASS} { position: relative; background-color: var(--pmp-diff-back) !important; box-shadow: 0 0 0 4px var(--pmp-diff-back); }
 .${BLOCK_CLASS} > pre { background-color: transparent !important; }
 .${BLOCK_CLASS}::before { content: ""; position: absolute; left: -14px; top: -4px; bottom: -4px; width: 4px; background: var(--pmp-diff-bar); }
@@ -267,9 +289,7 @@ export function clearDiffMarks(root: Element): void {
 
 /** Choose the colors for a light or a dark page from its background. */
 export function updateDiffColors(): void {
-    const channels = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [];
-    const [red = 255, green = 255, blue = 255] = channels;
-    document.documentElement.toggleAttribute(DARK_ATTR, 0.299 * red + 0.587 * green + 0.114 * blue < 128);
+    document.documentElement.toggleAttribute(DARK_ATTR, toneOf(getComputedStyle(document.body).backgroundColor) === 'dark');
 }
 
 /**

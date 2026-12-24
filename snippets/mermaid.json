@@ -222,5 +222,185 @@
       "    commit"
     ],
     "description": "Git graph template"
+  },
+  "Use Case Diagram": {
+    "prefix": "tmpl-usecase",
+    "body": [
+      "usecase",
+      "    direction LR",
+      "    actor ${1:Customer}",
+      "    actor ${2:Admin}",
+      "    systemBoundary \"${3:Online Shop}\"",
+      "        Browse(\"Browse Products\")",
+      "        Order(\"Place Order\")",
+      "        Inventory(\"Manage Inventory\")",
+      "    end",
+      "    ${1:Customer} --> Browse",
+      "    ${1:Customer} --> Order",
+      "    ${2:Admin} --> Inventory"
+    ],
+    "description": "Use case diagram template"
+  },
+  "JSON Data": {
+    "prefix": "tmpl-json",
+    "body": [
+      "json",
+      "{",
+      "  \"name\": \"${1:Online Shop}\",",
+      "  \"version\": 2,",
+      "  \"features\": [\"search\", \"cart\", \"checkout\"],",
+      "  \"database\": {",
+      "    \"engine\": \"postgres\",",
+      "    \"poolSize\": 20",
+      "  }",
+      "}"
+    ],
+    "description": "JSON data template"
+  },
+  "YAML Data": {
+    "prefix": "tmpl-yaml",
+    "body": [
+      "yaml",
+      "name: ${1:Online Shop}",
+      "version: 2",
+      "features:",
+      "  - search",
+      "  - cart",
+      "  - checkout",
+      "database:",
+      "  engine: postgres",
+      "  poolSize: 20"
+    ],
+    "description": "YAML data template"
+  },
+  "Agentflow Diagram": {
+    "prefix": "tmpl-agentflow",
+    "body": [
+      "agentflow LR",
+      "    request[\"${1:User Request}\"]@{ shape: input }",
+      "    plan[\"${2:Make a Plan}\"]@{ shape: task }",
+      "    search[\"${3:Web Search}\"]@{ shape: tool }",
+      "    check[\"Enough?\"]@{ shape: decision }",
+      "    answer[\"${4:Write Answer}\"]@{ shape: action }",
+      "",
+      "    request --> plan --> search --> check",
+      "    check -->|yes| answer",
+      "    check -->|no| plan"
+    ],
+    "description": "Agentflow diagram template"
+  },
+  "Cynefin Framework": {
+    "prefix": "tmpl-cynefin",
+    "body": [
+      "cynefin",
+      "    title ${1:Incident Response}",
+      "",
+      "    complex",
+      "        \"${2:Investigate root cause}\"",
+      "",
+      "    complicated",
+      "        \"${3:Analyze performance data}\"",
+      "",
+      "    clear",
+      "        \"${4:Restart service}\"",
+      "",
+      "    chaotic",
+      "        \"${5:Page on-call}\"",
+      "",
+      "    confusion",
+      "        \"${6:Unknown failure}\""
+    ],
+    "description": "Cynefin framework template"
+  },
+  "Event Modeling Diagram": {
+    "prefix": "tmpl-eventmodel",
+    "body": [
+      "eventmodeling",
+      "",
+      "tf 01 ui ${1:CartPage}",
+      "tf 02 cmd ${2:AddItem}",
+      "tf 03 evt ${3:ItemAdded}",
+      "tf 04 rmo ${4:CartItems}",
+      "tf 05 ui ${5:CheckoutPage}"
+    ],
+    "description": "Event modeling diagram template"
+  },
+  "Fishbone Diagram": {
+    "prefix": "tmpl-fishbone",
+    "body": [
+      "ishikawa",
+      "    ${1:Late Delivery}",
+      "    ${2:People}",
+      "        Staff shortage",
+      "        Lack of training",
+      "    ${3:Process}",
+      "        Manual packing",
+      "        No tracking",
+      "    ${4:Equipment}",
+      "        Old printer",
+      "    ${5:Environment}",
+      "        Bad weather"
+    ],
+    "description": "Fishbone diagram template"
+  },
+  "Railroad Diagram": {
+    "prefix": "tmpl-railroad",
+    "body": [
+      "railroad-ebnf",
+      "title \"${1:Number}\"",
+      "",
+      "number = [ \"-\" ] , digit , { digit } , [ \".\" , digit , { digit } ] ;",
+      "digit = \"0\" | \"1\" | \"2\" | \"3\" ;"
+    ],
+    "description": "Railroad diagram template"
+  },
+  "Tree Diagram": {
+    "prefix": "tmpl-tree",
+    "body": [
+      "treeView",
+      "├── ${1:src}/",
+      "│   ├── index.ts",
+      "│   └── utils.ts",
+      "├── ${2:tests}/",
+      "│   └── index.test.ts",
+      "├── package.json",
+      "└── README.md"
+    ],
+    "description": "Tree diagram template"
+  },
+  "Venn Diagram": {
+    "prefix": "tmpl-venn",
+    "body": [
+      "venn",
+      "    title \"${1:Team Skills}\"",
+      "    set ${2:Frontend}",
+      "    set ${3:Backend}",
+      "    set ${4:Design}",
+      "    union ${2:Frontend},${3:Backend}[\"APIs\"]",
+      "    union ${2:Frontend},${4:Design}[\"UI\"]"
+    ],
+    "description": "Venn diagram template"
+  },
+  "Wardley Map": {
+    "prefix": "tmpl-wardley",
+    "body": [
+      "wardley",
+      "title ${1:Online Shop}",
+      "",
+      "anchor ${2:Customer} [0.95, 0.60]",
+      "component ${3:Web Shop} [0.78, 0.55]",
+      "component ${4:Payment} [0.58, 0.72]",
+      "component ${5:Inventory} [0.50, 0.40]",
+      "component ${6:Cloud Hosting} [0.20, 0.85]",
+      "",
+      "${2:Customer} -> ${3:Web Shop}",
+      "${3:Web Shop} -> ${4:Payment}",
+      "${3:Web Shop} -> ${5:Inventory}",
+      "${4:Payment} -> ${6:Cloud Hosting}",
+      "${5:Inventory} -> ${6:Cloud Hosting}",
+      "",
+      "evolve ${5:Inventory} 0.60"
+    ],
+    "description": "Wardley map template"
   }
 }

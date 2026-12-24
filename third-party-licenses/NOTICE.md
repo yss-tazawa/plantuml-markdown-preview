@@ -166,13 +166,12 @@ code is not copied: the C functions are rewritten in TypeScript as markdown-it r
 
 These ship inside an npm dependency but are licensed separately from it. The components inside the
 npm packages are listed in `EMBEDDED-COMPONENTS.csv` and `EMBEDDED-LICENSES.txt` (see "npm
-dependencies" below). The following are also described here: those that ship as separate files, those
-whose license asks for more than its text (a source location, a chosen license or a credit), and the
-larger components that d2 embeds in `d2.wasm`.
+dependencies" below). The following are also described here: those that ship as separate files,
+and those whose license asks for more than its text (a source location, a chosen license or a credit).
 
 ### KaTeX fonts
 
-- Version: the fonts of katex 0.16.47 (`node_modules/katex/dist/fonts/`)
+- Version: the fonts of katex 0.19.1 (`node_modules/katex/dist/fonts/`)
 - License: SIL Open Font License 1.1 (OFL-1.1) — see `KaTeX-Fonts-OFL.txt`
 - Copyright (as stated in each font's metadata):
   - Copyright (c) 2009-2010 Design Science, Inc.
@@ -187,131 +186,96 @@ larger components that d2 embeds in `d2.wasm`.
   retrieved 2026-10-03, unmodified (its first lines are the template for the copyright statement;
   the statements that apply are the ones listed above).
 
-### elkjs (inside @terrastruct/d2)
+### elkjs (inside dist/mermaid.min.js)
 
-- Version: 0.8.2 (as stated in `d2layouts/d2elklayout/NOTICE.txt` of the d2 repository)
-- License: Eclipse Public License 2.0 (EPL-2.0) — see `elkjs-LICENSE.txt`
-- Copyright (as stated in the license banners of the file):
+- Version: 0.12.0 (the npm package `elkjs`, which `@mermaid-js/layout-elk` uses)
+- License: Eclipse Public License 2.0 (EPL-2.0), chosen from (EPL-2.0 OR GPL-3.0-or-later) — see
+  `NPM-LICENSES.txt`
+- Copyright (as stated in the license banners of the package):
   - Copyright (c) 2017 Kiel University and others.
   - Copyright (c) 2021 Kiel University and others.
 - Source: https://github.com/kieler/elkjs
-- Shipped as: `dist/d2/elk.js`, which `@terrastruct/d2` (MPL-2.0, listed below) ships in its own
-  package and `esbuild.js` copies unmodified.
-- License text: https://raw.githubusercontent.com/kieler/elkjs/0.8.2/LICENSE.md, retrieved 2026-11-22,
-  unmodified
+- Shipped as: part of `dist/mermaid.min.js` (its `lib/elk-worker.min.js`)
 
 elkjs is distributed under the Eclipse Public License 2.0, not under this extension's MIT license. Its
-Source Code is available under the EPL-2.0 from the upstream project, at the tag 0.8.2:
-https://github.com/kieler/elkjs/tree/0.8.2. `elk.js` is compiled with GWT from the Java sources of the
+Source Code is available under the EPL-2.0 from the upstream project, at the tag 0.12.0:
+https://github.com/kieler/elkjs/tree/0.12.0. It is compiled with GWT from the Java sources of the
 Eclipse Layout Kernel (ELK, also under the EPL-2.0). According to its release notes
-(https://github.com/kieler/elkjs/releases/tag/0.8.2), elkjs 0.8.2 is based on ELK 0.8.1, whose sources
-are at https://github.com/eclipse/elk/tree/v0.8.1.
+(https://github.com/kieler/elkjs/releases/tag/0.12.0), elkjs 0.12.0 is based on ELK 0.12.0, whose
+sources are at https://github.com/eclipse-elk/elk/tree/v0.12.0.
 
-### MathJax (inside @terrastruct/d2)
+### elk-go (inside @d2lang/d2)
 
-- Version: 3.2.2 (as stated in the file)
+- Version: v0.3.2 (as listed in the `go.mod` of d2 v0.12.0)
+- License: Eclipse Public License 2.0 (EPL-2.0) — see `EMBEDDED-LICENSES.txt`, which also has the
+  Apache-2.0 and BSD-3-Clause texts of the parts it adapted from GWT and V8
+- Source: https://github.com/d2lang/elk-go
+- Shipped as: part of `dist/d2/wasm/d2.wasm`
+
+elk-go, a Go port of the Eclipse Layout Kernel, is distributed under the Eclipse Public License 2.0,
+not under this extension's MIT license. Its Source Code is available under the EPL-2.0 from the
+upstream project, at the tag v0.3.2: https://github.com/d2lang/elk-go/tree/v0.3.2.
+
+The Eclipse Public License 2.0 applies to elkjs and elk-go. They are provided on an "AS IS" basis,
+without warranties or conditions of any kind, either express or implied, including warranties or
+conditions of title, non-infringement, merchantability and fitness for a particular purpose; these are
+disclaimed on behalf of all Contributors. No Contributor is liable for any damages, including direct,
+indirect, special, incidental and consequential damages such as lost profits.
+
+### MathJax (inside dist/mermaid.min.js and @d2lang/d2)
+
+- Version: 4.1.3, with the MathJax TeX font 4.1.3, in `dist/mermaid.min.js` (as stated in the
+  third-party notices of `@mermaid-js/mermaid-max`); in `dist/d2/wasm/d2.wasm`, mathjax-go v0.1.2, a Go
+  translation of portions of MathJax 3.2.2 and mhchemParser 4.1.1
 - License: Apache License 2.0 (Apache-2.0) — see `EMBEDDED-LICENSES.txt`
-- Copyright: the file has no copyright line; its header reads "This is a custom build of MathJax"
-  and names the Apache License 2.0
-- Source: https://github.com/mathjax/MathJax-src/tree/3.2.2
-- Shipped as: part of `dist/d2/d2.wasm` (a custom build of MathJax that d2 compresses into its Wasm
-  binary, with the mhchemParser of Martin Hensel inside it, also Apache-2.0)
-
-### dagre (inside @terrastruct/d2)
-
-- Version: 0.8.5 (as stated in the file)
-- License: MIT — see `EMBEDDED-LICENSES.txt`
-- Copyright (as stated in its license file):
-  - Copyright (c) 2012-2014 Chris Pettitt
-- Source: https://github.com/dagrejs/dagre/tree/v0.8.5
-- Shipped as: part of `dist/d2/d2.wasm` (d2 compresses dagre's prebuilt `dagre.js` into its Wasm
-  binary). `dagre.js` bundles graphlib 2.1.8 (its bundled files carry a BSD-3-Clause notice; the
-  upstream license is MIT) and lodash modules (MIT); both are listed in `EMBEDDED-LICENSES.txt`.
-
-### github-markdown-css (inside @terrastruct/d2)
-
-- Version: not stated (d2 ships a modified copy as `d2renderers/d2svg/github-markdown.css`)
-- License: MIT — see `EMBEDDED-LICENSES.txt`
-- Copyright (as stated in its license file):
-  - Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)
-- Source: https://github.com/sindresorhus/github-markdown-css
-- Shipped as: part of `dist/d2/d2.wasm`
-
-### util-go (inside @terrastruct/d2)
-
-- Version: v0.0.0-20250213174338-243d8661088a (as listed in the Go build info of `d2.wasm`)
-- License: ISC — see `EMBEDDED-LICENSES.txt`
-- Copyright (as stated in its license file):
-  - Copyright (c) 2022 Terrastruct Inc.
-- Source: https://oss.terrastruct.com/util-go
-- Shipped as: part of `dist/d2/d2.wasm`
-
-### Freetype-Go (inside @terrastruct/d2)
-
-- Version: v0.0.0-20170609003504-e2365dfdc4a0 (as listed in the Go build info of `d2.wasm`)
-- License: FreeType License (FTL), chosen from (FTL OR GPL-2.0-or-later) — see `EMBEDDED-LICENSES.txt`
-- Copyright (as stated in its source files):
-  - Copyright 2010 The Freetype-Go Authors
-- Source: https://github.com/golang/freetype
-- Shipped as: part of `dist/d2/d2.wasm`
-
-Freetype-Go (golang/freetype) is offered under a choice of the FreeType License (FTL) or the GNU GPL
-v2 or later (see its `LICENSE`). This extension uses it under the FTL, not the GPL; the FTL text is
-its `licenses/ftl.txt`, included in `EMBEDDED-LICENSES.txt`. As the FTL asks:
-
-Portions of this software are copyright © 1996-2002, 2006 The FreeType Project
-(https://www.freetype.org). All rights reserved.
+- Copyright: Copyright (c) 2017-2026 The MathJax Consortium; for mathjax-go, the copyright lines of its
+  `NOTICE` file, included in `EMBEDDED-LICENSES.txt`
+- Source: https://github.com/mathjax/MathJax-src/tree/4.1.3, https://github.com/mathjax/MathJax-fonts
+  and https://github.com/d2lang/mathjax-go/tree/v0.1.2
 
 ## npm dependencies
 
-The extension ships npm packages in two ways: esbuild bundles some of them into
-`dist/extension.js` (`dist/scroll-sync-webview.js` has none today), and `esbuild.js` copies files
-of three of them unmodified (`dist/mermaid.min.js` from mermaid, `dist/katex.min.css` and
-`dist/fonts/` from katex, `dist/d2/` from @terrastruct/d2).
+The extension ships npm packages in two ways: esbuild bundles some of them into `dist/extension.js`
+and `dist/mermaid.min.js` (`dist/scroll-sync-webview.js` and `dist/diagram-viewer-webview.js` have none
+today), and `esbuild.js` copies files of two of them unmodified (`dist/katex.min.css` and `dist/fonts/`
+from katex, `dist/d2/` from @d2lang/d2).
 
 - `NPM-DEPENDENCIES.csv` — the index: name@version, license, the license used (when there is a
-  choice) and repository of each package in the bundles and of the three copied packages (the
+  choice) and repository of each package in the bundles and of the two copied packages (the
   extension itself is excluded).
-- `NPM-LICENSES.txt` — the texts: the same list with each package's own license file appended, so
-  the MIT / BSD / ISC / Apache copyright notices ship with the extension as those licenses require.
+- `NPM-LICENSES.txt` — the texts: the same list with each package's own license file and third-party
+  notices appended, so the MIT / BSD / ISC / Apache copyright notices ship with the extension as those
+  licenses require. The code that Mermaid and d2 ported from other projects is in those notices.
 - `EMBEDDED-COMPONENTS.csv` — the index of the components inside the shipped files, with the file
-  each one is in: the packages baked into `dist/mermaid.min.js`, the Go modules, Go itself and the
-  other components inside `dist/d2/`, and the Graphviz build inside `vendor/plantuml.jar`.
+  each one is in: the components prebuilt into the packages of `dist/mermaid.min.js`, the Go modules,
+  Go itself and the other components inside `dist/d2/`, and the Graphviz build inside
+  `vendor/plantuml.jar`.
 - `EMBEDDED-LICENSES.txt` — their texts, with the copyright lines taken from the shipped files when
   a license file has none.
 
 All four are generated by `npm run licenses` (a build, then `node scripts/licenses/generate.mjs`)
-and committed, so changes are visible in the diff. The generator reads what the build shipped (the
-esbuild metafiles, the source maps of mermaid and of its parser, and the Go build info in
-`d2.wasm`), and takes what cannot be read that way from the hand-maintained list
+and committed, so changes are visible in the diff. The generator reads which packages the build shipped
+from the esbuild metafiles, and takes what cannot be read that way from the hand-maintained list
 `scripts/licenses/embedded.json`.
 License texts that are not in `node_modules` are kept in `texts/` (taken by
 `npm run licenses -- --fetch` from the npm registry, the Go module proxy or the upstream repository).
 
-`dist/mermaid.min.js` is mermaid's prebuilt bundle. The packages inside it are listed at the
-versions mermaid was built with (for example DOMPurify 3.4.0), read from mermaid's source map; they
-can differ from the versions installed in `node_modules`.
+`dist/mermaid.min.js` is built from `@mermaid-js/mermaid-max` and the packages it uses, minified and
+without their license comments; the notices of those comments are in `NPM-LICENSES.txt` and
+`EMBEDDED-LICENSES.txt`.
 
-`@terrastruct/d2@0.1.33` carries no license file of its own (only a README, which is not a license
-text). The generator takes its text from `npm-texts/terrastruct-d2.txt`, copied unmodified
-from the upstream repository at the commit the package was published from (its npm `gitHead`),
-retrieved 2026-10-03:
-https://raw.githubusercontent.com/terrastruct/d2/581c91096b62d644fb5168313142c836b7e68e74/LICENSE.txt
-
-@terrastruct/d2 is distributed under the Mozilla Public License 2.0, not under this extension's MIT
+`@d2lang/d2@0.5.0` is distributed under the Mozilla Public License 2.0, not under this extension's MIT
 license. This extension ships files of the npm package
-(https://registry.npmjs.org/@terrastruct/d2/-/d2-0.1.33.tgz) unmodified. Its source code is available
-from the upstream repository (https://github.com/terrastruct/d2). According to the Go build info in
-`d2.wasm`, upstream built the Wasm binary from commit 581c91096b62d644fb5168313142c836b7e68e74
-(https://github.com/terrastruct/d2/tree/581c91096b62d644fb5168313142c836b7e68e74) with uncommitted
-local changes (`vcs.modified=true`).
+(https://registry.npmjs.org/@d2lang/d2/-/d2-0.5.0.tgz) unmodified. Its source code is available from
+the upstream repository, at the tag v0.12.0, whose D2.js is 0.5.0:
+https://github.com/d2lang/d2/tree/v0.12.0. The Go modules inside `d2.wasm` are listed from that source,
+because the binary carries no build info.
 
 `dompurify` (inside `dist/mermaid.min.js`) is offered under (MPL-2.0 OR Apache-2.0); this extension
-uses it under the Apache License 2.0. Its license file carries the copyright line ("Copyright 2025
-Dr.-Ing. Mario Heiderich, Cure53"), the choice of the two licenses and both texts; the generator puts
-the copyright notice from the package's own license banner (`dist/purify.js`: "(c) Cure53 and other
-contributors") and the chosen license in front of it in `EMBEDDED-LICENSES.txt`. Neither the package
-nor the upstream repository ships a NOTICE file.
+uses it under the Apache License 2.0. The generator puts the copyright notice from the package's own
+license banner (`dist/purify.es.mjs`: "(c) Cure53 and other contributors") and the chosen license in
+front of its texts in `NPM-LICENSES.txt`. Neither the package nor the upstream repository ships a
+NOTICE file.
 
 ## Keeping this up to date
 
@@ -319,14 +283,15 @@ When `vendor/plantuml.jar` is updated, update the version and the source URLs in
 `vendor/NOTICE` and in the Third-Party Licenses section of the 14 README files (`README*.md`,
 `docs/README.md`, `docs/*/README.md`), and review "Graphviz inside the PlantUML jar" and "Graphics
 inside the PlantUML jar that require attribution".
-When dependencies change, or mermaid, katex, @terrastruct/d2 or the jar is updated, run `npm ci` and
+When dependencies change, or Mermaid, katex, @d2lang/d2 or the jar is updated, run `npm ci` and
 then `npm run licenses` (with `-- --fetch` when it reports a missing text), and read the diff of the
 four generated files: a new, changed or removed component may need the hand-maintained list
 (`scripts/licenses/embedded.json`) and this file updated. The generator warns when
-`dist/mermaid.min.js`, @terrastruct/d2 or the jar is not the one the hand-maintained list was written
-for.
-When `@terrastruct/d2` is updated, take its license text again from the new `gitHead`, and update the
-commit and the package URL in "npm dependencies".
-When `katex`, `@terrastruct/d2` or `mermaid` is updated, update the versions in "Components inside
-npm packages under their own license" (the KaTeX copyright lines are read from the fonts' metadata,
-the elkjs version from the d2 repository, the ELK version from the elkjs release notes).
+`@mermaid-js/mermaid-max` or the jar is not the one the hand-maintained list was written for, and stops
+when `@d2lang/d2` is not.
+When `@d2lang/d2` is updated, find the d2 tag whose `d2js/js/package.json` has the version of the npm
+package, list the Go modules again from its source (`go.mod` and the imports from `d2js/`), and update
+the tag and the package URL in "npm dependencies".
+When `katex`, `@d2lang/d2` or `@mermaid-js/mermaid-max` is updated, update the versions in "Components
+inside npm packages under their own license" (the KaTeX copyright lines are read from the fonts'
+metadata, the ELK version from the elkjs release notes).

@@ -7,7 +7,7 @@
  * (pan & zoom) and renders via the D2 Wasm renderer.
  */
 import * as vscode from 'vscode';
-import { generateViewerHtml } from './diagram-viewer.js';
+import { generateViewerHtml, scriptRoots, viewerScriptUri } from './diagram-viewer.js';
 import { renderD2ToSvg } from './d2-renderer.js';
 import { D2_THEME_KEYS, D2_THEME_MAP, type Config } from './config.js';
 import { errorHtml, buildThemeItems } from './utils.js';
@@ -92,12 +92,13 @@ function createD2Preview(initialConfig: Config | null, adopted?: AdoptedPanel): 
     const base: StandalonePreview = createStandalonePreview({
         viewType: 'plantumlD2Preview',
         defaultTitle: 'D2',
+        localResourceRoots: scriptRoots,
 
         async buildHtml(content, nonce, bgColor, panel) {
             const svg = await renderSvg(content);
             // Once this panel is closed, the current file may already belong to a newer panel.
             if (base.getPanel() === panel) recordRender(svg, bgColor);
-            return generateViewerHtml(svg, nonce, bgColor);
+            return generateViewerHtml(svg, nonce, bgColor, { scriptUri: viewerScriptUri(panel.webview), standalone: true });
         },
 
         async updateWebview(panel, content, bgColor, signal) {
@@ -109,7 +110,7 @@ function createD2Preview(initialConfig: Config | null, adopted?: AdoptedPanel): 
         },
 
         showError(panel, message, nonce) {
-            panel.webview.html = generateViewerHtml(errorHtml(message), nonce);
+            panel.webview.html = generateViewerHtml(errorHtml(message), nonce, undefined, { scriptUri: viewerScriptUri(panel.webview), standalone: true });
             return true;
         },
 
