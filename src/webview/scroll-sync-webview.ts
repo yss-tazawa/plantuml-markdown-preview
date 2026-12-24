@@ -24,10 +24,16 @@ import {
     type TextColumn, type TextColumnBadge, type TextColumnCause,
 } from '../text-column.js';
 import type { PreviewTextWidth } from '../config.js';
-import { scrollIntoViewWithTopGap } from './jump-top-gap.js';
+import { createDocumentFindTarget } from './document-find.js';
+import { withoutDiagramFind } from './diagram-find.js';
+import { installFind } from './page-find.js';
+import { updatePageTone } from './page-tone.js';
+import type { FindBar } from './find-bar.js';
+import { jumpWithTopGap } from './jump-top-gap.js';
 import { linkClickAction } from '../link-open.js';
 import { refreshTableScroll } from './table-scroll-hint.js';
-import { applyDiffMarks, clearDiffMarks, updateDiffColors } from './diff-marks.js';
+import { applyDiffMarks, clearDiffMarks, updateDiffColors, OVERVIEW_WIDTH } from './diff-marks.js';
+import { createDiffOverview, type Span } from './diff-overview.js';
 import type { SideChanges } from '../diff-lines.js';
 
 declare function acquireVsCodeApi(): { postMessage(msg: unknown): void; getState(): unknown; setState(state: unknown): void };
@@ -36,7 +42,7 @@ declare function acquireVsCodeApi(): { postMessage(msg: unknown): void; getState
 // Only the methods actually invoked are typed.
 interface MermaidLib {
     initialize(options: Record<string, unknown>): void;
-    render(id: string, source: string): Promise<{ svg: string }>;
+    render(id: string, source: string): Promise<{ svg: string; bindFunctions?: (element: Element) => void }>;
 }
 
 // Use a typed reference to window for globals the script accesses.
@@ -44,6 +50,8 @@ interface ExtendedWindow extends Window {
     __loadingTimeout: ReturnType<typeof setTimeout> | null;
     /** Mermaid theme picked after the page was built; the page's Mermaid init reads it. */
     __mermaidTheme?: string;
+    /** Mermaid layout engine set after the page was built ('default' for none); the page's Mermaid init reads it. */
+    __mermaidLayout?: string;
     /** Set when the Mermaid library cannot be used: the text shown in place of each diagram. */
     __mermaidLoadError?: string;
     /** Shows __mermaidLoadError in place of each Mermaid diagram not shown yet (defined by the page). */
@@ -58,6 +66,17 @@ interface Anchor {
     line: number;
     pixel: number;
 }
+
+/** Place of the find bar: to the left of the navigation buttons (exporter.ts, 124px wide), which stay in the top right corner. Where it would have less than 130px, it takes their place while it is open. */
+const FIND_HOST_STYLE = `
+#find-host { pointer-events: none; }
+#find-host .find-bar { pointer-events: auto; width: min(400px, 100% - 136px); margin: 4px 132px 0 auto; }
+body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin-right: 4px; }
+@media (max-width: 265px) {
+    #find-host .find-bar { width: calc(100% - 8px); margin: 4px 4px 0; }
+    body:has(#find-host .find-bar.open) #nav-toolbar { visibility: hidden; }
+}
+`;
 
 (function () {
     const script = document.currentScript as HTMLScriptElement;
@@ -106,11 +125,20 @@ interface Anchor {
 
     // syncMaster state machine: 'none' | 'editor' | 'preview'
     type SyncMasterState = 'none' | 'editor' | 'preview';
-    let syncMaster: SyncMasterState = 'none';
-    let syncMasterTimer: ReturnType<typeof setTimeout> | null = null;
+    let syncMasterSet: SyncMasterState = 'none';
+    /** When syncMasterSet ends (performance.now()). */
+    let syncMasterUntil = 0;
 
     /** The side of a diff this page shows; null outside a diff. */
     let diffSide: 'left' | 'right' | null = null;
+    /** Lines of this side the removed lines of the other were at, as [start, end); on the right side. */
+    let diffRemoved: [number, number][] = [];
+    /** The strip with the places of the changes, on the right side of a diff. */
+    const diffOverview = createDiffOverview(function () { setSyncMaster('preview'); });
+    /** Ids of the headings sent to the outline in the side bar; null until it is opened. */
+    let outlineIds: string[] | null = null;
+    /** The heading the outline was told is being read. */
+    let outlineActive: string | null = null;
     /** Changes to mark; null until those of the body shown arrive. */
     let diffChanges: SideChanges | null = null;
     /** Anchors of the whole document for the scroll sync of a diff; dropped with `anchors`. */
@@ -121,13 +149,21 @@ interface Anchor {
     let bodyUpdateTimerId: ReturnType<typeof setTimeout> | null = null;
 
     /**
-     * Set syncMaster and auto-reset to 'none' after timeout.
+     * Set syncMaster, which is 'none' again after the timeout.
      * @param who - Origin of the current scroll action ('editor' or 'preview').
      */
     function setSyncMaster(who: 'editor' | 'preview'): void {
-        syncMaster = who;
-        if (syncMasterTimer) clearTimeout(syncMasterTimer);
-        syncMasterTimer = setTimeout(function () { syncMaster = 'none'; syncMasterTimer = null; }, SYNC_MASTER_TIMEOUT_MS);
+        syncMasterSet = who;
+        syncMasterUntil = performance.now() + SYNC_MASTER_TIMEOUT_MS;
+    }
+
+    /**
+     * Origin of the current scroll action. Read from the clock: a timer may run a second late in a
+     * webview, and a scroll of the reader would be taken for one that follows until then.
+     * @returns 'none' once the timeout has passed.
+     */
+    function syncMaster(): SyncMasterState {
+        return performance.now() < syncMasterUntil ? syncMasterSet : 'none';
     }
 
     // --- Anchor-based scroll map ---
@@ -467,7 +503,33 @@ interface Anchor {
         if (!container) return;
         if (diffSide && diffChanges) applyDiffMarks(container, diffSide, diffChanges);
         else clearDiffMarks(container);
+        showDiffOverview();
     }
+
+    /** Show the scrollbar of a page that kept it out of sight until it knew whether it is in a diff (exporter.ts). */
+    function showScrollbar(): void {
+        document.body.classList.remove('may-be-in-diff');
+    }
+    // In case the other side of a diff never comes.
+    setTimeout(showScrollbar, 3000);
+
+    /** Show where the changes are, or remove the strip on a page that is not the right side of a diff. */
+    function showDiffOverview(): void {
+        const list = diffSide === 'right' ? ensureDiffAnchors() : null;
+        if (!list || !diffChanges) { diffOverview.remove(); return; }
+        const span = function (start: number, end: number): Span { return [lineToPixel(list, start), lineToPixel(list, end)]; };
+        diffOverview.show(diffRemoved.map(([start, end]) => span(start, end)), diffChanges.changed.map(({ line }) => span(line, line + 1)));
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+        // A picture, a diagram or the zoom moves the changes; so does the width of the page.
+        let overviewFrame = 0;
+        new ResizeObserver(function () {
+            if (diffSide !== 'right' || overviewFrame) return;
+            overviewFrame = requestAnimationFrame(function () { overviewFrame = 0; anchors = null; showDiffOverview(); });
+        }).observe(document.body);
+    }
+    window.addEventListener('scroll', function () { diffOverview.update(); }, { passive: true });
+    window.addEventListener('resize', function () { if (diffSide === 'right') showDiffOverview(); });
 
     // VS Code does not select the editor group when a side of a diff is clicked: ask the extension to.
     window.addEventListener('focus', function () {
@@ -659,7 +721,7 @@ interface Anchor {
         if (!textColumnWatch || !(window.innerWidth > 0)) return;
         const current = textColumnWatch.current();
         const column = typeof current === 'number' ? current : 'full';
-        const width = textWidthValue(current, document.documentElement.clientWidth, currentZoom);
+        const width = textWidthValue(current, document.documentElement.clientWidth - (diffSide ? OVERVIEW_WIDTH : 0), currentZoom);
         const key = column + '|' + width;
         if (key === reportedTextColumn) return;
         reportedTextColumn = key;
@@ -719,14 +781,14 @@ interface Anchor {
 
             if (format === 'svg') {
                 // Sanitization (entities, comments) is done in export-handler.ts
-                results.push({ data: new XMLSerializer().serializeToString(svgEl), index: idx });
+                results.push({ data: new XMLSerializer().serializeToString(withoutDiagramFind(svgEl)), index: idx });
                 completed++;
                 checkDone();
                 return;
             }
 
             // PNG: same canvas conversion as handleSvgAsPng, but use rendered size for scale
-            var svgData = new XMLSerializer().serializeToString(svgEl)
+            var svgData = new XMLSerializer().serializeToString(withoutDiagramFind(svgEl))
                 .replace(/&nbsp;/g, '&#160;')
                 .replace(/<!--[\s\S]*?-->/g, '');
             // The on-screen size includes the preview zoom: take it out so the image is
@@ -906,16 +968,20 @@ interface Anchor {
             // force (explicit host restore, e.g. preview regained focus) bypasses
             // only the preview-master guard: becoming visible can fire a layout-shift
             // scroll that flips syncMaster to 'preview', which would drop the restore.
-            if (syncMaster === 'preview' && !message.force) return;
+            if (syncMaster() === 'preview' && !message.force) return;
             setSyncMaster('editor');
             scrollToSourceLine(message.line, message.maxTopLine, message.atBottom, !!message.instant);
+        } else if (message && message.type === 'notInDiff') {
+            showScrollbar();
         } else if (message && message.type === 'setDiff') {
+            showScrollbar();
             const wasInDiff = diffSide !== null;
             diffSide = message.side === 'left' || message.side === 'right' ? message.side : null;
             diffChanges = message.changes || null;
+            diffRemoved = Array.isArray(message.removed) ? message.removed : [];
             diffAnchors = null;
             // A body still to be shown gets its marks with it (applyPendingBodyUpdate).
-            if (!pendingBodyUpdate) showDiffMarks();
+            if (!pendingBodyUpdate) { showDiffMarks(); postOutline(); }
             // The left side starts, and starts again after a render, at its top: bring it to where this side is.
             if (diffSide === 'right') {
                 const revealLine = typeof message.revealLine === 'number' ? message.revealLine : null;
@@ -932,18 +998,22 @@ interface Anchor {
             followDiffScroll(message.line);
         } else if (message && message.type === 'jumpToFragment' && typeof message.fragment === 'string') {
             jumpToFragment(message.fragment);
+            if (message.focus) window.focus();
         } else if (message && message.type === 'updateTheme' && typeof message.css === 'string') {
             const styleEl = document.getElementById('theme-css');
             if (styleEl) styleEl.textContent = message.css;
             anchors = null;
             requestAnimationFrame(notifyDiagramViewers);
+            updatePageTone();
             if (diffSide) updateDiffColors();
+            if (diffSide === 'right') showDiffOverview();
         } else if (message && message.type === 'reinitMermaid' && typeof message.theme === 'string') {
-            // Re-initialize Mermaid with a new theme so the next __renderMermaid() uses it,
-            // or leave it for the init that runs once the library has loaded.
+            // Re-initialize Mermaid with a new theme and layout engine so the next __renderMermaid() uses them,
+            // or leave them for the init that runs once the library has loaded.
             win.__mermaidTheme = message.theme;
+            win.__mermaidLayout = message.layout || 'default';
             if (win.mermaid) {
-                win.mermaid.initialize({ startOnLoad: false, theme: message.theme });
+                win.mermaid.initialize({ startOnLoad: false, htmlLabels: true, theme: message.theme, layout: win.__mermaidLayout === 'default' ? undefined : win.__mermaidLayout });
             }
         } else if (message && message.type === 'showLoading') {
             showLoadingOverlay();
@@ -1025,12 +1095,12 @@ interface Anchor {
                         try {
                             var r = await mermaidLib.render(mPrefix + mi, mp.source);
                             pre.innerHTML = r.svg;
+                            // The SVG string has only the places of the HTML labels.
+                            if (r.bindFunctions) r.bindFunctions(pre);
                         } catch (e: any) {
                             var emsg = (e.message || String(e)).replace(/</g, '&lt;').replace(/>/g, '&gt;');
                             pre.innerHTML = '<div class="mermaid-error">' + emsg + '</div>';
                         }
-                        // Clean up temp divs mermaid leaves on body
-                        document.querySelectorAll('body>[id^="d' + mPrefix + '"]').forEach(function (x) { x.remove(); });
                         // Apply scale (same logic as __renderMermaid init script)
                         if (mScale > 0) {
                             var svg = pre.querySelector('svg');
@@ -1053,6 +1123,7 @@ interface Anchor {
                     }
                     // The drawn diagrams may have moved the tables.
                     refreshTableScroll(document.getElementById('preview-content'));
+                    refreshFind();
                 })().catch(function () { /* suppress unhandled rejection */ });
             } else if (Array.isArray(message.mermaid)) {
                 // Mermaid has not loaded yet (it is deferred): leave the new source in place
@@ -1074,6 +1145,7 @@ interface Anchor {
             // The patched diagrams may have moved the tables.
             refreshTableScroll(document.getElementById('preview-content'));
             updateDiagramCursors();
+            refreshFind();
             notifyDiagramViewers();
         } else if (message && message.type === 'exportDiagramAsPng' && typeof message.svg === 'string') {
             handleSvgAsPng('save', message.svg);
@@ -1083,6 +1155,12 @@ interface Anchor {
             exportAllDiagramsFromWebview(message.format);
         } else if (message && message.type === 'setZoom' && typeof message.zoom === 'number') {
             applyZoom(message.zoom);
+        } else if (message && message.type === 'startOutline') {
+            outlineIds = outlineIds || [];
+            // A body still to be shown sends its own headings.
+            if (!pendingBodyUpdate) postOutline();
+        } else if (message && message.type === 'setNavButtons') {
+            document.body.classList.toggle('no-nav-buttons', message.shown === false);
         } else if (message && message.type === 'setTextWidth' && (message.mode === 'fixed' || message.mode === 'full')) {
             if (textColumnWatch && message.mode !== textWidthMode) {
                 textWidthMode = message.mode;
@@ -1144,18 +1222,18 @@ interface Anchor {
         if (expectingScrollEvent) { jumpTargetTop = top; expectingScrollEvent = false; return; }
         if (unmoved) return;
         jumpTargetTop = top;
-        if (syncMaster === 'editor') return;
+        if (syncMaster() === 'editor') return;
         setSyncMaster('preview');
         if (diffSide && !diffScrollFrame) {
             diffScrollFrame = requestAnimationFrame(function () {
                 diffScrollFrame = 0;
-                if (syncMaster !== 'editor') postDiffScroll();
+                if (syncMaster() !== 'editor') postDiffScroll();
             });
         }
         if (scrollThrottle) return;
         scrollThrottle = setTimeout(function () {
             scrollThrottle = null;
-            if (syncMaster !== 'editor') previewSyncSource();
+            if (syncMaster() !== 'editor') previewSyncSource();
         }, 50);
     }, { passive: true });
 
@@ -1180,6 +1258,42 @@ interface Anchor {
     // only when the window's width changed since, and reports the column to the extension.
     measureTextColumn('resize');
 
+    // --- Find ---
+
+    /** The find bar; null on a page whose script tag has no texts for it. */
+    const findBar = createPageFindBar();
+
+    /** Add the find bar to the page. */
+    function createPageFindBar(): FindBar | null {
+        const labels = script.dataset.findLabels;
+        if (!labels) return null;
+        const host = document.createElement('div');
+        host.id = 'find-host';
+        host.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:101;';
+        const style = document.createElement('style');
+        style.textContent = FIND_HOST_STYLE;
+        document.head.append(style);
+        document.body.append(host);
+        const target = createDocumentFindTarget(function () { return document.getElementById('preview-content'); }, {
+            measureScale: measureScale,
+            toUnzoomed: function () { return measureScale() / (currentZoom / 100); },
+            coveredTop: function () { return host.getBoundingClientRect().bottom; },
+        });
+        return installFind({
+            target: target,
+            labels: labels,
+            host: host,
+            isDocument: true,
+            post: function (message) { vscode.postMessage(message); },
+            focusPage: function () { window.focus(); },
+        });
+    }
+
+    /** Search again after the document or its diagrams were drawn again. */
+    function refreshFind(): void {
+        if (findBar) findBar.refresh();
+    }
+
     /** Invalidate the anchor cache when DOM content changes (e.g. re-render, theme swap). */
     const observer = new MutationObserver(function () { anchors = null; });
     observer.observe(document.body, { childList: true, subtree: true });
@@ -1201,7 +1315,9 @@ interface Anchor {
         if (current === lastThemeKey) return; // e.g. the context-menu class
         lastThemeKey = current;
         requestAnimationFrame(notifyDiagramViewers);
+        updatePageTone();
         if (diffSide) updateDiffColors();
+        if (diffSide === 'right') showDiffOverview();
     });
     colorThemeObserver.observe(document.body, {
         attributes: true, attributeFilter: ['class', 'data-vscode-theme-id', 'data-vscode-theme-name'],
@@ -1231,9 +1347,13 @@ interface Anchor {
                     if (pumlDiagrams[j] === diagram) { plantumlIndex = j; break; }
                 }
             }
+            const shown = withoutDiagramFind(diagram);
+            const svgEl = shown.querySelector('svg');
             vscode.postMessage({
                 type: 'saveDiagramContext',
-                svg: (diagram as HTMLElement).innerHTML,
+                svg: shown.innerHTML,
+                // For the file: XML, with the namespace of the HTML labels and `<br>` closed.
+                svgFile: svgEl ? new XMLSerializer().serializeToString(svgEl) : undefined,
                 diagramIndex: index + 1,
                 diagramType: diagramType,
                 plantumlIndex: plantumlIndex,
@@ -1272,7 +1392,7 @@ interface Anchor {
             vscode.postMessage({
                 type: 'updateDiagramViewer',
                 diagramIndex: i + 1,
-                svg: diagrams[i].innerHTML,
+                svg: withoutDiagramFind(diagrams[i]).innerHTML,
                 bgColor
             });
         }
@@ -1299,6 +1419,7 @@ interface Anchor {
         if (update.themeCss) {
             const styleEl = document.getElementById('theme-css');
             if (styleEl) styleEl.textContent = update.themeCss;
+            updatePageTone();
         }
 
         anchors = null;
@@ -1309,22 +1430,26 @@ interface Anchor {
         const jumpToLinkFragment = function (): void {
             if (linkFragment) requestAnimationFrame(function () { jumpToFragment(linkFragment); });
         };
+        // The find bar searches again once the diagrams are drawn: without them the current match would get another number.
         const mermaidRenders = update.hasMermaid && typeof win.__renderMermaid === 'function';
         if (mermaidRenders) {
             // The drawn diagrams may have moved the tables.
             win.__renderMermaid!().then(function () {
                 refreshTableScroll(document.getElementById('preview-content'));
                 updateDiagramCursors();
+                refreshFind();
                 notifyDiagramViewers();
                 jumpToLinkFragment();
             }).catch(function () {
                 refreshTableScroll(document.getElementById('preview-content'));
                 updateDiagramCursors();
+                refreshFind();
                 notifyDiagramViewers();
                 jumpToLinkFragment();
             });
         } else {
             if (update.hasMermaid) showMermaidLoadError();
+            refreshFind();
             updateDiagramCursors();
             notifyDiagramViewers();
         }
@@ -1336,6 +1461,7 @@ interface Anchor {
             buildToc();
             highlightToc();
         }
+        postOutline();
 
         // Restore scroll position after body replacement.
         // scrollTo (explicit) takes priority; otherwise re-sync to the last
@@ -1362,7 +1488,7 @@ interface Anchor {
         if (target) {
             setSyncMaster('editor');
             expectingScrollEvent = true;
-            scrollIntoViewWithTopGap(target, { behavior: 'instant' });
+            jumpWithTopGap(target, measureScale());
             requestAnimationFrame(function () { expectingScrollEvent = false; });
         } else if (lastSentLine >= 0 && lastMaxTopLine >= 0) {
             scrollToSourceLine(lastSentLine, lastMaxTopLine, false, true);
@@ -1446,7 +1572,7 @@ interface Anchor {
         if (smoothScrollTimer) { clearTimeout(smoothScrollTimer); smoothScrollTimer = null; }
         // One instant scroll: its event is skipped as the page's own, so the heading stays the target.
         expectingScrollEvent = true;
-        scrollIntoViewWithTopGap(target, { behavior: 'instant' });
+        jumpWithTopGap(target, measureScale());
         requestAnimationFrame(function () { expectingScrollEvent = false; });
         previewSyncSource();
         if (diffSide) postDiffScroll();
@@ -1480,30 +1606,31 @@ interface Anchor {
     // --- TOC sidebar ---
     interface TocNode { id: string; text: string; level: number; children: TocNode[] }
 
-    /**
-     * Build a tree of heading nodes from #preview-content for the TOC sidebar.
-     * @returns Nested tree of TocNode objects representing the heading hierarchy.
-     */
-    function buildTocTree(): TocNode[] {
-        const container = document.getElementById('preview-content');
-        if (!container) return [];
-        const headings = container.querySelectorAll('h1, h2, h3, h4, h5, h6');
-        const root: TocNode[] = [];
-        const stack: { level: number; children: TocNode[] }[] = [{ level: 0, children: root }];
-        for (let i = 0; i < headings.length; i++) {
-            const h = headings[i];
-            const level = parseInt(h.tagName[1], 10);
-            const id = h.id || ('toc-heading-' + i);
-            if (!h.id) h.id = id;
+    /** The headings of the document, for the TOC sidebar and the outline in the side bar of VS Code. Gives an id to those without one. */
+    function readHeadings(): { id: string; text: string; level: number }[] {
+        return Array.from(document.querySelectorAll('#preview-content :is(h1, h2, h3, h4, h5, h6)'), (h, i) => {
+            if (!h.id) h.id = 'toc-heading-' + i;
             // Read the text from a copy without the hidden MathML of formulas (its text and the
             // TeX source would repeat each formula); the heading itself keeps it.
             const textEl = h.cloneNode(true) as Element;
             for (const el of textEl.querySelectorAll('.katex-mathml')) el.remove();
-            const node: TocNode = { id, text: textEl.textContent || '', level, children: [] };
+            return { id: h.id, text: textEl.textContent || '', level: parseInt(h.tagName[1], 10) };
+        });
+    }
+
+    /**
+     * Build a tree of heading nodes for the TOC sidebar.
+     * @returns Nested tree of TocNode objects representing the heading hierarchy.
+     */
+    function buildTocTree(): TocNode[] {
+        const root: TocNode[] = [];
+        const stack: { level: number; children: TocNode[] }[] = [{ level: 0, children: root }];
+        for (const heading of readHeadings()) {
+            const node: TocNode = { ...heading, children: [] };
             // Pop stack until we find a parent with lower level
-            while (stack.length > 1 && stack[stack.length - 1].level >= level) stack.pop();
+            while (stack.length > 1 && stack[stack.length - 1].level >= node.level) stack.pop();
             stack[stack.length - 1].children.push(node);
-            stack.push({ level, children: node.children });
+            stack.push({ level: node.level, children: node.children });
         }
         return root;
     }
@@ -1527,7 +1654,7 @@ interface Anchor {
             const hasChildren = n.children.length > 0;
             const escaped = n.text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
             html += '<li class="open">';
-            if (hasChildren) html += '<span class="toc-toggle">▼</span>';
+            if (hasChildren) html += '<span class="toc-toggle"></span>';
             html += '<a href="#' + escAttr(n.id) + '" data-toc-id="' + escAttr(n.id) + '">' + escaped + '</a>';
             if (hasChildren) html += '<ul>' + renderTocHtml(n.children) + '</ul>';
             html += '</li>';
@@ -1545,12 +1672,43 @@ interface Anchor {
         for (let i = 0; i < toggles.length; i++) {
             toggles[i].addEventListener('click', function (e) {
                 e.stopPropagation();
-                const li = (e.target as HTMLElement).parentElement!;
-                li.classList.toggle('open');
-                const toggle = e.target as HTMLElement;
-                toggle.textContent = li.classList.contains('open') ? '▼' : '▶';
+                (e.target as HTMLElement).parentElement!.classList.toggle('open');
             });
         }
+    }
+
+    /** Id of the heading being read: the one jumped to while it is on screen, the first one above them all, the last one at the end of the document. */
+    function currentHeading(ids: string[]): string {
+        const scale = measureScale();
+        const jumpTarget = jumpTargetId !== null && ids.includes(jumpTargetId) ? document.getElementById(jumpTargetId) : null;
+        if (jumpTarget) {
+            const { top, bottom } = jumpTarget.getBoundingClientRect();
+            if (bottom * scale > 0 && top * scale < window.innerHeight) return jumpTarget.id;
+        }
+        if (window.scrollY > 0 && window.scrollY + window.innerHeight >= document.body.scrollHeight - 10) return ids[ids.length - 1];
+        for (let i = ids.length - 1; i > 0; i--) {
+            const el = document.getElementById(ids[i]);
+            if (el && el.getBoundingClientRect().top * scale <= TOC_SCROLL_OFFSET) return ids[i];
+        }
+        return ids[0];
+    }
+
+    /** Send the headings to the outline in the side bar, once it was opened. */
+    function postOutline(): void {
+        if (!outlineIds) return;
+        const headings = readHeadings();
+        outlineIds = headings.map(({ id }) => id);
+        outlineActive = headings.length ? currentHeading(outlineIds) : null;
+        vscode.postMessage({ type: 'outline', headings: headings, active: outlineActive, side: diffSide });
+    }
+
+    /** Tell the outline when another heading is being read. */
+    function postOutlineActive(): void {
+        if (!outlineIds || !outlineIds.length) return;
+        const active = currentHeading(outlineIds);
+        if (active === outlineActive) return;
+        outlineActive = active;
+        vscode.postMessage({ type: 'outlineActive', active: active });
     }
 
     /** Highlight the TOC entry corresponding to the current scroll position. */
@@ -1558,27 +1716,18 @@ interface Anchor {
         if (!tocList || !tocSidebar || !tocSidebar.classList.contains('open')) return;
         const links = tocList.querySelectorAll('a[data-toc-id]');
         if (links.length === 0) return;
-        let activeId = '';
-        const scrollY = window.scrollY + TOC_SCROLL_OFFSET;
-        for (let i = links.length - 1; i >= 0; i--) {
-            const id = (links[i] as HTMLElement).dataset.tocId!;
-            const el = document.getElementById(id);
-            if (el && el.getBoundingClientRect().top * measureScale() + window.scrollY <= scrollY) {
-                activeId = id;
-                break;
-            }
-        }
+        const activeId = currentHeading(Array.from(links, link => (link as HTMLElement).dataset.tocId!));
         for (let i = 0; i < links.length; i++) {
             const link = links[i] as HTMLElement;
             if (link.dataset.tocId === activeId) {
                 link.classList.add('active');
                 // Scroll the active item into view within the sidebar
-                const sidebar = tocSidebar!;
-                const linkTop = link.offsetTop;
-                const linkBottom = linkTop + link.offsetHeight;
-                if (linkTop < sidebar.scrollTop || linkBottom > sidebar.scrollTop + sidebar.clientHeight) {
-                    link.scrollIntoView({ block: 'nearest' });
-                }
+                const box = link.getBoundingClientRect();
+                const view = tocSidebar!.getBoundingClientRect();
+                // Not scrollIntoView, which would also move the page in VS Code's container of it (jump-top-gap.ts).
+                // 5px: the border and the padding of the list (exporter.ts).
+                if (box.height > 0 && box.top < view.top + 5) tocSidebar!.scrollTop -= view.top + 5 - box.top;
+                else if (box.height > 0 && box.bottom > view.bottom - 5) tocSidebar!.scrollTop += box.bottom - (view.bottom - 5);
             } else {
                 link.classList.remove('active');
             }
@@ -1594,16 +1743,17 @@ interface Anchor {
                 highlightToc();
             }
         });
-        // Highlight active TOC item on scroll (throttled)
-        let tocHighlightThrottle: ReturnType<typeof setTimeout> | null = null;
-        window.addEventListener('scroll', function () {
-            if (tocHighlightThrottle) return;
-            tocHighlightThrottle = setTimeout(function () {
-                tocHighlightThrottle = null;
-                highlightToc();
-            }, 100);
-        }, { passive: true });
     }
+    // Follow the heading being read on scroll (throttled)
+    let headingThrottle: ReturnType<typeof setTimeout> | null = null;
+    window.addEventListener('scroll', function () {
+        if (headingThrottle) return;
+        headingThrottle = setTimeout(function () {
+            headingThrottle = null;
+            highlightToc();
+            postOutlineActive();
+        }, 100);
+    }, { passive: true });
 
     /** Restore scroll position after re-render using values embedded by renderPanel().
      *  Body is already hidden via style="visibility:hidden" on the <body> tag
@@ -1639,6 +1789,7 @@ interface Anchor {
             // The drawn diagrams may have moved the tables.
             refreshTableScroll(document.getElementById('preview-content'));
             updateDiagramCursors();
+            refreshFind();
             notifyDiagramViewers();
             // The target of the link that opened the page, in the frame after the restore's. A webview VS Code
             // recreates from the same page loads it again: its saved state names the page, which jumped already.

@@ -584,13 +584,5 @@ export function buildThemeCss(p: ThemePalette): string {
     .hljs-addition { background: ${p.hljsAdditionBg}; color: ${p.hljsAdditionColor}; }
     .hljs-deletion { background: ${p.hljsDeletionBg}; color: ${p.hljsDeletionColor}; }${hljsOverrides}
     .hljs-strong { font-weight: bold; }
-    .hljs-emphasis { font-style: italic; }
-    #toc-sidebar { background-color: ${p.bg}; color: ${p.text}; }
-    #toc-sidebar::before { background-color: ${p.border}; }
-    #toc-sidebar .toc-toggle { color: ${p.text}; }
-    #toc-sidebar a { color: ${p.link}; }
-    #toc-sidebar a:hover { background: ${p.codeBg}; }
-    #toc-sidebar a.active { color: ${p.link}; border-left-color: ${p.link}; }
-    #nav-toolbar button { color: ${p.text}; }
-    #nav-toolbar button:hover, #nav-toolbar button.active { background: ${p.codeBg}; }`;
+    .hljs-emphasis { font-style: italic; }`;
 }

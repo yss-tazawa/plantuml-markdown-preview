@@ -3,7 +3,7 @@
  * @description VS Code extension entry point.
  *
  * Responsibilities:
- * - Register commands: openPreview / exportHtml / exportHtmlAndOpen / exportHtmlWidth{640,768,960,1024,1200,1440}[AndOpen] / exportHtmlFitToWidthLeft[AndOpen] / exportHtmlWidth{640,768,960,1024,1200,1440}Left[AndOpen] / exportPdf / exportPdfAndOpen / openExportSettings / changeTheme / openDiagramViewer / saveDiagramAsPng / saveDiagramAsSvg / copyDiagramAsPng / exportAllDiagramsAsSvg / exportAllDiagramsAsPng / goToIncludeFile / openIncludeSource / reopenAsSource / reopenAsReadingView / toggleReadingView / showPreviewToSide / showPreview / reopenAsPreview
+ * - Register commands: openPreview / exportHtml / exportHtmlAndOpen / exportHtmlWidth{640,768,960,1024,1200,1440}[AndOpen] / exportHtmlFitToWidthLeft[AndOpen] / exportHtmlWidth{640,768,960,1024,1200,1440}Left[AndOpen] / exportPdf / exportPdfAndOpen / openExportSettings / changeTheme / openDiagramViewer / saveDiagramAsPng / saveDiagramAsSvg / copyDiagramAsPng / exportAllDiagramsAsSvg / exportAllDiagramsAsPng / goToIncludeFile / openIncludeSource / reopenAsSource / reopenAsReadingView / toggleReadingView / showPreviewToSide / showPreview / reopenAsPreview / openDiagramInNewTab / openDiagramInNewWindow / openDiagramInSideBar / openDiagramViewerInNewTab / insertDiagram.* / showOutline / goToOutlineHeading / showFindBar / hideFindBar / findNextInPreview / findPreviousInPreview / showNavigationButtons / hideNavigationButtons
  * - Register the Reading View custom editors (src/preview-editor.ts)
  * - Stand in for the built-in Markdown preview entries while useAsDefaultPreview is on (src/default-preview.ts)
  * - Read VS Code settings (getConfig)
@@ -15,7 +15,7 @@ import * as vscode from 'vscode';
 import path from 'path';
 import { existsSync } from 'fs';
 import { execFile } from 'child_process';
-import { exportToHtml, exportToPdf, clearMdCache, handleExportEvent } from './src/exporter.js';
+import { exportToHtml, exportToPdf, clearMdCache, handleExportEvent, readSourceBlocks, readSourceHeadings } from './src/exporter.js';
 import { plantumlPlugin } from './src/renderer.js';
 import { clearCache, resolveIncludePath, extractIncludeFromLine, extractIncludePaths } from './src/plantuml.js';
 import { clearServerCache } from './src/plantuml-server.js';
@@ -27,6 +27,7 @@ import { prepareLocalServer, startLocalServer, stopLocalServer, restartLocalServ
 import type { LocalServerState, LocalServerDiagnostics } from './src/local-server.js';
 import { createStatusBarItem, updateStatusBar, showModeQuickPick, SELECT_MODE_COMMAND } from './src/status-bar.js';
 import { initPreviewZoom, applyPreviewZoomSetting, getPreviewZoomStatus } from './src/preview-zoom.js';
+import { applyNavButtonsSetting } from './src/nav-buttons.js';
 import { initPreviewTextWidth, applyPreviewTextWidthSetting, getPreviewTextWidthStatus, getCurrentTextColumn } from './src/preview-text-width.js';
 import { currentLayoutExportOptions } from './src/text-column.js';
 import { snapPreviewZoom, DEFAULT_PREVIEW_ZOOM } from './src/preview-zoom-levels.js';
@@ -34,15 +35,21 @@ import { PreviewManager } from './src/preview.js';
 import { execJava, extractPlantUmlBlocks, findLiveSourceDocument, isLiveSourceUri } from './src/utils.js';
 import { isMarkdownFile } from './src/markdown-files.js';
 import { getActiveReadingView, allReadingViews, removeReadingView, pickTargetPath, landsOnNotice, markdownViewShowing } from './src/preview-registry.js';
-import { restoreDiffs } from './src/diff-views.js';
+import { otherSideOf, restoreDiffs } from './src/diff-views.js';
 import { registerReadingViews, detectSwitchInPlace, canSwitchDiffInPlace, canSwitchInPlace, releaseSwitchInPlace, reopenAsSource, reopenAsReadingView, READING_VIEW_TYPES, noticeMessage, readingViewTypeForFile } from './src/preview-editor.js';
 import { DIAGRAM_LINK_EXTENSIONS } from './src/link-open.js';
 import { registerDefaultPreview, syncBuiltinReplacement, releaseBuiltinReplacement, isReplacingBuiltin } from './src/default-preview.js';
 import { clearBrowserCache } from './src/browser-finder.js';
 import { exportAllDiagrams } from './src/bulk-export.js';
-import { disposeAllViewers, diagramAction, openPendingDiagramViewer, getPendingDiagramContext, getDiagramViewers } from './src/diagram-viewer.js';
+import {
+    disposeAllViewers, diagramAction, openPendingDiagramViewer, getPendingDiagramContext, getDiagramViewers, registerDiagramViewerView, releaseDiagramViewerContext,
+    openSideBarDiagramInNewTab, sideBarDiagramAction, getSideBarDiagram, SIDE_BAR_SECTION,
+} from './src/diagram-viewer.js';
+import { registerDiagramInsertCommands } from './src/diagram-insert.js';
 import { openPumlPreview, updatePumlConfig, getCurrentPumlFilePath, disposePumlPreview, getPumlPreviewPanel, changePumlTheme, getLastPumlRender } from './src/puml-preview.js';
 import type { PumlRender } from './src/puml-preview.js';
+import { getOutline, registerOutlineView, releaseOutlineContext } from './src/outline-view.js';
+import { findInPage, releasePageFocusContext, setOtherSideLookup, toggleFindBar } from './src/page-find-host.js';
 import { setMermaidExtensionUri, setMermaidOutputChannel, openMermaidPreview, updateMermaidConfig, getCurrentMermaidFilePath, disposeMermaidPreview, getMermaidPreviewPanel, changeMermaidTheme, getLastMermaidThemePost, getLastMermaidSourcePost } from './src/mermaid-preview.js';
 import type { MermaidThemePost, MermaidSourcePost } from './src/mermaid-preview.js';
 import { openD2Preview, updateD2Config, getCurrentD2FilePath, disposeD2Preview, getD2PreviewPanel, changeD2Theme, getLastD2Render } from './src/d2-preview.js';
@@ -125,6 +132,7 @@ function getConfig(): Config {
         plantumlLocalServerJvmInitialHeapMb: cfg.get<number>('plantumlLocalServerJvmInitialHeapMb', 16),
         plantumlLocalServerJvmMaxHeapMb: cfg.get<number>('plantumlLocalServerJvmMaxHeapMb', 512),
         mermaidTheme: cfg.get<string>('mermaidTheme', 'default'),
+        mermaidLayout: cfg.get<string>('mermaidLayout', 'default'),
         mermaidScale: cfg.get<string>('mermaidScale', '80%'),
         htmlMaxWidth: cfg.get<string>('htmlMaxWidth', '960px'),
         htmlAlignment: cfg.get<string>('htmlAlignment', 'center'),
@@ -133,6 +141,7 @@ function getConfig(): Config {
         tableVerticalAlign: resolveTableVerticalAlign(cfg.get<string>('tableVerticalAlign', 'middle')),
         enableMath: cfg.get<boolean>('enableMath', true),
         showFrontMatter: cfg.get<boolean>('showFrontMatter', true),
+        showNavigationButtons: cfg.get<boolean>('showNavigationButtons', true),
         pdfScale: resolvePdfScale(cfg.get<number>('pdfScale', 100)),
         pdfPaperSize: resolvePdfPaperSize(cfg.get<string>('pdfPaperSize', 'A4')),
         previewZoom: snapPreviewZoom(cfg.get<number>('previewZoom', DEFAULT_PREVIEW_ZOOM)),
@@ -538,6 +547,10 @@ export interface TestHooks {
     getEditorPreviews(): EditorPreviewProbe[];
     /** Every open diagram viewer: the id of the preview or Reading View it belongs to, its diagram index and latest SVG. */
     getDiagramViewers(): { owner: number; index: number; svg: string | null }[];
+    /** The diagram the viewer in the side bar shows, or null while it explains how to show one. */
+    getSideBarDiagram(): { owner: number; index: number; name: string; svg: string } | null;
+    /** What the outline in the side bar shows. */
+    getOutline(): { message: string | undefined; headings: string[]; selected: string[]; visible: boolean };
     /** Whether in-place switching was detected, once the detection at activation ends. */
     getCanSwitchInPlace(): Promise<boolean>;
     /** Whether the built-in Markdown preview entries are replaced, once the queued updates of the context keys end. */
@@ -604,6 +617,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     context.subscriptions.push(previewManager);
     // Before any Mermaid page is built: a Reading View may open before the preview.
     setMermaidExtensionUri(context.extensionUri);
+    context.subscriptions.push(registerDiagramViewerView(context.extensionUri, context.workspaceState));
+    context.subscriptions.push(...registerDiagramInsertCommands(context.extensionPath, source => readSourceBlocks(source, getConfig())));
+    context.subscriptions.push(registerOutlineView(context.workspaceState, { otherSide: otherSideOf, readHeadings: source => readSourceHeadings(source, getConfig()) }));
+    setOtherSideLookup(otherSideOf);
     setMermaidOutputChannel(channel);
     setRevisionPreviewOutputChannel(channel);
     setLocalServerOutputChannel(channel);
@@ -651,6 +668,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     context.subscriptions.push(selectModeCmd);
     // Before the Reading Views register: one restored at startup builds its page with the level.
     initPreviewZoom(context, vscode.workspace.getConfiguration(CONFIG_SECTION).get<number>('previewZoom', DEFAULT_PREVIEW_ZOOM));
+    applyNavButtonsSetting(vscode.workspace.getConfiguration(CONFIG_SECTION).get<boolean>('showNavigationButtons', true));
     initPreviewTextWidth(context, resolvePreviewTextWidth(vscode.workspace.getConfiguration(CONFIG_SECTION).get<string>('previewTextWidth', DEFAULT_PREVIEW_TEXT_WIDTH)));
 
     registerReadingViews(context, { getConfig, handleOpenEvent, outputChannel: channel });
@@ -824,6 +842,26 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     }
     const showFrontMatterCmd = registerFrontMatterCommand('plantuml-markdown-preview.showFrontMatter', true);
     const hideFrontMatterCmd = registerFrontMatterCommand('plantuml-markdown-preview.hideFrontMatter', false);
+    /**
+     * Build a command that sets the showNavigationButtons setting (Show Navigation Buttons and Hide Navigation
+     * Buttons of the Markdown preview context menu, and their key), in the scope that currently decides it (a
+     * workspace value would hide a user value written underneath it).
+     */
+    function registerNavButtonsCommand(id: string, show: boolean): vscode.Disposable {
+        return vscode.commands.registerCommand(id, async () => {
+            const cfg = vscode.workspace.getConfiguration(CONFIG_SECTION);
+            const inspect = cfg.inspect<boolean>('showNavigationButtons');
+            const target = inspect?.workspaceValue !== undefined
+                ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+            try {
+                await cfg.update('showNavigationButtons', show, target);
+            } catch (err) {
+                void vscode.window.showErrorMessage(vscode.l10n.t('[PlantUML Markdown Preview] {0}', (err as Error).message));
+            }
+        });
+    }
+    const showNavButtonsCmd = registerNavButtonsCommand('plantuml-markdown-preview.showNavigationButtons', true);
+    const hideNavButtonsCmd = registerNavButtonsCommand('plantuml-markdown-preview.hideNavigationButtons', false);
     /**
      * Build a command that sets the tableVerticalAlign setting (Align Table Cells to Top and Align Table Cells
      * to Middle of the Markdown preview context menu), in the scope that currently decides it (a workspace value
@@ -1015,8 +1053,19 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
         }
     );
 
-    /** Dispatch a save/copy diagram command to the appropriate webview panel. */
-    function handleDiagramCommand(action: 'save' | 'copy', format: 'png' | 'svg'): void {
+    /**
+     * Dispatch a save/copy diagram command to the appropriate webview.
+     *
+     * @param action - 'save' (file dialog) or 'copy' (clipboard)
+     * @param format - 'png' or 'svg'
+     * @param clicked - `data-vscode-context` of what was right-clicked; undefined from elsewhere
+     */
+    function handleDiagramCommand(action: 'save' | 'copy', format: 'png' | 'svg', clicked: unknown): void {
+        // First: a right-click in the side bar leaves the panel in front active.
+        if ((clicked as { webviewSection?: unknown } | undefined)?.webviewSection === SIDE_BAR_SECTION) {
+            sideBarDiagramAction(action, format);
+            return;
+        }
         const msgType = action === 'copy' ? 'copyDiagram' : 'exportDiagram';
         const revision = getActiveRevisionPreview();
         if (revision) {
@@ -1053,12 +1102,26 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
 
     const openViewerCmd = vscode.commands.registerCommand(
         'plantuml-markdown-preview.openDiagramViewer', () => openPendingDiagramViewer());
+    const openInSideBarCmd = vscode.commands.registerCommand(
+        'plantuml-markdown-preview.openDiagramInSideBar', () => openPendingDiagramViewer());
+    const openInNewTabCmd = vscode.commands.registerCommand(
+        'plantuml-markdown-preview.openDiagramInNewTab', () => openPendingDiagramViewer('tab'));
+    const openInNewWindowCmd = vscode.commands.registerCommand(
+        'plantuml-markdown-preview.openDiagramInNewWindow', () => openPendingDiagramViewer('window'));
+    const openViewerInNewTabCmd = vscode.commands.registerCommand(
+        'plantuml-markdown-preview.openDiagramViewerInNewTab', () => openSideBarDiagramInNewTab());
+    const findCmds = ([
+        ['findNextInPreview', 'findNext'], ['findPreviousInPreview', 'findPrevious'],
+    ] as const).map(([command, action]) => vscode.commands.registerCommand(
+        `plantuml-markdown-preview.${command}`, () => findInPage(action)));
+    // The menu offers the one that changes the state of the page.
+    const findBarCmds = ['showFindBar', 'hideFindBar'].map(command => vscode.commands.registerCommand(`plantuml-markdown-preview.${command}`, (menu?: unknown) => toggleFindBar(menu !== undefined)));
     const savePngCmd = vscode.commands.registerCommand(
-        'plantuml-markdown-preview.saveDiagramAsPng', () => handleDiagramCommand('save', 'png'));
+        'plantuml-markdown-preview.saveDiagramAsPng', (clicked: unknown) => handleDiagramCommand('save', 'png', clicked));
     const saveSvgCmd = vscode.commands.registerCommand(
-        'plantuml-markdown-preview.saveDiagramAsSvg', () => handleDiagramCommand('save', 'svg'));
+        'plantuml-markdown-preview.saveDiagramAsSvg', (clicked: unknown) => handleDiagramCommand('save', 'svg', clicked));
     const copyPngCmd = vscode.commands.registerCommand(
-        'plantuml-markdown-preview.copyDiagramAsPng', () => handleDiagramCommand('copy', 'png'));
+        'plantuml-markdown-preview.copyDiagramAsPng', (clicked: unknown) => handleDiagramCommand('copy', 'png', clicked));
 
     /** Run bulk export for a given format. */
     async function runBulkExport(uri: vscode.Uri | undefined, format: 'svg' | 'png'): Promise<void> {
@@ -1188,6 +1251,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
 
             if (event.affectsConfiguration(`${CONFIG_SECTION}.previewZoom`)) applyPreviewZoomSetting(config.previewZoom);
             if (event.affectsConfiguration(`${CONFIG_SECTION}.previewTextWidth`)) applyPreviewTextWidthSetting(config.previewTextWidth);
+            if (event.affectsConfiguration(`${CONFIG_SECTION}.showNavigationButtons`)) applyNavButtonsSetting(config.showNavigationButtons);
             previewManager.updateConfig(config);
             updatePumlConfig(config);
             updateMermaidConfig(config);
@@ -1301,7 +1365,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
         }
     );
 
-    context.subscriptions.push(exportCmd, exportAndOpenCmd, exportCurrentCmd, exportCurrentAndOpenCmd, exportCurrentLayoutCmd, exportCurrentLayoutAndOpenCmd, ...exportHtmlWidthCmds, exportHtmlFitLeftCmd, exportHtmlFitLeftAndOpenCmd, ...exportHtmlWidthLeftCmds, exportPdfCmd, exportPdfAndOpenCmd, exportPdfLandscapeCmd, exportPdfLandscapeAndOpenCmd, openExportSettingsCmd, showFrontMatterCmd, hideFrontMatterCmd, alignTableCellsTopCmd, alignTableCellsMiddleCmd, useFullTextWidthCmd, useFixedTextWidthCmd, previewCmd, revisionHeadCmd, revisionStagedCmd, pumlPreviewCmd, mermaidPreviewCmd, d2PreviewCmd, changeThemeCmd, openViewerCmd, savePngCmd, saveSvgCmd, copyPngCmd, exportAllSvgCmd, exportAllPngCmd, goToIncludeCmd, openIncludeSourceCmd, includeContextTracker, editorTracker, configWatcher);
+    context.subscriptions.push(exportCmd, exportAndOpenCmd, exportCurrentCmd, exportCurrentAndOpenCmd, exportCurrentLayoutCmd, exportCurrentLayoutAndOpenCmd, ...exportHtmlWidthCmds, exportHtmlFitLeftCmd, exportHtmlFitLeftAndOpenCmd, ...exportHtmlWidthLeftCmds, exportPdfCmd, exportPdfAndOpenCmd, exportPdfLandscapeCmd, exportPdfLandscapeAndOpenCmd, openExportSettingsCmd, showFrontMatterCmd, hideFrontMatterCmd, showNavButtonsCmd, hideNavButtonsCmd, alignTableCellsTopCmd, alignTableCellsMiddleCmd, useFullTextWidthCmd, useFixedTextWidthCmd, previewCmd, revisionHeadCmd, revisionStagedCmd, pumlPreviewCmd, mermaidPreviewCmd, d2PreviewCmd, changeThemeCmd, openViewerCmd, openInSideBarCmd, openInNewTabCmd, openInNewWindowCmd, openViewerInNewTabCmd, ...findCmds, ...findBarCmds, savePngCmd, saveSvgCmd, copyPngCmd, exportAllSvgCmd, exportAllPngCmd, goToIncludeCmd, openIncludeSourceCmd, includeContextTracker, editorTracker, configWatcher);
 
     // Start the local PlantUML server if local-server mode is selected.
     // prepareLocalServer() pre-creates the readyPromise so that any preview
@@ -1382,6 +1446,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
                 },
             })),
             getDiagramViewers: () => getDiagramViewers().map(({ owner, index, svg }) => ({ owner, index, svg })),
+            getSideBarDiagram: () => getSideBarDiagram(),
+            getOutline: () => getOutline(),
             getCanSwitchInPlace: () => canSwitchInPlace(),
             getReplacingBuiltin: () => isReplacingBuiltin(),
             getPreviewZoomStatus: () => getPreviewZoomStatus(),
@@ -1502,7 +1568,7 @@ export function deactivate(): Promise<void> {
     // previewManager.dispose() is called automatically via context.subscriptions
     disposeD2();
     // The window may be going away with the extension host: a key left set does no harm.
-    return Promise.all([releaseBuiltinReplacement(), releaseSwitchInPlace()]).then(() => {}, () => {});
+    return Promise.all([releaseBuiltinReplacement(), releaseSwitchInPlace(), releaseDiagramViewerContext(), releaseOutlineContext(), releasePageFocusContext()]).then(() => {}, () => {});
 }
 
 /**
@@ -1535,6 +1601,7 @@ const builtInPreviewConfig: Config = {
     plantumlLocalServerJvmInitialHeapMb: 16,
     plantumlLocalServerJvmMaxHeapMb: 512,
     mermaidTheme: 'default',
+    mermaidLayout: 'default',
     mermaidScale: '80%',
     htmlMaxWidth: '960px',
     htmlAlignment: 'center',
@@ -1545,6 +1612,7 @@ const builtInPreviewConfig: Config = {
     allowHttpImages: false,
     enableMath: true,
     showFrontMatter: true,
+    showNavigationButtons: true,
     pdfScale: 100,
     pdfPaperSize: 'A4',
     previewZoom: DEFAULT_PREVIEW_ZOOM,

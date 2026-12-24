@@ -73,7 +73,7 @@ src/
   diagram-viewer.ts Pan & zoom viewer for embedded diagrams
   puml-preview.ts   Standalone PlantUML file preview (.puml / .plantuml)
   mermaid-preview.ts Standalone Mermaid file preview (.mmd / .mermaid)
-  d2-renderer.ts    D2 Wasm renderer — compile & render via @terrastruct/d2
+  d2-renderer.ts    D2 Wasm renderer — compile & render via @d2lang/d2
   d2-preview.ts     Standalone D2 file preview (.d2)
   standalone-preview.ts Shared factory logic for standalone diagram previews (.puml, .mmd, .d2)
   export-handler.ts Shared PNG/SVG export handler for viewer webviews

@@ -22,6 +22,7 @@ import { createD2ReadingView } from './d2-preview.js';
 import { escapeHtml, isLiveSourceUri } from './utils.js';
 import { MARKDOWN_EXTENSIONS } from './markdown-files.js';
 import { trackSourcePositions, switchSourceToReadingView, revealLineInSource } from './reading-view-position.js';
+import { trackFindPanel } from './page-find-host.js';
 
 /** Custom editor view type of each file kind (as declared in package.json). */
 export const READING_VIEW_TYPES: Readonly<Record<ReadingViewKind, string>> = {
@@ -232,6 +233,7 @@ export class ReadingViewProvider implements vscode.CustomTextEditorProvider {
      */
     async resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel, token: vscode.CancellationToken): Promise<void> {
         if (token.isCancellationRequested) return;
+        trackFindPanel(panel);
         if (!isLiveSourceUri(document.uri)) {
             if (this.kind === 'markdown') {
                 const config = this.host.getConfig();
@@ -281,7 +283,7 @@ export function registerReadingViews(context: vscode.ExtensionContext, host: Rea
         context.subscriptions.push(vscode.window.registerCustomEditorProvider(
             READING_VIEW_TYPES[kind],
             new ReadingViewProvider(kind, host),
-            { webviewOptions: { enableFindWidget: true, retainContextWhenHidden } },
+            { webviewOptions: { retainContextWhenHidden } },
         ));
     }
     context.subscriptions.push(trackSourcePositions());

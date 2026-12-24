@@ -7,7 +7,7 @@
  * (pan & zoom) and renders via renderToSvgAsync / renderToSvgServer.
  */
 import * as vscode from 'vscode';
-import { generateViewerHtml } from './diagram-viewer.js';
+import { generateViewerHtml, scriptRoots, viewerScriptUri } from './diagram-viewer.js';
 import { renderToSvgAsync, listThemesAsync, prefetchThemes, extractIncludePaths, resolveIncludePath, clearCache } from './plantuml.js';
 import { renderToSvgServer, clearServerCache } from './plantuml-server.js';
 import { getLocalServerUrl, waitForLocalServer, ensureLocalServerStarted, localServerUnavailableMessage } from './local-server.js';
@@ -104,14 +104,15 @@ function createPumlPreview(initialConfig: Config | null, adopted?: AdoptedPanel)
     const base: StandalonePreview = createStandalonePreview({
         viewType: 'plantumlPumlPreview',
         defaultTitle: 'PlantUML',
+        localResourceRoots: scriptRoots,
 
         async buildHtml(content, nonce, bgColor, panel) {
             const config = getEffectiveConfig();
-            if (!config) return generateViewerHtml(errorHtml('Configuration not available'), nonce, bgColor);
+            if (!config) return generateViewerHtml(errorHtml('Configuration not available'), nonce, bgColor, { scriptUri: viewerScriptUri(panel.webview), standalone: true });
             const svg = await renderSvg(content, config);
             // Once this panel is closed, the current file may already belong to a newer panel.
             if (base.getPanel() === panel) recordRender(svg, bgColor);
-            return generateViewerHtml(svg, nonce, bgColor);
+            return generateViewerHtml(svg, nonce, bgColor, { scriptUri: viewerScriptUri(panel.webview), standalone: true });
         },
 
         async updateWebview(panel, content, bgColor, signal) {
@@ -124,7 +125,7 @@ function createPumlPreview(initialConfig: Config | null, adopted?: AdoptedPanel)
         },
 
         showError(panel, message, nonce) {
-            panel.webview.html = generateViewerHtml(errorHtml(message), nonce);
+            panel.webview.html = generateViewerHtml(errorHtml(message), nonce, undefined, { scriptUri: viewerScriptUri(panel.webview), standalone: true });
             return true;
         },
 

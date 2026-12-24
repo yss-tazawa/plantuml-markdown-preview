@@ -7,14 +7,15 @@
  * well, not only their names and versions. Four files are generated and all are committed (so
  * changes show up in the diff):
  *   third-party-licenses/NPM-DEPENDENCIES.csv     … index of the npm packages in the esbuild
- *                                                   bundles and of the three packages esbuild.js copies
- *   third-party-licenses/NPM-LICENSES.txt         … their texts (a heading + each package's license file)
- *   third-party-licenses/EMBEDDED-COMPONENTS.csv  … index of the components inside mermaid.min.js
- *                                                   and dist/d2/, and of the Graphviz build
- *                                                   inside vendor/plantuml.jar
+ *                                                   bundles and of the two packages esbuild.js copies
+ *   third-party-licenses/NPM-LICENSES.txt         … their texts (a heading + each package's license
+ *                                                   and third-party notice files)
+ *   third-party-licenses/EMBEDDED-COMPONENTS.csv  … index of the components inside those packages
+ *                                                   (mermaid.min.js and dist/d2/), and of the
+ *                                                   Graphviz build inside vendor/plantuml.jar
  *   third-party-licenses/EMBEDDED-LICENSES.txt    … their texts
  *
- * The components come from collect.mjs (what the build shipped) and from the hand ledger
+ * The packages come from collect.mjs (what the build shipped), the components from the hand ledger
  * (embedded.json). Without arguments nothing is downloaded: texts are read from node_modules
  * (same name@version only) or from third-party-licenses/texts/. `--fetch` first downloads the
  * texts that are missing there (npm tarballs, Go module zips from proxy.golang.org, upstream
@@ -30,17 +31,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { bundledPackages, byCode, CollectError, goBuildInfo, mermaidPackages, sha256 } from "./collect.mjs";
-import { COPIED, D2_DIR, D2_OWN, FETCHED, LEDGER, MERMAID, OUT_DIR, ROOT, TEXTS_DIR } from "./config.mjs";
-
-/**
- * The license text of packages that ship no license file. Package name → path relative to
- * `third-party-licenses/`. The text is taken from the upstream repository at the package's npm
- * `gitHead` (source and date are in NOTICE.md).
- */
-const TEXT_OVERRIDES = {
-  "@terrastruct/d2": "npm-texts/terrastruct-d2.txt",
-};
+import { bundledPackages, byCode, CollectError, goModules, sha256 } from "./collect.mjs";
+import { COPIED, D2_DIR, D2_OWN, FETCHED, LEDGER, OUT_DIR, ROOT, TEXTS_DIR } from "./config.mjs";
 
 /**
  * Notes put in front of the license text when the shipped license file offers a choice of two
@@ -51,25 +43,27 @@ const TEXT_OVERRIDES = {
 const LICENSE_NOTES = {
   dompurify: [
     "(c) Cure53 and other contributors",
-    "(as stated in the license banner of dist/purify.js; package.json author: Dr.-Ing. Mario Heiderich, Cure53)",
+    "(as stated in the license banner of dist/purify.es.mjs; package.json author: Dr.-Ing. Mario Heiderich, Cure53)",
     "",
-    "DOMPurify is offered under (MPL-2.0 OR Apache-2.0). The license file that follows offers both and",
-    "contains both texts; this extension uses it under the Apache License, Version 2.0.",
+    "DOMPurify is offered under (MPL-2.0 OR Apache-2.0). The texts of both follow; this extension uses it",
+    "under the Apache License, Version 2.0.",
     "Neither the package nor the upstream repository ships a NOTICE file.",
   ],
-};
-
-/**
- * The license name of packages whose package.json has no license field. Package name → SPDX id,
- * read from the license file the package ships.
- */
-const LICENSE_NAMES = {
-  khroma: "MIT",
+  elkjs: [
+    "Copyright (c) 2017 Kiel University and others.",
+    "Copyright (c) 2021 Kiel University and others.",
+    "(as stated in the license banners of lib/elk.bundled.js)",
+    "",
+    "elkjs is offered under (EPL-2.0 OR GPL-3.0-or-later); this extension uses it under the Eclipse Public",
+    "License 2.0. Its source code is available at https://github.com/kieler/elkjs/tree/0.12.0, and that of",
+    "the Eclipse Layout Kernel it is compiled from at https://github.com/eclipse-elk/elk/tree/v0.12.0.",
+  ],
 };
 
 /** The license chosen from an OR expression of an npm package (package name → SPDX id) */
 const CHOSEN = {
   dompurify: "Apache-2.0",
+  elkjs: "EPL-2.0",
 };
 
 const readJson = (p) => JSON.parse(readFileSync(p, "utf8"));
@@ -120,11 +114,12 @@ function packagePublisher(pkg) {
 
 /**
  * The license files directly in a package folder: names starting with LICENSE / LICENCE /
- * COPYING in any case (never a README), joined in name order when there are several.
+ * COPYING / NOTICE / THIRD_PARTY_NOTICES in any case (never a README), joined in name order when
+ * there are several.
  */
 function licenseFiles(dir) {
   return readdirSync(dir)
-    .filter((f) => /^(licen[cs]e|copying)/i.test(f) && statSync(join(dir, f)).isFile())
+    .filter((f) => /^(licen[cs]e|copying|notice|third_party_notices)/i.test(f) && statSync(join(dir, f)).isFile())
     .sort()
     .map((f) => readText(join(dir, f)))
     .join("\n\n");
@@ -235,7 +230,7 @@ async function fetchText(spec, info) {
   return { ...record, text: out };
 }
 
-/** The npm packages: those in the esbuild bundles and the three that esbuild.js copies */
+/** The npm packages: those in the esbuild bundles and the two that esbuild.js copies */
 function npmRows() {
   const packages = bundledPackages();
   for (const { pkg } of COPIED) {
@@ -246,8 +241,7 @@ function npmRows() {
   }
   return packages.map(({ name, version, dir }) => {
     const pkg = readJson(join(ROOT, dir, "package.json"));
-    const override = TEXT_OVERRIDES[name];
-    const license = packageLicense(pkg) || LICENSE_NAMES[name] || "";
+    const license = packageLicense(pkg);
     return {
       id: `${name}@${version}`,
       name,
@@ -255,7 +249,7 @@ function npmRows() {
       chosen: chosenLicense(license, CHOSEN[name]),
       repository: packageRepository(pkg),
       publisher: packagePublisher(pkg),
-      text: override ? readText(join(OUT_DIR, override)) : licenseFiles(join(ROOT, dir)),
+      text: licenseFiles(join(ROOT, dir)),
     };
   }).sort((a, b) => byCode(a.id, b.id));
 }
@@ -268,30 +262,18 @@ function npmRows() {
 const goRepository = (path) => `https://${path.replace(/\/v\d+$/, "")}`;
 
 /**
- * The components inside the shipped files, each with the spec of its text: npm packages baked
- * into mermaid.min.js, the Go modules and Go itself in d2.wasm, and the hand ledger's entries.
+ * The components inside the shipped files, each with the spec of its text: the Go modules in
+ * d2.wasm and the hand ledger's other entries.
  */
-function embeddedRows(ledger, go) {
+function embeddedRows(ledger) {
   const rows = [];
-  for (const p of mermaidPackages()) {
+  for (const d of goModules()) {
     rows.push({
-      id: `${p.name}@${p.version}`, name: p.name, container: MERMAID.bundle, patched: p.patched,
-      text: `npm:${p.name}@${p.version}`, info: {},
+      id: `${d.path}@${d.version}`, name: d.path, license: d.license, chosen: d.chosen,
+      repository: goRepository(d.path), container: "dist/d2/wasm/d2.wasm", source: d.source, note: d.note,
+      text: `go:${d.path}@${d.version}`, info: { files: d.files },
     });
   }
-  for (const d of go.deps) {
-    const entry = ledger.go[d.path] ?? {};
-    rows.push({
-      id: `${d.path}@${d.version}`, name: d.path, license: entry.license ?? "", chosen: entry.chosen,
-      repository: goRepository(d.path), container: "dist/d2/d2.wasm", note: entry.note,
-      text: `go:${d.path}@${d.version}`, info: { files: entry.files },
-    });
-  }
-  const std = ledger.stdlib;
-  rows.push({
-    id: `${std.name}@${go.go}`, name: std.name, license: std.license, repository: std.repository,
-    container: "dist/d2/d2.wasm", text: std.text.replace("{go}", go.go), info: {},
-  });
   for (const c of ledger.components) {
     rows.push({
       id: c.version ? `${c.name}@${c.version}` : c.name, name: c.name, license: c.license, chosen: c.chosen,
@@ -322,11 +304,11 @@ function resolveTexts(rows, installed, fetched) {
       const localBody = local ? licenseFiles(local) : "";
       if (localBody) {
         const pkg = readJson(join(local, "package.json"));
-        row.license ||= packageLicense(pkg) || LICENSE_NAMES[row.name] || "";
+        row.license ||= packageLicense(pkg);
         row.repository ||= packageRepository(pkg);
         row.body = localBody;
       } else if (fetched[row.text] && existsSync(join(OUT_DIR, fetched[row.text].text))) {
-        row.license ||= fetched[row.text].license || LICENSE_NAMES[row.name] || "";
+        row.license ||= fetched[row.text].license;
         row.repository ||= fetched[row.text].repository ?? "";
         row.body = readText(join(OUT_DIR, fetched[row.text].text));
       } else {
@@ -351,16 +333,15 @@ async function fetchMissing(rows, fetched) {
 }
 
 /**
- * The keys of the hand ledger: the files its entries were read from. A different file does not
- * stop the generation; a warning says which entries to review.
+ * The keys of the hand ledger: what its entries were read from. A different mermaid or PlantUML
+ * does not stop the generation; a warning says which entries to review. A different d2 has
+ * already stopped it (goModules in collect.mjs).
  */
 function checkLedgerKeys(ledger) {
   const warn = (key, what, now) => console.error(`[licenses] warning: ${what} differs from the hand ledger; review the entries with key "${key}" in embedded.json (now ${now})`);
-  const { mermaid, d2, plantuml } = ledger.keys;
-  const mermaidHash = sha256(mermaid.file);
-  if (mermaidHash !== mermaid.sha256) warn("mermaid", `the sha256 of ${mermaid.file}`, mermaidHash);
-  const d2Version = readJson(join(ROOT, "node_modules", d2.package, "package.json")).version;
-  if (d2Version !== d2.version) warn("d2", `the version of ${d2.package}`, d2Version);
+  const { mermaid, plantuml } = ledger.keys;
+  const version = readJson(join(ROOT, "node_modules", mermaid.package, "package.json")).version;
+  if (version !== mermaid.version) warn("mermaid", `the version of ${mermaid.package}`, version);
   const plantumlHash = sha256(plantuml.file);
   if (plantumlHash !== plantuml.sha256) warn("plantuml", `the sha256 of ${plantuml.file}`, plantumlHash);
 }
@@ -374,8 +355,9 @@ function checkCopiedFiles() {
   const warn = (what) => console.error(`[licenses] warning: ${what}; review COPIED in config.mjs and the entries with key "d2" in embedded.json`);
   const listed = COPIED.flatMap((c) => c.files);
   for (const file of listed) if (!existsSync(join(ROOT, file))) warn(`${file} is not in the build`);
-  for (const name of readdirSync(join(ROOT, D2_DIR))) {
-    const file = `${D2_DIR}/${name}`;
+  for (const name of readdirSync(join(ROOT, D2_DIR), { recursive: true })) {
+    const file = `${D2_DIR}/${name.replaceAll("\\", "/")}`;
+    if (statSync(join(ROOT, file)).isDirectory()) continue;
     if (!listed.includes(file) && !D2_OWN.includes(file)) warn(`${file} is not listed in COPIED`);
   }
 }
@@ -410,10 +392,10 @@ function writeNpm(rows) {
   const texts = [
     "Third-party npm packages bundled with PlantUML Markdown Preview",
     "",
-    "Generated by scripts/licenses/generate.mjs. One section per npm package in the esbuild bundle",
-    "(dist/extension.js; dist/scroll-sync-webview.js has none today) and per package that esbuild.js",
-    "copies into dist/ (mermaid, katex, @terrastruct/d2): the package, its license and repository,",
-    "followed by the license text shipped with it. The components inside those packages are in",
+    "Generated by scripts/licenses/generate.mjs. One section per npm package in the esbuild bundles",
+    "(dist/extension.js and dist/mermaid.min.js) and per package that esbuild.js copies into dist/",
+    "(katex, @d2lang/d2): the package, its license and repository, followed by the license text and the",
+    "third-party notices shipped with it. The components inside those packages are in",
     "EMBEDDED-LICENSES.txt.",
     "",
   ];
@@ -435,9 +417,9 @@ function writeEmbedded(rows) {
     "",
     "Generated by scripts/licenses/generate.mjs. One section per component that ships inside",
     "dist/mermaid.min.js or dist/d2/, and for the Graphviz build inside vendor/plantuml.jar: the",
-    "component, its license, the file it is in, followed by its license text. The packages inside",
-    "mermaid.min.js are listed at the versions mermaid was built with, which can differ from the ones",
-    "installed in node_modules.",
+    "component, its license, the file it is in, followed by its license text. The npm packages inside",
+    "mermaid.min.js, and the code that mermaid and d2 ported from other projects, are in",
+    "NPM-LICENSES.txt (in the third-party notices of the packages).",
     "",
   ];
   for (const row of rows) {
@@ -445,7 +427,6 @@ function writeEmbedded(rows) {
     const extra = [`Inside: ${row.container}`];
     if (row.chosen !== row.license) extra.push(`Used under: ${row.chosen}`);
     if (row.source) extra.push(`Source: ${row.source}`);
-    if (row.patched) extra.push("Patched by mermaid (not the npm release as it is)");
     texts.push(...section(row, extra));
   }
   writeFileSync(join(OUT_DIR, "EMBEDDED-COMPONENTS.csv"), `${csv.join("\n")}\n`, "utf8");
@@ -456,7 +437,7 @@ async function main() {
   const ledger = readJson(LEDGER);
   const fetched = existsSync(FETCHED) ? readJson(FETCHED) : {};
   const npm = npmRows();
-  const embedded = embeddedRows(ledger, goBuildInfo());
+  const embedded = embeddedRows(ledger);
   const installed = installedPackages();
 
   let missing = resolveTexts(embedded, installed, fetched);

@@ -262,5 +262,218 @@
       "```"
     ],
     "description": "Mermaid git graph block"
+  },
+  "Mermaid Use Case Diagram": {
+    "scope": "markdown,prompt,instructions,chatagent,skill",
+    "prefix": "mermaid-usecase",
+    "body": [
+      "```mermaid",
+      "usecase",
+      "    direction LR",
+      "    actor ${1:Customer}",
+      "    actor ${2:Admin}",
+      "    systemBoundary \"${3:Online Shop}\"",
+      "        Browse(\"Browse Products\")",
+      "        Order(\"Place Order\")",
+      "        Inventory(\"Manage Inventory\")",
+      "    end",
+      "    ${1:Customer} --> Browse",
+      "    ${1:Customer} --> Order",
+      "    ${2:Admin} --> Inventory",
+      "```"
+    ],
+    "description": "Mermaid use case diagram block"
+  },
+  "Mermaid JSON Data": {
+    "scope": "markdown,prompt,instructions,chatagent,skill",
+    "prefix": "mermaid-json",
+    "body": [
+      "```mermaid",
+      "json",
+      "{",
+      "  \"name\": \"${1:Online Shop}\",",
+      "  \"version\": 2,",
+      "  \"features\": [\"search\", \"cart\", \"checkout\"],",
+      "  \"database\": {",
+      "    \"engine\": \"postgres\",",
+      "    \"poolSize\": 20",
+      "  }",
+      "}",
+      "```"
+    ],
+    "description": "Mermaid JSON data block"
+  },
+  "Mermaid YAML Data": {
+    "scope": "markdown,prompt,instructions,chatagent,skill",
+    "prefix": "mermaid-yaml",
+    "body": [
+      "```mermaid",
+      "yaml",
+      "name: ${1:Online Shop}",
+      "version: 2",
+      "features:",
+      "  - search",
+      "  - cart",
+      "  - checkout",
+      "database:",
+      "  engine: postgres",
+      "  poolSize: 20",
+      "```"
+    ],
+    "description": "Mermaid YAML data block"
+  },
+  "Mermaid Agentflow Diagram": {
+    "scope": "markdown,prompt,instructions,chatagent,skill",
+    "prefix": "mermaid-agentflow",
+    "body": [
+      "```mermaid",
+      "agentflow LR",
+      "    request[\"${1:User Request}\"]@{ shape: input }",
+      "    plan[\"${2:Make a Plan}\"]@{ shape: task }",
+      "    search[\"${3:Web Search}\"]@{ shape: tool }",
+      "    check[\"Enough?\"]@{ shape: decision }",
+      "    answer[\"${4:Write Answer}\"]@{ shape: action }",
+      "",
+      "    request --> plan --> search --> check",
+      "    check -->|yes| answer",
+      "    check -->|no| plan",
+      "```"
+    ],
+    "description": "Mermaid Agentflow diagram block"
+  },
+  "Mermaid Cynefin Framework": {
+    "scope": "markdown,prompt,instructions,chatagent,skill",
+    "prefix": "mermaid-cynefin",
+    "body": [
+      "```mermaid",
+      "cynefin",
+      "    title ${1:Incident Response}",
+      "",
+      "    complex",
+      "        \"${2:Investigate root cause}\"",
+      "",
+      "    complicated",
+      "        \"${3:Analyze performance data}\"",
+      "",
+      "    clear",
+      "        \"${4:Restart service}\"",
+      "",
+      "    chaotic",
+      "        \"${5:Page on-call}\"",
+      "",
+      "    confusion",
+      "        \"${6:Unknown failure}\"",
+      "```"
+    ],
+    "description": "Mermaid Cynefin framework block"
+  },
+  "Mermaid Event Modeling Diagram": {
+    "scope": "markdown,prompt,instructions,chatagent,skill",
+    "prefix": "mermaid-eventmodel",
+    "body": [
+      "```mermaid",
+      "eventmodeling",
+      "",
+      "tf 01 ui ${1:CartPage}",
+      "tf 02 cmd ${2:AddItem}",
+      "tf 03 evt ${3:ItemAdded}",
+      "tf 04 rmo ${4:CartItems}",
+      "tf 05 ui ${5:CheckoutPage}",
+      "```"
+    ],
+    "description": "Mermaid event modeling diagram block"
+  },
+  "Mermaid Fishbone Diagram": {
+    "scope": "markdown,prompt,instructions,chatagent,skill",
+    "prefix": "mermaid-fishbone",
+    "body": [
+      "```mermaid",
+      "ishikawa",
+      "    ${1:Late Delivery}",
+      "    ${2:People}",
+      "        Staff shortage",
+      "        Lack of training",
+      "    ${3:Process}",
+      "        Manual packing",
+      "        No tracking",
+      "    ${4:Equipment}",
+      "        Old printer",
+      "    ${5:Environment}",
+      "        Bad weather",
+      "```"
+    ],
+    "description": "Mermaid fishbone diagram block"
+  },
+  "Mermaid Railroad Diagram": {
+    "scope": "markdown,prompt,instructions,chatagent,skill",
+    "prefix": "mermaid-railroad",
+    "body": [
+      "```mermaid",
+      "railroad-ebnf",
+      "title \"${1:Number}\"",
+      "",
+      "number = [ \"-\" ] , digit , { digit } , [ \".\" , digit , { digit } ] ;",
+      "digit = \"0\" | \"1\" | \"2\" | \"3\" ;",
+      "```"
+    ],
+    "description": "Mermaid railroad diagram block"
+  },
+  "Mermaid Tree Diagram": {
+    "scope": "markdown,prompt,instructions,chatagent,skill",
+    "prefix": "mermaid-tree",
+    "body": [
+      "```mermaid",
+      "treeView",
+      "├── ${1:src}/",
+      "│   ├── index.ts",
+      "│   └── utils.ts",
+      "├── ${2:tests}/",
+      "│   └── index.test.ts",
+      "├── package.json",
+      "└── README.md",
+      "```"
+    ],
+    "description": "Mermaid tree diagram block"
+  },
+  "Mermaid Venn Diagram": {
+    "scope": "markdown,prompt,instructions,chatagent,skill",
+    "prefix": "mermaid-venn",
+    "body": [
+      "```mermaid",
+      "venn",
+      "    title \"${1:Team Skills}\"",
+      "    set ${2:Frontend}",
+      "    set ${3:Backend}",
+      "    set ${4:Design}",
+      "    union ${2:Frontend},${3:Backend}[\"APIs\"]",
+      "    union ${2:Frontend},${4:Design}[\"UI\"]",
+      "```"
+    ],
+    "description": "Mermaid Venn diagram block"
+  },
+  "Mermaid Wardley Map": {
+    "scope": "markdown,prompt,instructions,chatagent,skill",
+    "prefix": "mermaid-wardley",
+    "body": [
+      "```mermaid",
+      "wardley",
+      "title ${1:Online Shop}",
+      "",
+      "anchor ${2:Customer} [0.95, 0.60]",
+      "component ${3:Web Shop} [0.78, 0.55]",
+      "component ${4:Payment} [0.58, 0.72]",
+      "component ${5:Inventory} [0.50, 0.40]",
+      "component ${6:Cloud Hosting} [0.20, 0.85]",
+      "",
+      "${2:Customer} -> ${3:Web Shop}",
+      "${3:Web Shop} -> ${4:Payment}",
+      "${3:Web Shop} -> ${5:Inventory}",
+      "${4:Payment} -> ${6:Cloud Hosting}",
+      "${5:Inventory} -> ${6:Cloud Hosting}",
+      "",
+      "evolve ${5:Inventory} 0.60",
+      "```"
+    ],
+    "description": "Mermaid Wardley map block"
   }
 }

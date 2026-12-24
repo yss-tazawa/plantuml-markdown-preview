@@ -380,6 +380,8 @@ export interface Config {
     plantumlLocalServerJvmMaxHeapMb: number;
     /** Mermaid diagram theme (e.g. 'default', 'dark', 'forest'). */
     mermaidTheme: string;
+    /** Mermaid layout engine for diagrams that set none: 'default' (that of each diagram type) or 'elk'. */
+    mermaidLayout: string;
     /** Mermaid diagram scale ('auto' or '50%'–'100%'). */
     mermaidScale: string;
     /** Maximum width of the HTML export body (e.g. '960px', '1200px'). */
@@ -404,6 +406,8 @@ export interface Config {
     enableMath: boolean;
     /** When true, show the YAML front matter in the preview, the Reading View and the revision preview (never in HTML/PDF export). */
     showFrontMatter: boolean;
+    /** When true, show the navigation buttons in the Markdown preview, Reading View and revision preview. Display only. */
+    showNavigationButtons: boolean;
     /** Scale (%) of the PDF export, a whole number from 10 to 200, resolved by resolvePdfScale. Scales text and diagrams uniformly. */
     pdfScale: number;
     /** Paper size of the PDF export ('A4', 'Letter', 'Legal', 'A3' or 'A5'), resolved by resolvePdfPaperSize. */
@@ -424,7 +428,7 @@ export interface Config {
     plantumlIncludePath: string;
     /** D2 diagram theme name (maps to a themeID internally). */
     d2Theme: string;
-    /** D2 layout engine for diagrams that set none: 'dagre' or 'elk'. */
+    /** D2 layout engine for diagrams that set none: 'dagre', 'elk' or 'tala'. */
     d2Layout: string;
     /** D2 diagram scale ('auto', '70%'–'120%'). 'auto' = shrink to fit. */
     d2Scale: string;
@@ -433,10 +437,16 @@ export interface Config {
 }
 
 /** Mermaid built-in theme keys, ordered for display. */
-export const MERMAID_THEME_KEYS = ['default', 'dark', 'forest', 'neutral', 'base'] as const;
+export const MERMAID_THEME_KEYS = ['default', 'dark', 'forest', 'neutral', 'base', 'classic', 'classic-dark'] as const;
 
 /** Pre-built Set for O(1) validation of Mermaid theme values. */
 export const MERMAID_THEME_SET: ReadonlySet<string> = new Set(MERMAID_THEME_KEYS);
+
+/** Mermaid layout engine keys. 'default' passes no engine, so each diagram type keeps its own. */
+export const MERMAID_LAYOUT_KEYS = ['default', 'elk'] as const;
+
+/** Pre-built Set for O(1) validation of Mermaid layout engine values. */
+export const MERMAID_LAYOUT_SET: ReadonlySet<string> = new Set(MERMAID_LAYOUT_KEYS);
 
 /** D2 theme keys ordered for display, with name → themeID mapping. */
 export const D2_THEME_KEYS = [
@@ -460,7 +470,7 @@ export const D2_THEME_MAP: ReadonlyMap<string, number> = new Map([
 ]);
 
 /** D2 layout engine keys. */
-export const D2_LAYOUT_KEYS = ['dagre', 'elk'] as const;
+export const D2_LAYOUT_KEYS = ['dagre', 'elk', 'tala'] as const;
 
 /** VS Code settings section name. */
 export const CONFIG_SECTION = 'plantumlMarkdownPreview';

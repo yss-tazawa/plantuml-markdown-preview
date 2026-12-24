@@ -121,6 +121,7 @@ function updatePairs(): void {
         pairs.set(right, pair);
         comparePair(pair);
     }
+    for (const view of views) if (!pairs.has(view)) tellNotInDiff(view);
     saveDiffs();
 }
 
@@ -265,7 +266,9 @@ function comparePair(pair: DiffPair): void {
     const diff = diffLines(left, right);
     pair.knots = diff.knots;
     void pair.left.panel.webview.postMessage({ type: 'setDiff', side: 'left', changes: diff.left });
-    void pair.right.panel.webview.postMessage({ type: 'setDiff', side: 'right', changes: diff.right, revealLine: pair.revealed ? null : firstChange(diff) });
+    // Where the removed lines were, for the strip that shows the changes of both sides (diff-overview.ts).
+    const removed = diff.left.changed.map(({ line }) => [mapLine(diff.knots, line, 'left'), mapLine(diff.knots, line + 1, 'left')]);
+    void pair.right.panel.webview.postMessage({ type: 'setDiff', side: 'right', changes: diff.right, removed, revealLine: pair.revealed ? null : firstChange(diff) });
 }
 
 /** Line of the right side the first change of a diff is at, or null when nothing changed. */
@@ -291,6 +294,12 @@ export function diffViewRendered(panel: vscode.WebviewPanel): void {
     const view = viewOf(panel);
     const pair = view && pairs.get(view);
     if (pair) comparePair(pair);
+    else if (view && !pairTimer) tellNotInDiff(view);
+}
+
+/** Let the page of a view that is not a side of a diff show its scrollbar, which it keeps out of sight until then. */
+function tellNotInDiff(view: DiffView): void {
+    void view.panel.webview.postMessage({ type: 'notInDiff' });
 }
 
 /**
@@ -330,6 +339,20 @@ export function handleDiffMessage(panel: vscode.WebviewPanel, message: { type?: 
         void other.panel.webview.postMessage({ type: 'diffScrollTo', line: mapLine(pair.knots, message.line, from) });
     }
     return true;
+}
+
+/**
+ * The webview of the other side of a diff.
+ *
+ * @param webview - Webview of one side.
+ * @returns Undefined for a webview that is not a side of a diff.
+ */
+export function otherSideOf(webview: vscode.Webview): vscode.Webview | undefined {
+    for (const { left, right } of pairs.values()) {
+        if (left.panel.webview === webview) return right.panel.webview;
+        if (right.panel.webview === webview) return left.panel.webview;
+    }
+    return undefined;
 }
 
 /** The diff of Reading Views in front, found by its group: VS Code may report neither side as active. */

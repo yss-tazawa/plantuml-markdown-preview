@@ -1,6 +1,6 @@
 /**
  * @module d2-renderer
- * @description D2 diagram renderer using @terrastruct/d2 Wasm.
+ * @description D2 diagram renderer using @d2lang/d2 Wasm.
  *
  * Manages the D2 instance lifecycle and provides SVG rendering functions.
  * D2 runs in a Worker thread via Wasm, so the Extension Host main thread
@@ -30,14 +30,14 @@ let d2Instance: D2Instance | null = null;
 let initPromise: Promise<void> | null = null;
 
 /**
- * Tail of the queue of D2 renders. The D2 instance answers one request at a
- * time: it keeps a single pending callback, so a second request sent before the
- * first is answered takes over that callback and the first never settles.
+ * Tail of the queue of D2 renders. One render runs at a time: a render that
+ * stops answering is ended with its worker (see {@link withD2Timeout}), which
+ * must not take other renders with it.
  */
 let d2Queue: Promise<unknown> = Promise.resolve();
 
 /**
- * D2 instance interface matching @terrastruct/d2 API. `diagram.config.layoutEngine` is the layout
+ * D2 instance interface matching @d2lang/d2 API. `diagram.config.layoutEngine` is the layout
  * engine the diagram sets in `vars.d2-config` (null when it sets none).
  */
 interface D2Instance {
@@ -88,7 +88,7 @@ async function getD2Ctor(): Promise<new () => D2Instance> {
     const path = await import('node:path');
     const { pathToFileURL } = await import('node:url');
     // __dirname in the bundled CJS output points to dist/
-    const d2IndexPath = path.join(__dirname, 'd2', 'index.js');
+    const d2IndexPath = path.join(__dirname, 'd2', 'node-esm', 'index.js');
     // Windows requires file:// URLs for dynamic import of absolute paths.
     const d2IndexUrl = pathToFileURL(d2IndexPath).href;
     const d2Module = await import(/* webpackIgnore: true */ d2IndexUrl);
@@ -123,9 +123,9 @@ export async function initD2(): Promise<void> {
 /**
  * Force-terminate the D2 worker thread and discard the instance.
  *
- * D2 v0.1.33 does not expose a public cleanup method; the only reliable way
- * to free the Worker thread (and the Go heap inside its Wasm) is to reach
- * into the internal `worker` field and call `terminate()`. `D2Ctor` is
+ * D2's own `dispose()` waits until the worker has started, which a broken
+ * worker never does, so the worker is ended through the internal `worker`
+ * field with `terminate()`. `D2Ctor` is
  * intentionally preserved so the next `initD2()` skips the dynamic import.
  * `initPromise` is also cleared in case a recycle interrupts a concurrent
  * init — the next initD2() should start fresh, not await a dead promise.
@@ -312,8 +312,8 @@ async function renderOnce(instance: D2Instance, source: string, themeID: number,
     }
     const renderResult = await instance.render(result.diagram, getRenderOptions(result));
     if (typeof renderResult === 'string') return renderResult;
-    // Renders run one at a time, so a reply of the wrong kind can only be a late
-    // reply to an earlier request; treat it as fatal so the instance is recycled.
+    // D2 answers a render with the SVG as a string. For anything else, treat the instance
+    // as broken so that it is recycled.
     throw new Error('D2 render: transport race (non-string result)');
 }
 

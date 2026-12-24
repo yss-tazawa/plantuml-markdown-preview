@@ -2,7 +2,7 @@
   "name": "plantuml-markdown-preview",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.9.16",
+  "version": "0.10.0",
   "license": "MIT",
   "publisher": "yss-tazawa",
   "icon": "images/icon.png",
@@ -152,6 +152,39 @@
       }
     ],
     "markdown.markdownItPlugins": true,
+    "viewsContainers": {
+      "secondarySidebar": [
+        {
+          "id": "plantumlOutline",
+          "title": "%view.outline.name%",
+          "icon": "images/outline.svg"
+        },
+        {
+          "id": "plantumlDiagramViewer",
+          "title": "%view.diagramViewer.name%",
+          "icon": "images/diagram-viewer.svg"
+        }
+      ]
+    },
+    "views": {
+      "plantumlOutline": [
+        {
+          "id": "plantumlOutlineView",
+          "name": "%view.outline.name%",
+          "icon": "images/outline.svg",
+          "when": "plantumlMarkdownPreview.outlineInSideBar"
+        }
+      ],
+      "plantumlDiagramViewer": [
+        {
+          "type": "webview",
+          "id": "plantumlDiagramViewerView",
+          "name": "%view.diagramViewer.name%",
+          "icon": "images/diagram-viewer.svg",
+          "when": "plantumlMarkdownPreview.diagramViewerInSideBar"
+        }
+      ]
+    },
     "commands": [
       {
         "command": "plantuml-markdown-preview.openPreview",
@@ -442,6 +475,37 @@
         "category": "%command.category%"
       },
       {
+        "command": "plantuml-markdown-preview.openDiagramInNewTab",
+        "title": "%command.openDiagramInNewTab.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.openDiagramInNewWindow",
+        "title": "%command.openDiagramInNewWindow.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.openDiagramInSideBar",
+        "title": "%command.openDiagramInSideBar.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.openDiagramViewerInNewTab",
+        "title": "%command.openDiagramViewerInNewTab.title%",
+        "category": "%command.category%",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "plantuml-markdown-preview.findNextInPreview",
+        "title": "%command.findNextInPreview.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.findPreviousInPreview",
+        "title": "%command.findPreviousInPreview.title%",
+        "category": "%command.category%"
+      },
+      {
         "command": "plantuml-markdown-preview.saveDiagramAsPng",
         "title": "%command.saveDiagramAsPng.title%",
         "category": "%command.category%"
@@ -484,6 +548,356 @@
       {
         "command": "plantuml-markdown-preview.hideFrontMatter",
         "title": "%command.hideFrontMatter.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.showOutline",
+        "title": "%command.showOutline.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.plantuml.empty",
+        "title": "%command.insertDiagram.empty.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.plantuml.sequence",
+        "title": "%command.insertDiagram.plantuml.sequence.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.plantuml.usecase",
+        "title": "%command.insertDiagram.plantuml.usecase.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.plantuml.class",
+        "title": "%command.insertDiagram.plantuml.class.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.plantuml.object",
+        "title": "%command.insertDiagram.plantuml.object.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.plantuml.activity",
+        "title": "%command.insertDiagram.plantuml.activity.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.plantuml.component",
+        "title": "%command.insertDiagram.plantuml.component.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.plantuml.deployment",
+        "title": "%command.insertDiagram.plantuml.deployment.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.plantuml.state",
+        "title": "%command.insertDiagram.plantuml.state.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.plantuml.timing",
+        "title": "%command.insertDiagram.plantuml.timing.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.plantuml.json",
+        "title": "%command.insertDiagram.plantuml.json.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.plantuml.yaml",
+        "title": "%command.insertDiagram.plantuml.yaml.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.plantuml.network",
+        "title": "%command.insertDiagram.plantuml.network.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.plantuml.wireframe",
+        "title": "%command.insertDiagram.plantuml.wireframe.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.plantuml.archimate",
+        "title": "%command.insertDiagram.plantuml.archimate.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.plantuml.gantt",
+        "title": "%command.insertDiagram.plantuml.gantt.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.plantuml.mindmap",
+        "title": "%command.insertDiagram.plantuml.mindmap.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.plantuml.wbs",
+        "title": "%command.insertDiagram.plantuml.wbs.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.plantuml.er",
+        "title": "%command.insertDiagram.plantuml.er.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.empty",
+        "title": "%command.insertDiagram.empty.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.sequence",
+        "title": "%command.insertDiagram.mermaid.sequence.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.usecase",
+        "title": "%command.insertDiagram.mermaid.usecase.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.class",
+        "title": "%command.insertDiagram.mermaid.class.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.flowchart",
+        "title": "%command.insertDiagram.mermaid.flowchart.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.state",
+        "title": "%command.insertDiagram.mermaid.state.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.json",
+        "title": "%command.insertDiagram.mermaid.json.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.yaml",
+        "title": "%command.insertDiagram.mermaid.yaml.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.gantt",
+        "title": "%command.insertDiagram.mermaid.gantt.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.mindmap",
+        "title": "%command.insertDiagram.mermaid.mindmap.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.er",
+        "title": "%command.insertDiagram.mermaid.er.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.journey",
+        "title": "%command.insertDiagram.mermaid.journey.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.pie",
+        "title": "%command.insertDiagram.mermaid.pie.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.quadrant",
+        "title": "%command.insertDiagram.mermaid.quadrant.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.requirement",
+        "title": "%command.insertDiagram.mermaid.requirement.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.gitgraph",
+        "title": "%command.insertDiagram.mermaid.gitgraph.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.c4",
+        "title": "%command.insertDiagram.mermaid.c4.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.timeline",
+        "title": "%command.insertDiagram.mermaid.timeline.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.sankey",
+        "title": "%command.insertDiagram.mermaid.sankey.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.xychart",
+        "title": "%command.insertDiagram.mermaid.xychart.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.block",
+        "title": "%command.insertDiagram.mermaid.block.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.packet",
+        "title": "%command.insertDiagram.mermaid.packet.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.kanban",
+        "title": "%command.insertDiagram.mermaid.kanban.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.architecture",
+        "title": "%command.insertDiagram.mermaid.architecture.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.radar",
+        "title": "%command.insertDiagram.mermaid.radar.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.treemap",
+        "title": "%command.insertDiagram.mermaid.treemap.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.agentflow",
+        "title": "%command.insertDiagram.mermaid.agentflow.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.cynefin",
+        "title": "%command.insertDiagram.mermaid.cynefin.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.eventmodeling",
+        "title": "%command.insertDiagram.mermaid.eventmodeling.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.ishikawa",
+        "title": "%command.insertDiagram.mermaid.ishikawa.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.railroad",
+        "title": "%command.insertDiagram.mermaid.railroad.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.treeview",
+        "title": "%command.insertDiagram.mermaid.treeview.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.venn",
+        "title": "%command.insertDiagram.mermaid.venn.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.mermaid.wardley",
+        "title": "%command.insertDiagram.mermaid.wardley.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.d2.empty",
+        "title": "%command.insertDiagram.empty.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.d2.sequence",
+        "title": "%command.insertDiagram.d2.sequence.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.d2.class",
+        "title": "%command.insertDiagram.d2.class.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.d2.flow",
+        "title": "%command.insertDiagram.d2.flow.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.d2.component",
+        "title": "%command.insertDiagram.d2.component.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.d2.er",
+        "title": "%command.insertDiagram.d2.er.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.d2.basic",
+        "title": "%command.insertDiagram.d2.basic.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.d2.grid",
+        "title": "%command.insertDiagram.d2.grid.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.d2.icon",
+        "title": "%command.insertDiagram.d2.icon.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.d2.markdown",
+        "title": "%command.insertDiagram.d2.markdown.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.d2.tooltip",
+        "title": "%command.insertDiagram.d2.tooltip.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.insertDiagram.d2.style",
+        "title": "%command.insertDiagram.d2.style.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.showFindBar",
+        "title": "%command.showFindBar.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.hideFindBar",
+        "title": "%command.hideFindBar.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.showNavigationButtons",
+        "title": "%command.showNavigationButtons.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "plantuml-markdown-preview.hideNavigationButtons",
+        "title": "%command.hideNavigationButtons.title%",
         "category": "%command.category%"
       },
       {
@@ -585,6 +999,22 @@
       {
         "id": "plantuml-markdown-preview.exportPdfAndOpenSubmenu",
         "label": "%submenu.exportPdfAndOpen.label%"
+      },
+      {
+        "id": "plantuml-markdown-preview.diagramViewerSubmenu",
+        "label": "%submenu.diagramViewer.label%"
+      },
+      {
+        "id": "plantuml-markdown-preview.insertPlantUMLSubmenu",
+        "label": "%submenu.insertPlantUML.label%"
+      },
+      {
+        "id": "plantuml-markdown-preview.insertMermaidSubmenu",
+        "label": "%submenu.insertMermaid.label%"
+      },
+      {
+        "id": "plantuml-markdown-preview.insertD2Submenu",
+        "label": "%submenu.insertD2.label%"
       }
     ],
     "menus": {
@@ -599,6 +1029,30 @@
         },
         {
           "command": "plantuml-markdown-preview.showPreviewToSide",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.openDiagramInNewTab",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.openDiagramInNewWindow",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.openDiagramInSideBar",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.openDiagramViewerInNewTab",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.findNextInPreview",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.findPreviousInPreview",
           "when": "false"
         },
         {
@@ -624,6 +1078,286 @@
         {
           "command": "plantuml-markdown-preview.hideFrontMatter",
           "when": "config.plantumlMarkdownPreview.showFrontMatter != false"
+        },
+        {
+          "command": "plantuml-markdown-preview.showOutline",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.empty",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.sequence",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.usecase",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.class",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.object",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.activity",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.component",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.deployment",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.state",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.timing",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.json",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.yaml",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.network",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.wireframe",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.archimate",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.gantt",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.mindmap",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.wbs",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.er",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.empty",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.sequence",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.usecase",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.class",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.flowchart",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.state",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.json",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.yaml",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.gantt",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.mindmap",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.er",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.journey",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.pie",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.quadrant",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.requirement",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.gitgraph",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.c4",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.timeline",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.sankey",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.xychart",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.block",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.packet",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.kanban",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.architecture",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.radar",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.treemap",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.agentflow",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.cynefin",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.eventmodeling",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.ishikawa",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.railroad",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.treeview",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.venn",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.wardley",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.empty",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.sequence",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.class",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.flow",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.component",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.er",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.basic",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.grid",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.icon",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.markdown",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.tooltip",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.style",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.showFindBar",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.hideFindBar",
+          "when": "false"
+        },
+        {
+          "command": "plantuml-markdown-preview.showNavigationButtons",
+          "when": "config.plantumlMarkdownPreview.showNavigationButtons == false"
+        },
+        {
+          "command": "plantuml-markdown-preview.hideNavigationButtons",
+          "when": "config.plantumlMarkdownPreview.showNavigationButtons != false"
         },
         {
           "command": "plantuml-markdown-preview.alignTableCellsTop",
@@ -769,6 +1503,13 @@
           "group": "navigation@3"
         }
       ],
+      "view/title": [
+        {
+          "command": "plantuml-markdown-preview.openDiagramViewerInNewTab",
+          "when": "view == plantumlDiagramViewerView && plantumlMarkdownPreview.diagramViewerHasDiagram",
+          "group": "navigation"
+        }
+      ],
       "webview/context": [
         {
           "command": "plantuml-markdown-preview.reopenAsSource",
@@ -796,6 +1537,11 @@
           "group": "b_view@3"
         },
         {
+          "command": "plantuml-markdown-preview.showOutline",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && plantumlMarkdownPreview.supportsSecondarySideBar",
+          "group": "b_outline@1"
+        },
+        {
           "command": "plantuml-markdown-preview.useFullTextWidth",
           "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && config.plantumlMarkdownPreview.previewTextWidth != full",
           "group": "b_view@1"
@@ -804,6 +1550,26 @@
           "command": "plantuml-markdown-preview.useFixedTextWidth",
           "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && config.plantumlMarkdownPreview.previewTextWidth == full",
           "group": "b_view@1"
+        },
+        {
+          "command": "plantuml-markdown-preview.showNavigationButtons",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && config.plantumlMarkdownPreview.showNavigationButtons == false",
+          "group": "b_view@4"
+        },
+        {
+          "command": "plantuml-markdown-preview.hideNavigationButtons",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && config.plantumlMarkdownPreview.showNavigationButtons != false",
+          "group": "b_view@4"
+        },
+        {
+          "command": "plantuml-markdown-preview.showFindBar",
+          "when": "webviewId =~ /^plantuml(Markdown(Preview(Editor)?|RevisionPreview)|(Puml|Mermaid|D2)Preview(Editor)?|DiagramViewer(View)?)$/ && findBar == closed",
+          "group": "b_view@5"
+        },
+        {
+          "command": "plantuml-markdown-preview.hideFindBar",
+          "when": "webviewId =~ /^plantuml(Markdown(Preview(Editor)?|RevisionPreview)|(Puml|Mermaid|D2)Preview(Editor)?|DiagramViewer(View)?)$/ && findBar == open",
+          "group": "b_view@5"
         },
         {
           "submenu": "plantuml-markdown-preview.exportHtmlWidthSubmenu",
@@ -827,7 +1593,12 @@
         },
         {
           "command": "plantuml-markdown-preview.openDiagramViewer",
-          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && webviewSection == 'diagram'",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && webviewSection == 'diagram' && !plantumlMarkdownPreview.supportsSecondarySideBar",
+          "group": "a_viewer@1"
+        },
+        {
+          "submenu": "plantuml-markdown-preview.diagramViewerSubmenu",
+          "when": "webviewId =~ /^plantumlMarkdown(Preview(Editor)?|RevisionPreview)$/ && webviewSection == 'diagram' && plantumlMarkdownPreview.supportsSecondarySideBar",
           "group": "a_viewer@1"
         },
         {
@@ -862,62 +1633,77 @@
         },
         {
           "command": "plantuml-markdown-preview.copyDiagramAsPng",
-          "when": "webviewId == 'plantumlDiagramViewer'",
+          "when": "webviewId == 'plantumlDiagramViewer' && webviewSection != 'findBar'",
           "group": "b_diagram@1"
         },
         {
           "command": "plantuml-markdown-preview.saveDiagramAsPng",
-          "when": "webviewId == 'plantumlDiagramViewer'",
+          "when": "webviewId == 'plantumlDiagramViewer' && webviewSection != 'findBar'",
           "group": "b_diagram@2"
         },
         {
           "command": "plantuml-markdown-preview.saveDiagramAsSvg",
-          "when": "webviewId == 'plantumlDiagramViewer'",
+          "when": "webviewId == 'plantumlDiagramViewer' && webviewSection != 'findBar'",
           "group": "b_diagram@3"
         },
         {
           "command": "plantuml-markdown-preview.copyDiagramAsPng",
-          "when": "webviewId =~ /^plantumlPumlPreview(Editor)?$/",
+          "when": "webviewId == 'plantumlDiagramViewerView' && webviewSection == 'sideBarViewer' && plantumlMarkdownPreview.diagramViewerHasDiagram",
           "group": "b_diagram@1"
         },
         {
           "command": "plantuml-markdown-preview.saveDiagramAsPng",
-          "when": "webviewId =~ /^plantumlPumlPreview(Editor)?$/",
+          "when": "webviewId == 'plantumlDiagramViewerView' && webviewSection == 'sideBarViewer' && plantumlMarkdownPreview.diagramViewerHasDiagram",
           "group": "b_diagram@2"
         },
         {
           "command": "plantuml-markdown-preview.saveDiagramAsSvg",
-          "when": "webviewId =~ /^plantumlPumlPreview(Editor)?$/",
+          "when": "webviewId == 'plantumlDiagramViewerView' && webviewSection == 'sideBarViewer' && plantumlMarkdownPreview.diagramViewerHasDiagram",
           "group": "b_diagram@3"
         },
         {
           "command": "plantuml-markdown-preview.copyDiagramAsPng",
-          "when": "webviewId =~ /^plantumlMermaidPreview(Editor)?$/",
+          "when": "webviewId =~ /^plantumlPumlPreview(Editor)?$/ && webviewSection != 'findBar'",
           "group": "b_diagram@1"
         },
         {
           "command": "plantuml-markdown-preview.saveDiagramAsPng",
-          "when": "webviewId =~ /^plantumlMermaidPreview(Editor)?$/",
+          "when": "webviewId =~ /^plantumlPumlPreview(Editor)?$/ && webviewSection != 'findBar'",
           "group": "b_diagram@2"
         },
         {
           "command": "plantuml-markdown-preview.saveDiagramAsSvg",
-          "when": "webviewId =~ /^plantumlMermaidPreview(Editor)?$/",
+          "when": "webviewId =~ /^plantumlPumlPreview(Editor)?$/ && webviewSection != 'findBar'",
           "group": "b_diagram@3"
         },
         {
           "command": "plantuml-markdown-preview.copyDiagramAsPng",
-          "when": "webviewId =~ /^plantumlD2Preview(Editor)?$/",
+          "when": "webviewId =~ /^plantumlMermaidPreview(Editor)?$/ && webviewSection != 'findBar'",
           "group": "b_diagram@1"
         },
         {
           "command": "plantuml-markdown-preview.saveDiagramAsPng",
-          "when": "webviewId =~ /^plantumlD2Preview(Editor)?$/",
+          "when": "webviewId =~ /^plantumlMermaidPreview(Editor)?$/ && webviewSection != 'findBar'",
           "group": "b_diagram@2"
         },
         {
           "command": "plantuml-markdown-preview.saveDiagramAsSvg",
-          "when": "webviewId =~ /^plantumlD2Preview(Editor)?$/",
+          "when": "webviewId =~ /^plantumlMermaidPreview(Editor)?$/ && webviewSection != 'findBar'",
+          "group": "b_diagram@3"
+        },
+        {
+          "command": "plantuml-markdown-preview.copyDiagramAsPng",
+          "when": "webviewId =~ /^plantumlD2Preview(Editor)?$/ && webviewSection != 'findBar'",
+          "group": "b_diagram@1"
+        },
+        {
+          "command": "plantuml-markdown-preview.saveDiagramAsPng",
+          "when": "webviewId =~ /^plantumlD2Preview(Editor)?$/ && webviewSection != 'findBar'",
+          "group": "b_diagram@2"
+        },
+        {
+          "command": "plantuml-markdown-preview.saveDiagramAsSvg",
+          "when": "webviewId =~ /^plantumlD2Preview(Editor)?$/ && webviewSection != 'findBar'",
           "group": "b_diagram@3"
         }
       ],
@@ -948,6 +1734,26 @@
         {
           "command": "plantuml-markdown-preview.openStagedRevisionPreview",
           "group": "a_preview@4"
+        },
+        {
+          "command": "plantuml-markdown-preview.showOutline",
+          "when": "editorTextFocus && plantumlMarkdownPreview.supportsSecondarySideBar",
+          "group": "b_outline@1"
+        },
+        {
+          "submenu": "plantuml-markdown-preview.insertPlantUMLSubmenu",
+          "when": "editorTextFocus && !editorReadonly",
+          "group": "bb_insert@1"
+        },
+        {
+          "submenu": "plantuml-markdown-preview.insertMermaidSubmenu",
+          "when": "editorTextFocus && !editorReadonly",
+          "group": "bb_insert@2"
+        },
+        {
+          "submenu": "plantuml-markdown-preview.insertD2Submenu",
+          "when": "editorTextFocus && !editorReadonly",
+          "group": "bb_insert@3"
         },
         {
           "submenu": "plantuml-markdown-preview.exportHtmlWidthSubmenu",
@@ -1126,6 +1932,20 @@
           "group": "3_settings@1"
         }
       ],
+      "plantuml-markdown-preview.diagramViewerSubmenu": [
+        {
+          "command": "plantuml-markdown-preview.openDiagramInNewWindow",
+          "group": "1_viewer@1"
+        },
+        {
+          "command": "plantuml-markdown-preview.openDiagramInNewTab",
+          "group": "1_viewer@2"
+        },
+        {
+          "command": "plantuml-markdown-preview.openDiagramInSideBar",
+          "group": "1_viewer@3"
+        }
+      ],
       "modalEditor/editorTitle": [
         {
           "command": "plantuml-markdown-preview.showPreviewToSide",
@@ -1149,6 +1969,272 @@
           "command": "plantuml-markdown-preview.showPreview",
           "when": "resourceLangId =~ /^(markdown|prompt|instructions|chatagent|skill)$/ && plantumlMarkdownPreview.replacingBuiltin",
           "group": "1_open"
+        }
+      ],
+      "plantuml-markdown-preview.insertPlantUMLSubmenu": [
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.empty",
+          "group": "0_empty"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.sequence",
+          "group": "1_templates@1"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.usecase",
+          "group": "1_templates@2"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.class",
+          "group": "1_templates@3"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.object",
+          "group": "1_templates@4"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.activity",
+          "group": "1_templates@5"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.component",
+          "group": "1_templates@6"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.deployment",
+          "group": "1_templates@7"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.state",
+          "group": "1_templates@8"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.timing",
+          "group": "1_templates@9"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.json",
+          "group": "1_templates@10"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.yaml",
+          "group": "1_templates@11"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.network",
+          "group": "1_templates@12"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.wireframe",
+          "group": "1_templates@13"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.archimate",
+          "group": "1_templates@14"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.gantt",
+          "group": "1_templates@15"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.mindmap",
+          "group": "1_templates@16"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.wbs",
+          "group": "1_templates@17"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.plantuml.er",
+          "group": "1_templates@18"
+        }
+      ],
+      "plantuml-markdown-preview.insertMermaidSubmenu": [
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.empty",
+          "group": "0_empty"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.sequence",
+          "group": "1_templates@1"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.usecase",
+          "group": "1_templates@2"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.class",
+          "group": "1_templates@3"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.flowchart",
+          "group": "1_templates@4"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.state",
+          "group": "1_templates@5"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.json",
+          "group": "1_templates@6"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.yaml",
+          "group": "1_templates@7"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.gantt",
+          "group": "1_templates@8"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.mindmap",
+          "group": "1_templates@9"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.er",
+          "group": "1_templates@10"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.journey",
+          "group": "1_templates@11"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.pie",
+          "group": "1_templates@12"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.quadrant",
+          "group": "1_templates@13"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.requirement",
+          "group": "1_templates@14"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.gitgraph",
+          "group": "1_templates@15"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.c4",
+          "group": "1_templates@16"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.timeline",
+          "group": "1_templates@17"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.sankey",
+          "group": "1_templates@18"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.xychart",
+          "group": "1_templates@19"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.block",
+          "group": "1_templates@20"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.packet",
+          "group": "1_templates@21"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.kanban",
+          "group": "1_templates@22"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.architecture",
+          "group": "1_templates@23"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.radar",
+          "group": "1_templates@24"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.treemap",
+          "group": "1_templates@25"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.agentflow",
+          "group": "1_templates@26"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.cynefin",
+          "group": "1_templates@27"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.eventmodeling",
+          "group": "1_templates@28"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.ishikawa",
+          "group": "1_templates@29"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.railroad",
+          "group": "1_templates@30"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.treeview",
+          "group": "1_templates@31"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.venn",
+          "group": "1_templates@32"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.mermaid.wardley",
+          "group": "1_templates@33"
+        }
+      ],
+      "plantuml-markdown-preview.insertD2Submenu": [
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.empty",
+          "group": "0_empty"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.sequence",
+          "group": "1_templates@1"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.class",
+          "group": "1_templates@2"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.flow",
+          "group": "1_templates@3"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.component",
+          "group": "1_templates@4"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.er",
+          "group": "1_templates@5"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.basic",
+          "group": "1_templates@6"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.grid",
+          "group": "1_templates@7"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.icon",
+          "group": "1_templates@8"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.markdown",
+          "group": "1_templates@9"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.tooltip",
+          "group": "1_templates@10"
+        },
+        {
+          "command": "plantuml-markdown-preview.insertDiagram.d2.style",
+          "group": "1_templates@11"
         }
       ]
     },
@@ -1230,6 +2316,42 @@
         "key": "ctrl+shift+v",
         "mac": "cmd+shift+v",
         "when": "!terminalFocus && plantumlMarkdownPreview.canSwitchInPlace && activeWebviewPanelId =~ /^plantuml(Markdown|Puml|Mermaid|D2)PreviewEditor$/"
+      },
+      {
+        "command": "plantuml-markdown-preview.showNavigationButtons",
+        "key": "ctrl+alt+u",
+        "mac": "cmd+alt+u",
+        "when": "plantumlMarkdownPreview.documentFocus && config.plantumlMarkdownPreview.showNavigationButtons == false"
+      },
+      {
+        "command": "plantuml-markdown-preview.hideNavigationButtons",
+        "key": "ctrl+alt+u",
+        "mac": "cmd+alt+u",
+        "when": "plantumlMarkdownPreview.documentFocus && config.plantumlMarkdownPreview.showNavigationButtons != false"
+      },
+      {
+        "command": "plantuml-markdown-preview.showFindBar",
+        "key": "ctrl+f",
+        "mac": "cmd+f",
+        "when": "plantumlMarkdownPreview.pageFocus && !plantumlMarkdownPreview.findBarOpen"
+      },
+      {
+        "command": "plantuml-markdown-preview.hideFindBar",
+        "key": "ctrl+f",
+        "mac": "cmd+f",
+        "when": "plantumlMarkdownPreview.pageFocus && plantumlMarkdownPreview.findBarOpen"
+      },
+      {
+        "command": "plantuml-markdown-preview.findNextInPreview",
+        "key": "f3",
+        "mac": "cmd+g",
+        "when": "plantumlMarkdownPreview.pageFocus"
+      },
+      {
+        "command": "plantuml-markdown-preview.findPreviousInPreview",
+        "key": "shift+f3",
+        "mac": "shift+cmd+g",
+        "when": "plantumlMarkdownPreview.pageFocus"
       }
     ],
     "configuration": {
@@ -1390,19 +2512,37 @@
             "dark",
             "forest",
             "neutral",
-            "base"
+            "base",
+            "classic",
+            "classic-dark"
           ],
           "enumDescriptions": [
             "%configuration.mermaidTheme.default%",
             "%configuration.mermaidTheme.dark%",
             "%configuration.mermaidTheme.forest%",
             "%configuration.mermaidTheme.neutral%",
-            "%configuration.mermaidTheme.base%"
+            "%configuration.mermaidTheme.base%",
+            "%configuration.mermaidTheme.classic%",
+            "%configuration.mermaidTheme.classic-dark%"
           ],
           "description": "%configuration.mermaidTheme.description%"
         },
-        "plantumlMarkdownPreview.mermaidScale": {
+        "plantumlMarkdownPreview.mermaidLayout": {
           "order": 12,
+          "type": "string",
+          "default": "default",
+          "enum": [
+            "default",
+            "elk"
+          ],
+          "enumDescriptions": [
+            "%configuration.mermaidLayout.default%",
+            "%configuration.mermaidLayout.elk%"
+          ],
+          "description": "%configuration.mermaidLayout.description%"
+        },
+        "plantumlMarkdownPreview.mermaidScale": {
+          "order": 13,
           "type": "string",
           "default": "80%",
           "enum": [
@@ -1436,21 +2576,23 @@
           "description": "%configuration.mermaidScale.description%"
         },
         "plantumlMarkdownPreview.d2Layout": {
-          "order": 13,
+          "order": 14,
           "type": "string",
           "default": "dagre",
           "enum": [
             "dagre",
-            "elk"
+            "elk",
+            "tala"
           ],
           "enumDescriptions": [
             "%configuration.d2Layout.dagre%",
-            "%configuration.d2Layout.elk%"
+            "%configuration.d2Layout.elk%",
+            "%configuration.d2Layout.tala%"
           ],
           "description": "%configuration.d2Layout.description%"
         },
         "plantumlMarkdownPreview.d2Theme": {
-          "order": 14,
+          "order": 15,
           "type": "string",
           "default": "Neutral Default",
           "enum": [
@@ -1477,7 +2619,7 @@
           "description": "%configuration.d2Theme.description%"
         },
         "plantumlMarkdownPreview.d2Scale": {
-          "order": 15,
+          "order": 16,
           "type": "string",
           "default": "70%",
           "enum": [
@@ -1511,7 +2653,7 @@
           "description": "%configuration.d2Scale.description%"
         },
         "plantumlMarkdownPreview.htmlMaxWidth": {
-          "order": 16,
+          "order": 17,
           "type": "string",
           "default": "960px",
           "enum": [
@@ -1535,7 +2677,7 @@
           "description": "%configuration.htmlMaxWidth.description%"
         },
         "plantumlMarkdownPreview.htmlAlignment": {
-          "order": 17,
+          "order": 18,
           "type": "string",
           "default": "center",
           "enum": [
@@ -1549,7 +2691,7 @@
           "description": "%configuration.htmlAlignment.description%"
         },
         "plantumlMarkdownPreview.htmlTableWrap": {
-          "order": 18,
+          "order": 19,
           "type": "string",
           "default": "words",
           "enum": [
@@ -1565,7 +2707,7 @@
           "description": "%configuration.htmlTableWrap.description%"
         },
         "plantumlMarkdownPreview.htmlImages": {
-          "order": 19,
+          "order": 20,
           "type": "string",
           "default": "embed",
           "enum": [
@@ -1581,7 +2723,7 @@
           "description": "%configuration.htmlImages.description%"
         },
         "plantumlMarkdownPreview.tableVerticalAlign": {
-          "order": 20,
+          "order": 21,
           "type": "string",
           "default": "middle",
           "enum": [
@@ -1597,19 +2739,25 @@
           "description": "%configuration.tableVerticalAlign.description%"
         },
         "plantumlMarkdownPreview.enableMath": {
-          "order": 21,
+          "order": 22,
           "type": "boolean",
           "default": true,
           "description": "%configuration.enableMath.description%"
         },
         "plantumlMarkdownPreview.showFrontMatter": {
-          "order": 22,
+          "order": 23,
           "type": "boolean",
           "default": true,
           "description": "%configuration.showFrontMatter.description%"
         },
+        "plantumlMarkdownPreview.showNavigationButtons": {
+          "order": 24,
+          "type": "boolean",
+          "default": true,
+          "description": "%configuration.showNavigationButtons.description%"
+        },
         "plantumlMarkdownPreview.pdfScale": {
-          "order": 23,
+          "order": 25,
           "type": "integer",
           "default": 100,
           "minimum": 10,
@@ -1617,7 +2765,7 @@
           "description": "%configuration.pdfScale.description%"
         },
         "plantumlMarkdownPreview.pdfPaperSize": {
-          "order": 24,
+          "order": 26,
           "type": "string",
           "default": "A4",
           "enum": [
@@ -1637,7 +2785,7 @@
           "description": "%configuration.pdfPaperSize.description%"
         },
         "plantumlMarkdownPreview.debounceNoDiagramChangeMs": {
-          "order": 25,
+          "order": 27,
           "type": [
             "number",
             "null"
@@ -1646,7 +2794,7 @@
           "description": "%configuration.debounceNoDiagramChangeMs.description%"
         },
         "plantumlMarkdownPreview.debounceDiagramChangeMs": {
-          "order": 26,
+          "order": 28,
           "type": [
             "number",
             "null"
@@ -1655,7 +2803,7 @@
           "description": "%configuration.debounceDiagramChangeMs.description%"
         },
         "plantumlMarkdownPreview.plantumlLocalServerStartMode": {
-          "order": 27,
+          "order": 29,
           "type": "string",
           "default": "lazy",
           "enum": [
@@ -1671,20 +2819,20 @@
           "description": "%configuration.plantumlLocalServerStartMode.description%"
         },
         "plantumlMarkdownPreview.plantumlLocalServerAutoStart": {
-          "order": 28,
+          "order": 30,
           "type": "boolean",
           "default": true,
           "markdownDeprecationMessage": "Deprecated: use the `#plantumlMarkdownPreview.plantumlLocalServerStartMode#` setting instead. This setting is still read for backward compatibility (off = start mode \"off\"), but Start Mode takes precedence whenever it is set explicitly.",
           "description": "%configuration.plantumlLocalServerAutoStart.description%"
         },
         "plantumlMarkdownPreview.plantumlLocalServerHost": {
-          "order": 29,
+          "order": 31,
           "type": "string",
           "default": "127.0.0.1",
           "description": "%configuration.plantumlLocalServerHost.description%"
         },
         "plantumlMarkdownPreview.plantumlLocalServerPort": {
-          "order": 30,
+          "order": 32,
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -1692,7 +2840,7 @@
           "description": "%configuration.plantumlLocalServerPort.description%"
         },
         "plantumlMarkdownPreview.plantumlLocalServerJvmHeapPreset": {
-          "order": 31,
+          "order": 33,
           "type": "string",
           "default": "medium",
           "enum": [
@@ -1712,7 +2860,7 @@
           "description": "%configuration.plantumlLocalServerJvmHeapPreset.description%"
         },
         "plantumlMarkdownPreview.plantumlLocalServerJvmInitialHeapMb": {
-          "order": 32,
+          "order": 34,
           "type": "integer",
           "default": 16,
           "minimum": 8,
@@ -1720,7 +2868,7 @@
           "description": "%configuration.plantumlLocalServerJvmInitialHeapMb.description%"
         },
         "plantumlMarkdownPreview.plantumlLocalServerJvmMaxHeapMb": {
-          "order": 33,
+          "order": 35,
           "type": "integer",
           "default": 512,
           "minimum": 64,
@@ -1728,31 +2876,31 @@
           "description": "%configuration.plantumlLocalServerJvmMaxHeapMb.description%"
         },
         "plantumlMarkdownPreview.plantumlServerUrl": {
-          "order": 34,
+          "order": 36,
           "type": "string",
           "default": "https://www.plantuml.com/plantuml",
           "description": "%configuration.plantumlServerUrl.description%"
         },
         "plantumlMarkdownPreview.enableDiagramViewer": {
-          "order": 35,
+          "order": 37,
           "type": "boolean",
           "default": true,
           "description": "%configuration.enableDiagramViewer.description%"
         },
         "plantumlMarkdownPreview.retainPreviewContext": {
-          "order": 36,
+          "order": 38,
           "type": "boolean",
           "default": true,
           "description": "%configuration.retainPreviewContext.description%"
         },
         "plantumlMarkdownPreview.useAsDefaultPreview": {
-          "order": 37,
+          "order": 39,
           "type": "boolean",
           "default": true,
           "description": "%configuration.useAsDefaultPreview.description%"
         },
         "plantumlMarkdownPreview.previewZoom": {
-          "order": 38,
+          "order": 40,
           "type": "integer",
           "default": 100,
           "enum": [
@@ -1791,7 +2939,7 @@
           "description": "%configuration.previewZoom.description%"
         },
         "plantumlMarkdownPreview.previewTextWidth": {
-          "order": 39,
+          "order": 41,
           "type": "string",
           "default": "fixed",
           "enum": [
@@ -1805,13 +2953,13 @@
           "description": "%configuration.previewTextWidth.description%"
         },
         "plantumlMarkdownPreview.previewFontFamily": {
-          "order": 40,
+          "order": 42,
           "type": "string",
           "default": "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
           "description": "%configuration.previewFontFamily.description%"
         },
         "plantumlMarkdownPreview.previewFontSize": {
-          "order": 41,
+          "order": 43,
           "type": "number",
           "default": 16,
           "minimum": 4,
@@ -1819,7 +2967,7 @@
           "description": "%configuration.previewFontSize.description%"
         },
         "plantumlMarkdownPreview.previewCodeFontFamily": {
-          "order": 42,
+          "order": 44,
           "type": "string",
           "default": "ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace",
           "description": "%configuration.previewCodeFontFamily.description%"
@@ -1828,31 +2976,34 @@
     }
   },
   "dependencies": {
-    "@terrastruct/d2": "^0.1.33",
+    "@d2lang/d2": "^0.5.0",
+    "@mermaid-js/mermaid-max": "13.0.0",
     "@vscode/markdown-it-katex": "^1.1.2",
-    "highlight.js": "^11.11.1",
-    "katex": "^0.16.35",
-    "markdown-it": "^14.1.1",
-    "markdown-it-footnote": "^4.0.0",
-    "markdown-it-task-lists": "^2.1.1",
-    "mermaid": "^11.12.3"
+    "highlight.js": "^11.13.0",
+    "katex": "^0.19.1",
+    "markdown-it": "^14.4.0",
+    "markdown-it-footnote": "^4.1.0",
+    "markdown-it-task-lists": "^2.1.1"
   },
   "devDependencies": {
     "@types/jsdom": "^30.0.0",
-    "@types/markdown-it": "^14.1.2",
+    "@types/markdown-it": "~14.1.2",
     "@types/markdown-it-footnote": "^3.0.4",
     "@types/mocha": "^10.0.10",
-    "@types/node": "^20.17.0",
+    "@types/node": "^22.0.0",
     "@types/vscode": "^1.83.0",
-    "@vscode/test-cli": "^0.0.15",
-    "@vscode/test-electron": "^3.1.0",
-    "esbuild": "^0.27.3",
-    "jsdom": "^30.0.1",
-    "mocha": "^11.8.0",
-    "typescript": "^5.9.3",
-    "vitest": "^4.1.10",
+    "@vscode/test-cli": "^0.0.16",
+    "@vscode/test-electron": "^4.0.0",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0",
+    "mocha": "^12.0.3",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
     "vscode-oniguruma": "^2.0.1",
-    "vscode-textmate": "^9.3.2"
+    "vscode-textmate": "^9.4.1"
+  },
+  "overrides": {
+    "katex": "$katex"
   },
   "repository": {
     "type": "git",
@@ -1867,7 +3018,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "pretest:integration": "npm run build && tsc -p private/integration/tsconfig.integration.json",
-    "test:integration": "vscode-test",
+    "test:integration": "vscode-test && vscode-test --config private/startup-settings.vscode-test.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/webview/tsconfig.webview.json",
     "typecheck:tests": "tsc --noEmit -p private/tests/tsconfig.tests.json",
     "package": "npm run typecheck && npm run build && npx @vscode/vsce package --baseContentUrl https://github.com/yss-tazawa/plantuml-markdown-preview/blob/main --baseImagesUrl https://raw.githubusercontent.com/yss-tazawa/plantuml-markdown-preview/main",

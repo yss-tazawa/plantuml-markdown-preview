@@ -6,9 +6,12 @@
  * Mermaid rendering happens inside the webview via mermaid.js.
  */
 import * as vscode from 'vscode';
-import { MERMAID_THEME_KEYS, MERMAID_THEME_SET, type Config } from './config.js';
+import { MERMAID_LAYOUT_SET, MERMAID_THEME_KEYS, MERMAID_THEME_SET, type Config } from './config.js';
 import { escapeHtml, CSS_COLOR_RE, buildThemeItems } from './utils.js';
-import { getPanZoomScript } from './webview/pan-zoom-script.js';
+import { VIEWER_PAGE_SCRIPT, VIEWER_PAGE_STYLE, viewerScriptUri } from './diagram-viewer.js';
+import { findBarLabelsJson } from './find-bar-labels.js';
+import { pageToneAttribute } from './webview/page-tone.js';
+import { getPanZoomScript, DIAGRAM_TOOLBAR_STYLE } from './webview/pan-zoom-script.js';
 import { LOADING_OVERLAY_ID, loadingOverlayHtml } from './loading-overlay.js';
 import { shownScriptLoader } from './shown-script-loader.js';
 import { mermaidLoadErrorLiteral } from './mermaid-load-error.js';
@@ -22,12 +25,14 @@ import type { AdoptedPanel, ReadingView } from './reading-view.js';
 /** Extension URI for resolving mermaid.min.js path. */
 let cachedExtensionUri: vscode.Uri | null = null;
 
-/** A Mermaid theme handed to the standalone Mermaid preview's webview. */
+/** A Mermaid theme and layout engine handed to the standalone Mermaid preview's webview. */
 export interface MermaidThemePost {
-    /** The previewed file when the theme was sent. */
+    /** The previewed file when they were sent. */
     filePath: string | null;
     /** Mermaid theme name sent with `updateMermaidTheme`. */
     theme: string;
+    /** Mermaid layout engine sent with it ('default' or 'elk'). */
+    layout: string;
 }
 
 /** A diagram source handed to the standalone Mermaid preview's webview. */
@@ -76,21 +81,26 @@ export function setMermaidOutputChannel(channel: vscode.OutputChannel): void {
  * Generate the full HTML for the Mermaid viewer webview panel.
  *
  * @param mermaidScriptUri - Webview URI pointing to the bundled mermaid.min.js.
+ * @param findScriptUri - Webview URI of the page script that adds the find bar.
  * @param nonce - CSP nonce for inline scripts.
  * @param bgColor - Background color derived from the current preview theme.
  * @param mermaidTheme - Mermaid theme name (e.g. 'default', 'dark', 'forest').
+ * @param mermaidLayout - Mermaid layout engine for a diagram that sets none ('default' or 'elk').
  * @param initialSource - Mermaid diagram source to render on first load.
  * @returns Complete HTML string for the webview.
  */
 function generateMermaidViewerHtml(
     mermaidScriptUri: string,
+    findScriptUri: string | undefined,
     nonce: string,
     bgColor: string,
     mermaidTheme: string,
+    mermaidLayout: string,
     initialSource: string
 ): string {
     const containerBg = bgColor && CSS_COLOR_RE.test(bgColor.trim()) ? bgColor.trim() : '#fff';
     const safeMermaidTheme = MERMAID_THEME_SET.has(mermaidTheme) ? mermaidTheme : 'default';
+    const safeMermaidLayout = MERMAID_LAYOUT_SET.has(mermaidLayout) ? mermaidLayout : 'default';
     // The template writes this after a newline inside the <textarea>: the HTML parser
     // drops one leading newline there, so the source's own leading newline survives.
     const escapedSource = escapeHtml(initialSource);
@@ -103,7 +113,7 @@ function generateMermaidViewerHtml(
         zoomOut: escapeHtml(vscode.l10n.t('Zoom Out')),
     };
     return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en"${pageToneAttribute(containerBg)}>
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src data:;">
@@ -111,35 +121,7 @@ function generateMermaidViewerHtml(
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { width: 100%; height: 100%; overflow: hidden; background: ${containerBg}; }
-#toolbar {
-    position: fixed; top: 0; left: 0; right: 0; height: 36px;
-    display: flex; align-items: center; gap: 4px; padding: 0 8px;
-    background: var(--vscode-titleBar-activeBackground, #3c3c3c);
-    color: var(--vscode-titleBar-activeForeground, #ccc);
-    border-bottom: 1px solid var(--vscode-editorWidget-border, #454545);
-    z-index: 100; user-select: none;
-}
-#toolbar button {
-    background: var(--vscode-button-secondaryBackground, #3a3d41);
-    color: var(--vscode-button-secondaryForeground, #ccc);
-    border: 1px solid var(--vscode-contrastBorder, rgba(255,255,255,0.1)); border-radius: 4px;
-    height: 24px; padding: 0 8px;
-    font-size: 12px; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-}
-#toolbar button:hover {
-    background: var(--vscode-button-secondaryHoverBackground, #505050);
-}
-#zoom-label {
-    color: var(--vscode-titleBar-activeForeground, #ccc);
-    font-size: 12px; min-width: 44px; text-align: center;
-    font-family: var(--vscode-editor-font-family, monospace);
-}
-#viewport {
-    position: absolute; top: 36px; left: 0; right: 0; bottom: 0;
-    overflow: hidden; cursor: grab;
-}
-#viewport.dragging { cursor: grabbing; }
+${DIAGRAM_TOOLBAR_STYLE}#viewport.dragging { cursor: grabbing; }
 #svg-container {
     transform-origin: 0 0;
     display: inline-block;
@@ -150,17 +132,17 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: ${containe
     color: #d32f2f; padding: 1em; white-space: pre-wrap; font-size: 0.9em;
     font-family: var(--vscode-editor-font-family, monospace);
 }
-</style>
+${VIEWER_PAGE_STYLE}</style>
 </head>
 <body data-vscode-context='{"preventDefaultContextMenuItems":true}'>
-<div id="toolbar">
+<div id="viewer-top"><div id="toolbar">
     <button id="btn-fit" title="${labels.fitTitle}">${labels.fit}</button>
     <button id="btn-100" title="${labels.actualSizeTitle}">${labels.actualSize}</button>
     <button id="btn-zoom-out" title="${labels.zoomOut}">&minus;</button>
     <span id="zoom-label">100%</span>
     <button id="btn-zoom-in" title="${labels.zoomIn}">+</button>
-</div>
-<div id="viewport">
+</div></div>
+<div id="viewport" tabindex="-1">
     <div id="svg-container"></div>
 </div>
 <textarea id="initial-source" style="display:none;">\n${escapedSource}</textarea>
@@ -169,6 +151,8 @@ ${loadingOverlayHtml(vscode.l10n.t('Rendering...'))}
 (function() {
     // The API can be acquired only once per page.
     var vscodeApi = acquireVsCodeApi();
+    // Before the library loads the find bar's script needs only this.
+    window.postToExtension = function(message) { vscodeApi.postMessage(message); };
     // The library loads once the page is shown (with its loading overlay; see shown-script-loader).
     // Messages that come before the first render are kept and handled after it.
     var pendingMessages = [];
@@ -221,11 +205,14 @@ ${loadingOverlayHtml(vscode.l10n.t('Rendering...'))}
     }
     function startViewer() {
 ${getPanZoomScript()}
-    // Mermaid rendering
+${VIEWER_PAGE_SCRIPT}    // Mermaid rendering
     var renderCounter = 0;
     var isFirstRender = true;
     var currentTheme = '${safeMermaidTheme}';
-    mermaid.initialize({ startOnLoad: false, theme: '${safeMermaidTheme}' });
+    var currentLayout = '${safeMermaidLayout}';
+    // 'default' passes no layout engine: each diagram type keeps its own.
+    function layoutOption() { return currentLayout === 'default' ? undefined : currentLayout; }
+    mermaid.initialize({ startOnLoad: false, htmlLabels: true, theme: '${safeMermaidTheme}', layout: layoutOption() });
     // Source of the latest render; null until the page renders anything.
     var lastSource = null;
 
@@ -235,18 +222,14 @@ ${getPanZoomScript()}
         return a !== null && b !== null && a.replace(/\\r\\n?/g, '\\n') === b.replace(/\\r\\n?/g, '\\n');
     }
 
-    function removeMermaidTempElements() {
-        // mermaid.render() appends temp divs (id="d" + renderId) to document.body
-        // and does NOT remove them when an error is thrown.
-        document.querySelectorAll('body > [id^="dmermaid-svg-"]').forEach(function(el) { el.remove(); });
-    }
-
     async function renderMermaid(source) {
         lastSource = source;
         var id = 'mermaid-svg-' + (renderCounter++);
         try {
             var result = await mermaid.render(id, source);
             container.innerHTML = result.svg;
+            // The SVG string has only the places of the HTML labels.
+            if (result.bindFunctions) result.bindFunctions(container);
             // Strip Mermaid's size constraints so pan & zoom works on natural viewBox size
             var svg = container.querySelector('svg');
             if (svg) {
@@ -273,7 +256,7 @@ ${getPanZoomScript()}
             container.innerHTML = '';
             container.appendChild(errorDiv);
         }
-        removeMermaidTempElements();
+        document.dispatchEvent(new CustomEvent('diagramchange', { detail: { same: true } }));
     }
 
     // Message handler
@@ -289,10 +272,12 @@ ${getPanZoomScript()}
                 document.body.style.background = bg;
             }
         } else if (e.data.type === 'updateMermaidTheme') {
-            // Each page load is sent the current theme, usually the one already shown.
-            if (e.data.theme === currentTheme) return;
+            // Each page load is sent the current theme and layout engine, usually those already shown.
+            var layout = e.data.layout || currentLayout;
+            if (e.data.theme === currentTheme && layout === currentLayout) return;
             currentTheme = e.data.theme;
-            mermaid.initialize({ startOnLoad: false, theme: currentTheme });
+            currentLayout = layout;
+            mermaid.initialize({ startOnLoad: false, htmlLabels: true, theme: currentTheme, layout: layoutOption() });
             if (lastSource) renderMermaid(lastSource);
         } else if (e.data.type === 'exportDiagram') {
             handleDiagramAction('save', e.data.format);
@@ -330,7 +315,8 @@ ${getPanZoomScript()}
     }
 })();
 </script>
-</body>
+${findScriptUri ? `<script nonce="${nonce}" src="${escapeHtml(findScriptUri)}" data-labels="${escapeHtml(findBarLabelsJson())}"></script>
+` : ''}</body>
 </html>`;
 }
 
@@ -370,18 +356,21 @@ function createMermaidPreview(initialConfig: Config | null, adopted?: AdoptedPan
     let lastMermaidConfig: Config | null = initialConfig;
     /** Mermaid theme the webview currently renders with; null while it has no HTML. */
     let webviewMermaidTheme: string | null = null;
+    /** Mermaid layout engine the webview currently renders with. */
+    let webviewMermaidLayout = 'default';
     let lastThemePost: MermaidThemePost | null = null;
     let lastSourcePost: MermaidSourcePost | null = null;
 
     /**
-     * Post a theme to the webview, remembering it for the test hooks.
+     * Post a theme and a layout engine to the webview, remembering them for the test hooks.
      *
-     * @param panel - Panel whose webview receives the theme.
+     * @param panel - Panel whose webview receives them.
      * @param theme - Mermaid theme name.
+     * @param layout - Mermaid layout engine ('default' or 'elk').
      */
-    function postTheme(panel: vscode.WebviewPanel, theme: string): void {
-        lastThemePost = { filePath: base.getCurrentFilePath(), theme };
-        void panel.webview.postMessage({ type: 'updateMermaidTheme', theme });
+    function postTheme(panel: vscode.WebviewPanel, theme: string, layout: string): void {
+        lastThemePost = { filePath: base.getCurrentFilePath(), theme, layout };
+        void panel.webview.postMessage({ type: 'updateMermaidTheme', theme, layout });
     }
 
     /** Return the effective Mermaid theme, falling back to 'default' for unknown names. */
@@ -390,17 +379,25 @@ function createMermaidPreview(initialConfig: Config | null, adopted?: AdoptedPan
         return MERMAID_THEME_SET.has(theme) ? theme : 'default';
     }
 
+    /** Return the configured Mermaid layout engine, falling back to 'default' for unknown names. */
+    function getMermaidLayout(): string {
+        const layout = lastMermaidConfig?.mermaidLayout ?? 'default';
+        return MERMAID_LAYOUT_SET.has(layout) ? layout : 'default';
+    }
+
     /**
-     * Send the effective Mermaid theme to the webview if it renders with another one.
-     * The webview re-renders its current source with the new theme.
+     * Send the effective Mermaid theme and layout engine to the webview if it renders with others.
+     * The webview re-renders its current source with them.
      *
-     * @param panel - Panel whose webview receives the theme.
+     * @param panel - Panel whose webview receives them.
      */
     function syncWebviewTheme(panel: vscode.WebviewPanel): void {
         const theme = getMermaidTheme();
-        if (webviewMermaidTheme === null || theme === webviewMermaidTheme) return;
+        const layout = getMermaidLayout();
+        if (webviewMermaidTheme === null || (theme === webviewMermaidTheme && layout === webviewMermaidLayout)) return;
         webviewMermaidTheme = theme;
-        postTheme(panel, theme);
+        webviewMermaidLayout = layout;
+        postTheme(panel, theme, layout);
     }
 
     const base: StandalonePreview = createStandalonePreview({
@@ -410,15 +407,16 @@ function createMermaidPreview(initialConfig: Config | null, adopted?: AdoptedPan
             ? [vscode.Uri.joinPath(cachedExtensionUri, 'dist')]
             : [],
 
-        // Side-effect: records the theme of the new webview in webviewMermaidTheme.
+        // Side-effect: records the theme and layout engine of the new webview in webviewMermaidTheme and webviewMermaidLayout.
         buildHtml(content, nonce, bgColor, panel) {
             const scriptUri = getMermaidScriptUri(panel);
             webviewMermaidTheme = getMermaidTheme();
-            return generateMermaidViewerHtml(scriptUri, nonce, bgColor, webviewMermaidTheme, content);
+            webviewMermaidLayout = getMermaidLayout();
+            return generateMermaidViewerHtml(scriptUri, viewerScriptUri(panel.webview), nonce, bgColor, webviewMermaidTheme, webviewMermaidLayout, content);
         },
 
         async updateWebview(panel, content, _bgColor, _signal) {
-            // An open with another config while the panel exists may have changed the theme.
+            // An open with another config while the panel exists may have changed the theme or the layout engine.
             syncWebviewTheme(panel);
             lastSourcePost = { filePath: base.getCurrentFilePath(), source: content };
             void panel.webview.postMessage({ type: 'updateSource', source: content });
@@ -441,9 +439,10 @@ function createMermaidPreview(initialConfig: Config | null, adopted?: AdoptedPan
         },
 
         onWebviewReady(panel, bgColor) {
-            // The page shows the theme and background of its HTML; send the current ones.
+            // The page shows the theme, layout engine and background of its HTML; send the current ones.
             webviewMermaidTheme = getMermaidTheme();
-            postTheme(panel, webviewMermaidTheme);
+            webviewMermaidLayout = getMermaidLayout();
+            postTheme(panel, webviewMermaidTheme, webviewMermaidLayout);
             void panel.webview.postMessage({ type: 'updateBgColor', bgColor });
         },
 
@@ -479,7 +478,7 @@ function createMermaidPreview(initialConfig: Config | null, adopted?: AdoptedPan
             lastMermaidConfig = config;
             return base.openAdopted(config);
         },
-        // An open panel takes a changed mermaidTheme unless a theme was picked in the panel.
+        // An open panel takes a changed mermaidLayout, and a changed mermaidTheme unless a theme was picked in the panel.
         updateConfig(config) {
             lastMermaidConfig = config;
             base.updateConfig(config);
@@ -522,7 +521,7 @@ export async function openMermaidPreview(filePath: string, config: Config): Prom
 
 /**
  * Update config reference. Called when settings change.
- * An open panel takes a changed mermaidTheme unless a theme was picked in the panel.
+ * An open panel takes a changed mermaidLayout, and a changed mermaidTheme unless a theme was picked in the panel.
  *
  * @param config - New extension configuration snapshot.
  */
@@ -549,9 +548,9 @@ export function getMermaidPreviewPanel(): vscode.WebviewPanel | null {
 }
 
 /**
- * Get the theme most recently posted to the preview webview (for test hooks).
+ * Get the theme and layout engine most recently posted to the preview webview (for test hooks).
  *
- * @returns The previewed file and the theme, or null when none was posted.
+ * @returns The previewed file, the theme and the layout engine, or null when none was posted.
  */
 export function getLastMermaidThemePost(): MermaidThemePost | null {
     return preview.getLastThemePost();

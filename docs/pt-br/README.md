@@ -47,7 +47,7 @@ Veja [Modos de Renderização](#modos-de-renderização) para os detalhes e [In�
 - **Exportação para um único arquivo HTML** — seu documento, seus diagramas e suas imagens locais em um só arquivo HTML, com a largura e o alinhamento de layout que você escolher.
 - **Exportação para PDF com um clique** — a impressão é feita pelo Chrome, Edge ou Chromium, com os diagramas ajustados para caber na página.
 - **Sincronização de rolagem bidirecional** — quando você rola o editor ou a pré-visualização, o outro acompanha.
-- **Navegação fácil** — você vai para o topo ou o final, ou abre uma barra lateral de sumário, direto da pré-visualização.
+- **Navegação fácil** — você vai para o topo ou o final, ou abre o sumário, direto da pré-visualização.
 - **Visualizador de Diagramas** — com um clique com o botão direito em qualquer diagrama, você o amplia e move no seu próprio painel, sincronizado com as suas edições.
 - **Modo de leitura (Reading View)** — você lê um arquivo Markdown, PlantUML, Mermaid ou D2 renderizado na própria aba e volta ao código-fonte no mesmo lugar.
 - **Pré-visualização de diagrama independente** — você abre arquivos `.puml`, `.plantuml`, `.mmd`, `.mermaid` e `.d2` diretamente, com pan & zoom e atualizações ao vivo.
@@ -89,7 +89,7 @@ Blocos de código ```` ```plantuml ````, ```` ```mermaid ```` e ```` ```d2 ```` 
 - **Mensagens de erro claras** — erros de sintaxe aparecem inline, com números de linha e o código ao redor.
 - **PlantUML** — renderizado com Java na sua máquina (modo Fast / Secure) ou por um servidor PlantUML (modo Easy); veja [Modos de Renderização](#modos-de-renderização).
 - **Mermaid** — renderizado com o [mermaid.js](https://mermaid.js.org/), sem Java nem outras ferramentas para instalar.
-- **D2** — renderizado com o [@terrastruct/d2](https://d2lang.com/) (Wasm) incluído, sem outras ferramentas para instalar.
+- **D2** — renderizado com o [@d2lang/d2](https://d2lang.com/) (Wasm) incluído, sem outras ferramentas para instalar.
 
 ### Realce do código-fonte de diagramas
 
@@ -208,21 +208,29 @@ Exporte todos os diagramas de um arquivo Markdown como arquivos PNG ou SVG indiv
 ### Navegação
 
 - **Ir para o topo / Ir para o final** — botões no canto superior direito da pré-visualização levam você até lá com um clique.
-- **Barra lateral de sumário** — clique no botão TOC para listar todos os títulos e depois clique em um deles para ir até ele.
+- **Sumário** — clique no botão TOC para listar todos os títulos e depois clique em um deles para ir até ele.
+- **Estrutura do documento na barra lateral** — clique com o botão direito no texto → **Mostrar estrutura do documento** para ver os títulos na barra lateral secundária (VS Code 1.106 ou posterior). O título que você está lendo fica selecionado, e um clique em um título leva até ele. A estrutura acompanha a pré-visualização, o modo de leitura ou o editor de código-fonte que está em primeiro plano; no código-fonte, o clique move o próprio código. No código-fonte, está em clique com o botão direito → **PlantUML Markdown Preview**.
 - **Zoom** — `Ctrl`+roda do mouse (`Cmd`+roda do mouse no Mac) aplica zoom na pré-visualização, no modo de leitura e na pré-visualização de revisões do Git de 50% a 200%; um único nível vale para todos e é mantido entre reinicializações.
 - **Largura do texto** — o texto da pré-visualização, do modo de leitura e da pré-visualização de revisões do Git fica centralizado com largura fixa: a maior largura de exportação HTML (de 640px a 1440px) que cabe na pré-visualização, ou a largura total abaixo de 640px e a partir de 1680px (com zoom em 100%). Quando a largura muda, a nova largura aparece por um instante no meio da pré-visualização. Clique com o botão direito na pré-visualização → **Mostrar o texto em largura total** para que o texto ocupe toda a largura.
+- **Localizar** — pressione `Cmd+F` / `Ctrl+F` na pré-visualização, no modo de leitura ou na pré-visualização de revisões do Git para localizar texto no documento e nos seus diagramas; a barra de busca, como a do editor do VS Code, mostra o número de ocorrências e tem opções para diferenciar maiúsculas de minúsculas, palavras inteiras e expressões regulares.
 
 ### Visualizador de Diagramas
 
-Clique com o botão direito em qualquer diagrama PlantUML, Mermaid ou D2 na pré-visualização e selecione **Abrir no visualizador de diagramas** para abri-lo em um painel separado de pan & zoom.
+Clique com o botão direito em qualquer diagrama PlantUML, Mermaid ou D2 na pré-visualização, selecione **Abrir diagrama** e escolha onde abri-lo:
+
+- **Janela** — em uma janela própria, que fica sempre à frente das outras, por exemplo em outro monitor. O botão de alfinete na barra de título desativa isso.
+- **Aba** — ao lado das suas outras abas, com quantos diagramas você quiser.
+- **Barra lateral** — na barra lateral secundária, que mostra um diagrama por vez. O botão no topo também abre o diagrama em uma aba.
+
+Com o VS Code 1.105 ou anterior não há escolha: o diagrama abre em uma aba.
 
 - **Pan & zoom** — aplique zoom com a roda do mouse em torno do cursor e arraste para mover.
 - **Barra de ferramentas** — Ajustar à janela, Tamanho real (1:1) e zoom por etapas (+/-).
 - **Sincronização ao vivo** — suas edições aparecem na hora, e sua posição de zoom é mantida.
 - **Fundo combinando** — a cor de fundo acompanha o tema de pré-visualização atual.
-- **Fecha com o arquivo** — o visualizador fecha quando você muda para outro arquivo de origem.
+- **Fecha com o arquivo** — ao mudar para outro arquivo de origem, a aba ou a janela fecha e a barra lateral deixa de mostrar o diagrama.
 - **Salvar ou copiar como PNG / SVG** — clique com o botão direito em um diagrama na pré-visualização ou no Visualizador de Diagramas para salvá-lo como arquivo ou copiá-lo como PNG.
-- **Localizar no visualizador** — pressione `Cmd+F` / `Ctrl+F` para abrir o widget de localização.
+- **Localizar no visualizador** — pressione `Cmd+F` / `Ctrl+F` para localizar texto no diagrama, com uma barra de busca como a do editor do VS Code.
 - **Opcional** — desative com `enableDiagramViewer: false`.
 
 ### Suporte a `!include` no PlantUML
@@ -244,10 +252,10 @@ Abra arquivos `.puml`, `.plantuml`, `.mmd`, `.mermaid` ou `.d2` diretamente — 
 - **Acompanha suas abas** — a pré-visualização muda junto quando você alterna entre arquivos do mesmo tipo.
 - **Temas** — escolha o tema da pré-visualização e o tema do diagrama de forma independente.
 - **Salvar ou copiar como PNG / SVG** — clique com o botão direito no diagrama.
-- **Localizar na pré-visualização** — pressione `Cmd+F` / `Ctrl+F` para abrir o widget de localização.
+- **Localizar na pré-visualização** — pressione `Cmd+F` / `Ctrl+F` para localizar texto no diagrama, com a mesma barra de busca do Visualizador de Diagramas.
 - **PlantUML** — funciona nos três modos de renderização (Fast / Secure / Easy).
 - **Mermaid** — renderizado com o mermaid.js.
-- **D2** — renderizado com o @terrastruct/d2 (Wasm), com tema e motor de layout que você pode escolher.
+- **D2** — renderizado com o @d2lang/d2 (Wasm), com tema e motor de layout que você pode escolher.
 
 ### Prévia de Revisões do Git
 
@@ -306,7 +314,7 @@ Alterne os temas de pré-visualização instantaneamente pelo ícone na barra de
 
 **Temas PlantUML** controlam o estilo dos diagramas de forma independente. A extensão descobre os temas disponíveis na sua instalação do PlantUML e os lista na mesma seleção rápida dos temas de pré-visualização.
 
-**Temas Mermaid** controlam o estilo dos diagramas Mermaid: `default`, `dark`, `forest`, `neutral`, `base`. Eles também estão na mesma seleção rápida.
+**Temas Mermaid** controlam o estilo dos diagramas Mermaid: `default`, `dark`, `forest`, `neutral`, `base`, `classic`, `classic-dark`. Eles também estão na mesma seleção rápida.
 
 **Temas D2** — 19 temas integrados (ex.: `Neutral Default`, `Dark Mauve`, `Terminal`), que você pode escolher nas configurações ou na mesma seleção rápida.
 
@@ -524,7 +532,7 @@ Para definir em `settings.json`:
 | `*.d2` | `plantumlD2PreviewEditor` |
 
 - **VS Code mais antigo** — antes do VS Code 1.100, **Alternar para o modo de leitura** e **Alternar para o código-fonte** não aparecem; abra o modo de leitura com **Abrir Com...** em vez disso.
-- **Diffs do Git** — a partir do VS Code 1.121, no diff de texto de um arquivo Markdown, o botão de visualização na barra de título do editor ou `Cmd+Shift+V` (Mac) / `Ctrl+Shift+V` (Windows / Linux) alterna, na mesma aba, para os dois lados no modo de leitura, lado a lado (antes e depois da alteração). As alterações são marcadas em cores, e os dois lados rolam juntos. Use as mesmas teclas para voltar ao diff de texto. Para abrir os diffs assim desde o início, adicione `"workbench.diffEditorAssociations": { "*.md": "plantumlMarkdownPreviewEditor" }` às suas configurações (VS Code 1.120 ou posterior). Antes do VS Code 1.129, o diff de um arquivo Markdown configurado para abrir no modo de leitura abre dessa forma sem essa configuração.
+- **Diffs do Git** — a partir do VS Code 1.121, no diff de texto de um arquivo Markdown, o botão de visualização na barra de título do editor ou `Cmd+Shift+V` (Mac) / `Ctrl+Shift+V` (Windows / Linux) alterna, na mesma aba, para os dois lados no modo de leitura, lado a lado (antes e depois da alteração). As alterações são marcadas em cores, e os dois lados rolam juntos. Uma faixa na borda direita mostra onde estão as alterações no documento inteiro (vermelho: removido, verde: adicionado); clique nela para ir até o local. Use as mesmas teclas para voltar ao diff de texto. Para abrir os diffs assim desde o início, adicione `"workbench.diffEditorAssociations": { "*.md": "plantumlMarkdownPreviewEditor" }` às suas configurações (VS Code 1.120 ou posterior). Antes do VS Code 1.129, o diff de um arquivo Markdown configurado para abrir no modo de leitura abre dessa forma sem essa configuração.
 - **Botões padrão** — com `useAsDefaultPreview` ativado (o padrão), o botão **Abrir como Visualização** do VS Code (a partir do VS Code 1.119) e `Ctrl+Shift+V` (a partir do VS Code 1.100) alternam para o modo de leitura; veja [Configuração](#configuração).
 - **Links** — clique em um link para outro arquivo para abri-lo em uma nova aba no mesmo grupo de editores, sem abrir o código-fonte. Um arquivo Markdown, PlantUML, Mermaid ou D2 abre no modo de leitura (um arquivo Markdown rolado até o título depois de `#`), qualquer outro arquivo abre no seu próprio editor e uma pasta é mostrada no Explorador.
 
@@ -595,6 +603,8 @@ Uma caixa de diálogo de salvamento permite escolher o nome da pasta de saída (
 - **Sumário** — clique no botão TOC no canto superior direito da pré-visualização para listar todos os títulos e depois clique em um deles para ir até ele.
 - **Zoom** — segure `Ctrl` (`Cmd` no Mac) e gire a roda do mouse sobre a pré-visualização, ou clique no nível de zoom na barra de status e escolha um nível; a exportação para HTML e PDF não é afetada.
 - **Largura do texto** — clique com o botão direito na pré-visualização → **Mostrar o texto em largura total** ou **Mostrar o texto em largura fixa**; a exportação para PDF não é afetada.
+- **Localizar** — pressione `Cmd+F` / `Ctrl+F` e depois `Cmd+G` / `F3` para ir à próxima ocorrência e `Shift+Cmd+G` / `Shift+F3` para voltar à anterior.
+- **Mostrar ou ocultar os botões** — pressione `Cmd+Alt+U` / `Ctrl+Alt+U`, ou clique com o botão direito na pré-visualização → **Ocultar botões de navegação** ou **Mostrar botões de navegação**.
 
 ### Mudar Tema
 
@@ -655,6 +665,8 @@ Digite um prefixo de snippet e pressione `Tab` para expandir. Dois conjuntos de 
 
 - **Snippets Markdown** (fora de blocos demarcados) — prefixos que começam com `plantuml`, `mermaid` ou `d2` expandem um bloco demarcado completo.
 - **Snippets de template** (dentro de blocos demarcados) — prefixos que começam com `tmpl-` expandem apenas o corpo do diagrama; digite `tmpl` para ver todos.
+
+Para inserir um exemplo sem digitar um prefixo, clique com o botão direito em um arquivo Markdown aberto como texto → **PlantUML Markdown Preview** → **Inserir PlantUML**, **Inserir Mermaid** ou **Inserir D2** e selecione um diagrama. Como em um snippet, `Tab` passa de um nome para o próximo.
 
 ### Snippets Markdown (fora de blocos demarcados)
 
@@ -720,6 +732,17 @@ Expande um bloco completo `` ```mermaid ... ``` `` incluindo as demarcações:
 | `mermaid-mindmap` | Mapa mental |
 | `mermaid-timeline` | Linha do tempo |
 | `mermaid-git` | Gráfico Git |
+| `mermaid-usecase` | Diagrama de caso de uso |
+| `mermaid-json` | Dados JSON |
+| `mermaid-yaml` | Dados YAML |
+| `mermaid-agentflow` | Diagrama de fluxo de agentes |
+| `mermaid-cynefin` | Framework Cynefin |
+| `mermaid-eventmodel` | Diagrama de modelagem de eventos |
+| `mermaid-fishbone` | Diagrama de Ishikawa |
+| `mermaid-railroad` | Diagrama de sintaxe |
+| `mermaid-tree` | Diagrama de árvore |
+| `mermaid-venn` | Diagrama de Venn |
+| `mermaid-wardley` | Mapa de Wardley |
 
 ### Snippets Mermaid (dentro de blocos demarcados)
 
@@ -737,6 +760,17 @@ Templates de diagrama (digite `tmpl` para ver todos):
 | `tmpl-mind` | Mapa mental |
 | `tmpl-timeline` | Linha do tempo |
 | `tmpl-git` | Gráfico Git |
+| `tmpl-usecase` | Diagrama de caso de uso |
+| `tmpl-json` | Dados JSON |
+| `tmpl-yaml` | Dados YAML |
+| `tmpl-agentflow` | Diagrama de fluxo de agentes |
+| `tmpl-cynefin` | Framework Cynefin |
+| `tmpl-eventmodel` | Diagrama de modelagem de eventos |
+| `tmpl-fishbone` | Diagrama de Ishikawa |
+| `tmpl-railroad` | Diagrama de sintaxe |
+| `tmpl-tree` | Diagrama de árvore |
+| `tmpl-venn` | Diagrama de Venn |
+| `tmpl-wardley` | Mapa de Wardley |
 
 ### Snippets Markdown D2 (fora de blocos demarcados)
 
@@ -836,11 +870,12 @@ Todas as configurações usam o prefixo `plantumlMarkdownPreview.`.
 | `previewFontSize` | `16` | Tamanho da fonte (px) do texto da pré-visualização de Markdown, do modo de leitura, da pré-visualização de revisões do Git e do HTML e do PDF exportados. O tamanho do código é proporcional a ele. Faixa: 4–96. |
 | `previewCodeFontFamily` | `"ui-monospace, …"` | Família de fontes do código em linha, dos blocos de código, de `samp` e de `kbd` na pré-visualização de Markdown, no modo de leitura, na pré-visualização de revisões do Git e no HTML e no PDF exportados. Se estiver vazia, usa a lista padrão. Um valor com `<`, `;`, `{`, `}` ou uma quebra de linha não pode ser usado, e a lista padrão é usada. No HTML e no PDF exportados, a lista padrão é adicionada depois do valor, de modo que o código aparece em uma fonte comum em um PC sem essa fonte. |
 | `plantumlTheme` | `"default"` | Tema do diagrama PlantUML. `"default"` não aplica tema. Outros valores (ex.: `"cyborg"`, `"mars"`) são passados como `-theme` para a CLI do PlantUML ou injetados como diretiva `!theme` no modo Easy. |
-| `mermaidTheme` | `"default"` | Tema do diagrama Mermaid: `"default"`, `"dark"`, `"forest"`, `"neutral"` ou `"base"`. |
+| `mermaidTheme` | `"default"` | Tema do diagrama Mermaid: `"default"`, `"dark"`, `"forest"`, `"neutral"`, `"base"`, `"classic"` (a aparência anterior ao Mermaid 13, sem uma cor por elemento) ou `"classic-dark"`. |
+| `mermaidLayout` | `"default"` | Motor de layout do Mermaid para os diagramas que não definem o seu (`layout` no `config` do diagrama): `"default"` (layout padrão de cada tipo de diagrama) ou `"elk"` (layout alternativo para diagramas como fluxogramas, diagramas de classes, ER e mapas mentais). |
 | `plantumlScale` | `"100%"` | Escala do diagrama PlantUML. `"auto"` reduz os diagramas mais largos que a pré-visualização. Uma porcentagem (70%–120%) renderiza nessa fração do tamanho natural. |
 | `mermaidScale` | `"80%"` | Escala do diagrama Mermaid. `"auto"` reduz os diagramas mais largos que a pré-visualização. Uma porcentagem (50%–100%) renderiza nessa fração do tamanho natural. |
 | `d2Theme` | `"Neutral Default"` | Tema do diagrama D2. 19 temas integrados disponíveis (ex.: `"Neutral Default"`, `"Dark Mauve"`, `"Terminal"`). |
-| `d2Layout` | `"dagre"` | Motor de layout D2 para os diagramas que não definem o seu (`layout-engine` em `d2-config`): `"dagre"` (padrão, rápido) ou `"elk"` (melhor para grafos complexos com muitos nós). |
+| `d2Layout` | `"dagre"` | Motor de layout D2 para os diagramas que não definem o seu (`layout-engine` em `d2-config`): `"dagre"` (padrão, rápido), `"elk"` (melhor para grafos complexos com muitos nós) ou `"tala"` (feito para diagramas de arquitetura de software). |
 | `d2Scale` | `"70%"` | Escala do diagrama D2. `"auto"` reduz os diagramas mais largos que a pré-visualização. Uma porcentagem (50%–100%) renderiza nessa fração do tamanho natural. |
 | `htmlMaxWidth` | `"960px"` | Largura máxima do corpo do HTML exportado. Opções: `"640px"` – `"1440px"`, ou `"none"` para sem limite. |
 | `htmlAlignment` | `"center"` | Alinhamento do corpo do HTML. `"center"` (padrão) ou `"left"`. |
@@ -851,6 +886,7 @@ Todas as configurações usam o prefixo `plantumlMarkdownPreview.`.
 | `pdfPaperSize` | `"A4"` | Tamanho do papel para exportação PDF, tanto em retrato quanto em paisagem: `"A4"` (210 × 297 mm), `"Letter"` (8.5 × 11 in), `"Legal"` (8.5 × 14 in), `"A3"` (297 × 420 mm) ou `"A5"` (148 × 210 mm). |
 | `enableMath` | `true` | Habilita a renderização matemática KaTeX. Suporta `$...$` (inline) e `$$...$$` (bloco). |
 | `showFrontMatter` | `true` | Mostra o front matter YAML do início de um arquivo Markdown (as linhas do primeiro `---` até o `---` ou `...` de fechamento) na pré-visualização de Markdown, no modo de leitura e na pré-visualização de revisões do Git. Se estiver desativado, ele não é mostrado. A exportação para HTML e PDF nunca o inclui. Os menus de contexto da pré-visualização de Markdown, do modo de leitura e da pré-visualização de revisões do Git, e a Paleta de Comandos, também o alternam: mostram **Ocultar front matter** enquanto está ativado e **Mostrar front matter** enquanto está desativado. |
+| `showNavigationButtons` | `true` | Mostra os botões de navegação (Ir para o topo, Ir para o final, Recarregar e Sumário) no canto superior direito da pré-visualização de Markdown, do modo de leitura e da pré-visualização de revisões do Git. Os menus de contexto dessas visualizações, a Paleta de Comandos e `Cmd+Alt+U` / `Ctrl+Alt+U` também o alternam: mostram **Ocultar botões de navegação** enquanto está ativado e **Mostrar botões de navegação** enquanto está desativado. |
 | `debounceNoDiagramChangeMs` | _(vazio)_ | Quanto tempo (ms) a pré-visualização espera depois que você para de digitar antes de ser atualizada, quando nenhum diagrama mudou. Deixe vazio para usar o padrão do modo (Fast: 100, Secure: 100, Easy: 100). |
 | `debounceDiagramChangeMs` | _(vazio)_ | Quanto tempo (ms) a pré-visualização espera depois que você para de digitar antes de redesenhar um diagrama alterado. Deixe vazio para usar o padrão do modo (Fast: 100, Secure: 300, Easy: 300). |
 | `plantumlLocalServerStartMode` | `"lazy"` | Quando iniciar o servidor PlantUML local (apenas modo Fast): `"on"` (na ativação), `"lazy"` (na primeira renderização de diagrama), `"off"` (nunca — conecta-se a um servidor existente). Veja [Modo de início](#modo-fast-modo-de-início-do-servidor). |
@@ -860,7 +896,7 @@ Todas as configurações usam o prefixo `plantumlMarkdownPreview.`.
 | `plantumlLocalServerJvmInitialHeapMb` | `16` | Heap inicial (`-Xms`, MB) para a predefinição `"custom"`. Ignorado para outras predefinições. Faixa: 8–32768. |
 | `plantumlLocalServerJvmMaxHeapMb` | `512` | Heap máximo (`-Xmx`, MB) para a predefinição `"custom"`. Ignorado para outras predefinições. Faixa: 64–32768. |
 | `plantumlServerUrl` | `"https://www.plantuml.com/plantuml"` | URL do servidor PlantUML para o modo Easy. Configure para um URL de servidor auto-hospedado para maior privacidade. |
-| `enableDiagramViewer` | `true` | Habilita o item de menu de contexto "Abrir no visualizador de diagramas" ao clicar com o botão direito em um diagrama. Requer reabrir a pré-visualização para ter efeito. |
+| `enableDiagramViewer` | `true` | Habilita o item de menu de contexto "Abrir diagrama" ao clicar com o botão direito em um diagrama. Requer reabrir a pré-visualização para ter efeito. |
 | `retainPreviewContext` | `true` | Retém o conteúdo da pré-visualização quando a aba está oculta. Evita re-renderização ao trocar de aba, mas usa mais memória. Para aplicar uma alteração, feche e reabra a pré-visualização. Para o modo de leitura, reinicie o VS Code ou recarregue a janela. |
 | `useAsDefaultPreview` | `true` | Usa esta extensão no lugar da pré-visualização de Markdown integrada do VS Code: os botões, os itens do menu de contexto e os atalhos padrão de pré-visualização do VS Code abrem esta extensão. `Ctrl+K V` (`Cmd` no Mac) abre a pré-visualização ao lado; `Ctrl+Shift+V` alterna entre o código-fonte e o [modo de leitura](#modo-de-leitura) na mesma aba, também para arquivos PlantUML, Mermaid e D2. Antes do VS Code 1.119, apenas os atalhos são substituídos; antes da 1.100, os dois abrem a pré-visualização ao lado. Se o Markdown Preview Enhanced também estiver instalado, os atalhos desta extensão têm efeito. Desative para manter os botões e atalhos de pré-visualização do próprio VS Code, ou para usar os atalhos do Markdown Preview Enhanced. |
 
@@ -902,6 +938,10 @@ Todas as configurações usam o prefixo `plantumlMarkdownPreview.`.
 | Abrir Visualização ao Lado (com `useAsDefaultPreview` ativado, o padrão; Markdown, PlantUML, Mermaid, D2) | `Cmd+K V` | `Ctrl+K V` |
 | Alternar para o modo de leitura (com `useAsDefaultPreview` ativado, o padrão; Markdown, PlantUML, Mermaid, D2) | `Cmd+Shift+V` | `Ctrl+Shift+V` |
 | Alternar para o código-fonte (dentro do modo de leitura, independentemente de `useAsDefaultPreview`) | `Cmd+Shift+V` | `Ctrl+Shift+V` |
+| Localizar na pré-visualização | `Cmd+F` | `Ctrl+F` |
+| Localizar próximo na pré-visualização | `Cmd+G` | `F3` |
+| Localizar anterior na pré-visualização | `Shift+Cmd+G` | `Shift+F3` |
+| Mostrar / Ocultar botões de navegação (na pré-visualização de Markdown, no modo de leitura e na pré-visualização de revisões do Git) | `Cmd+Alt+U` | `Ctrl+Alt+U` |
 | Selecionar modo de renderização | — | — |
 
 ## FAQ
@@ -994,7 +1034,7 @@ Esta extensão inclui os seguintes softwares de terceiros:
 - [mermaid.js](https://mermaid.js.org/) — [Licença MIT](https://github.com/mermaid-js/mermaid/blob/develop/LICENSE)
 - [KaTeX](https://katex.org/) — [Licença MIT](https://github.com/KaTeX/KaTeX/blob/main/LICENSE)
 - [@vscode/markdown-it-katex](https://github.com/microsoft/vscode-markdown-it-katex) — [Licença MIT](https://github.com/microsoft/vscode-markdown-it-katex/blob/main/LICENSE)
-- [@terrastruct/d2](https://d2lang.com/) (build Wasm) — [Mozilla Public License 2.0 (MPL-2.0)](https://github.com/terrastruct/d2/blob/master/LICENSE.txt)
+- [@d2lang/d2](https://d2lang.com/) (build Wasm) — [Mozilla Public License 2.0 (MPL-2.0)](https://github.com/d2lang/d2/blob/master/LICENSE.txt)
 - [@primer/octicons](https://github.com/primer/octicons) — [Licença MIT](https://github.com/primer/octicons/blob/main/LICENSE)
 - [cmark-gfm](https://github.com/github/cmark-gfm) — [Licença BSD de 2 cláusulas](https://github.com/github/cmark-gfm/blob/master/COPYING)
 - [markdown-it](https://github.com/markdown-it/markdown-it) — [Licença MIT](https://github.com/markdown-it/markdown-it/blob/master/LICENSE)

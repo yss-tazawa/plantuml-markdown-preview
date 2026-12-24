@@ -32,8 +32,11 @@ import { clearServerCache } from './plantuml-server.js';
 import { diffViewRendered, handleDiffMessage, trackDiffView } from './diff-views.js';
 import { handleServerEvent } from './local-server.js';
 import { updateDiagramViewer, closeStaleViewers, disposeViewersOf, setPendingSaveDiagram, handlePngFromPreview, handleCopyResult } from './diagram-viewer.js';
+import { trackFindPanel } from './page-find-host.js';
+import { clearOutline, trackOutlinePanel } from './outline-view.js';
 import { trackZoomPanel, handleZoomChanged, getPreviewZoom, postPreviewZoom } from './preview-zoom.js';
 import { trackTextWidthPanel, handleTextColumnChanged, getPreviewTextWidth, postPreviewTextWidth } from './preview-text-width.js';
+import { getNavButtonsShown, postNavButtons, trackNavButtonsPanel } from './nav-buttons.js';
 import type { Config } from './config.js';
 
 /** View type for the revision preview panels. */
@@ -141,6 +144,7 @@ async function buildRenderOptions(
         allowHttpImages: config.allowHttpImages,
         mermaidScriptUri: mermaidUri,
         mermaidTheme: config.mermaidTheme,
+        mermaidLayout: config.mermaidLayout,
         mermaidScale: config.mermaidScale,
         navTopTitle: vscode.l10n.t('Go to top'),
         navBottomTitle: vscode.l10n.t('Go to bottom'),
@@ -150,6 +154,7 @@ async function buildRenderOptions(
         enableMath: config.enableMath,
         previewZoom: getPreviewZoom(),
         previewTextWidth: getPreviewTextWidth(),
+        showNavButtons: getNavButtonsShown(),
         textWidthFullLabel: vscode.l10n.t('Full'),
         fontAliasing: config.fontAliasing,
     };
@@ -205,7 +210,7 @@ async function renderPanel(entry: RevisionPanel, config: Config): Promise<void> 
     } else {
         try {
             const nonce = getNonce();
-            const options = await buildRenderOptions(panel, config, nonce, entry.enableDiagramViewer);
+            const options = { ...await buildRenderOptions(panel, config, nonce, entry.enableDiagramViewer), mayBeInDiff: entry.document !== null };
             const title = makeTitle(filePath, revision);
             let html = await renderHtmlAsync(content, title, config, options);
             if (config.allowLocalImages) {
@@ -235,6 +240,7 @@ async function renderPanel(entry: RevisionPanel, config: Config): Promise<void> 
     // The error page has no script to update the viewers opened from the panel.
     if (isErrorPage) disposeViewersOf(entry.id);
     entry.showsError = isErrorPage;
+    if (isErrorPage) clearOutline(entry.panel);
     // Settings may have changed since the panel was created.
     const roots = buildLocalResourceRoots(filePath, config);
     panel.webview.options = {
@@ -258,6 +264,7 @@ interface PageMessage {
     count?: number;
     diagramType?: string;
     plantumlIndex?: number;
+    svgFile?: string;
     data?: string;
     success?: boolean;
     href?: unknown;
@@ -279,6 +286,7 @@ function handlePageMessage(entry: RevisionPanel, message: PageMessage): void {
         diffViewRendered(entry.panel);
         postPreviewZoom(entry.panel);
         postPreviewTextWidth(entry.panel, true);
+        postNavButtons(entry.panel);
     } else if (message.type === 'zoomChanged') {
         handleZoomChanged(entry.panel, message.zoom);
     } else if (message.type === 'textColumnChanged') {
@@ -293,7 +301,7 @@ function handlePageMessage(entry: RevisionPanel, message: PageMessage): void {
     } else if (entry.enableDiagramViewer && message.type === 'diagramCount') {
         closeStaleViewers(entry.id, message.count!);
     } else if (entry.enableDiagramViewer && message.type === 'saveDiagramContext') {
-        setPendingSaveDiagram(entry.id, message.svg!, message.diagramIndex!, message.bgColor, message.diagramType, message.plantumlIndex);
+        setPendingSaveDiagram(entry.id, makeTitle(entry.filePath, entry.revision), message.svg!, message.diagramIndex!, message.bgColor, message.diagramType, message.plantumlIndex, message.svgFile);
     } else if (entry.enableDiagramViewer && message.type === 'exportDiagramFromPreview') {
         void handlePngFromPreview(message.data!);
     } else if (entry.enableDiagramViewer && message.type === 'copyDiagramFromPreview') {
@@ -378,6 +386,8 @@ function trackPanel(entry: RevisionPanel): void {
     panels.set(key, entry);
     trackZoomPanel(panel);
     trackTextWidthPanel(panel, () => filePath);
+    trackNavButtonsPanel(panel);
+    trackOutlinePanel(panel, () => makeTitle(filePath, entry.revision), () => `${makeTitle(filePath, entry.revision)}\n${filePath}`);
     const messages = panel.webview.onDidReceiveMessage((message: PageMessage) => handlePageMessage(entry, message));
     // Only clear the entry if it still points at this panel, so a disposal can never
     // evict a newer panel that has since taken the key.
@@ -476,6 +486,7 @@ export async function openRevisionPreview(
                 retainContextWhenHidden: true,
             },
         );
+        trackFindPanel(panel);
         const created: RevisionPanel = {
             panel, id: nextPreviewId(),
             enableDiagramViewer: vscode.workspace.getConfiguration('plantumlMarkdownPreview').get<boolean>('enableDiagramViewer', true),
