@@ -36,7 +36,7 @@ import { DEFAULT_PREVIEW_FONT_SIZE, MERMAID_LAYOUT_SET, MERMAID_THEME_SET, type 
 import { SOURCE_RANGE_ATTR } from './diff-lines.js';
 import katexPlugin, { type MarkdownKatexOptions } from '@vscode/markdown-it-katex';
 import taskLists from 'markdown-it-task-lists';
-import { strikethroughPlugin, autolinkPlugin, imageAltPlugin, fileLinkPlugin, listLooseClassPlugin, footnotePlugin, alertPlugin, tableScrollFramePlugin, frontMatterPlugin } from './markdown-rules.js';
+import { strikethroughPlugin, autolinkPlugin, imageAltPlugin, referenceLimitPlugin, mathRangePlugin, fileLinkPlugin, listLooseClassPlugin, footnotePlugin, alertPlugin, tableScrollFramePlugin, frontMatterPlugin } from './markdown-rules.js';
 import { TABLE_SCROLL_FRAME_CLASS, TABLE_SCROLL_SCRIPT } from './table-scroll-script.js';
 import { loadingOverlayHtml } from './loading-overlay.js';
 import { PREVIEW_ZOOM_VAR, TEXT_COLUMN_SCRIPT_ID, textColumnInitScript } from './text-column.js';
@@ -360,6 +360,7 @@ function getOrCreateMd(config: Config, withSourceMap?: boolean): MarkdownIt {
     // GitHub-style autolinks, `~`/`~~` strikethrough, footnotes and loose-list class (see markdown-rules.ts).
     md.use(autolinkPlugin);
     md.use(imageAltPlugin);
+    md.use(referenceLimitPlugin);
     md.use(fileLinkPlugin);
     md.use(strikethroughPlugin);
     // GFM task lists as read-only checkboxes: enabled: false keeps the `disabled` attribute,
@@ -370,6 +371,7 @@ function getOrCreateMd(config: Config, withSourceMap?: boolean): MarkdownIt {
     plantumlPlugin(md, config);
     if (config.enableMath) {
         md.use(katexPlugin, KATEX_OPTIONS);
+        md.use(mathRangePlugin);
     }
     // GitHub-style alerts (> [!NOTE] etc.). Emits the same markup GitHub uses
     // (div.markdown-alert + p.markdown-alert-title); styled per theme in themes/base.ts.

@@ -76,6 +76,10 @@ interface Entry {
     over: boolean;
     /** Whether the scrollbar shows. */
     shown: boolean;
+    /** The position written to the scrollbar to follow the table; NaN once the scroll event of the scrollbar has come. */
+    barWritten: number;
+    /** The position written to the table to follow the scrollbar; NaN once the scroll event of the table has come. */
+    tableWritten: number;
 }
 
 const byTable = new Map<Element, Entry>();
@@ -99,7 +103,40 @@ function show(entry: Entry, on: boolean, left: number): void {
     if (entry.shown === on) return;
     entry.shown = on;
     entry.parts.bar.hidden = !on;
-    if (on) sync(entry.parts.child, left);
+    if (on) writeBar(entry, left);
+}
+
+/** Move the scrollbar to the table's scroll position. */
+function writeBar(entry: Entry, left: number): void {
+    const { child } = entry.parts;
+    const before = child.scrollLeft;
+    sync(child, left);
+    if (child.scrollLeft !== before) entry.barWritten = child.scrollLeft;
+}
+
+/**
+ * Move the table to the scrollbar's position, unless this script wrote that position (the scroll event
+ * comes on the next frame, and a table that has scrolled on since then would jump back) or the scrollbar
+ * is hidden (its position reads 0).
+ */
+function readBar(entry: Entry): void {
+    const { table, child } = entry.parts;
+    const left = child.scrollLeft;
+    const written = left === entry.barWritten;
+    entry.barWritten = NaN;
+    if (!entry.shown || written) return;
+    const before = table.scrollLeft;
+    sync(table, left);
+    if (table.scrollLeft !== before) entry.tableWritten = table.scrollLeft;
+}
+
+/** Decide the shadows of a table that has scrolled, and move the scrollbar, unless this script moved the table to it. */
+function readTable(entry: Entry): void {
+    const size = measure(entry);
+    const written = size.left === entry.tableWritten;
+    entry.tableWritten = NaN;
+    apply(entry, size);
+    if (entry.shown && !written) writeBar(entry, size.left);
 }
 
 /** Set scrollLeft only when it differs by 1px or more (at a zoom other than 100% it is fractional and reads back differently). */
@@ -165,7 +202,7 @@ function remove(entry: Entry): void {
  */
 function add(parts: TableScrollParts, from?: Entry): void {
     if (byTable.has(parts.table)) return;
-    const entry: Entry = { parts, over: from?.over ?? false, shown: from?.shown ?? false };
+    const entry: Entry = { parts, over: from?.over ?? false, shown: from?.shown ?? false, barWritten: NaN, tableWritten: NaN };
     parts.bar.hidden = !entry.shown;
     if (from) {
         // The new table's scrollLeft is 0, so it has more to its right exactly when it overflows.
@@ -192,13 +229,11 @@ function onScroll(event: Event): void {
     }
     const entry = target instanceof Element ? byTable.get(target) : undefined;
     if (entry) {
-        const size = measure(entry);
-        apply(entry, size);
-        if (entry.shown) sync(entry.parts.child, size.left);
+        readTable(entry);
         return;
     }
     const fromBar = target instanceof Element ? byChild.get(target) : undefined;
-    if (fromBar) sync(fromBar.parts.table, fromBar.parts.child.scrollLeft);
+    if (fromBar) readBar(fromBar);
 }
 
 /** Create the observers and the listeners, once per page. */

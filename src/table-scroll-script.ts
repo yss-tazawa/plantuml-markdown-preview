@@ -98,6 +98,22 @@ export const TABLE_SCROLL_SCRIPT = `(function () {
     var now = scrollLeft.get.call(element);
     if (Number.isFinite(left) && Number.isFinite(now) && Math.abs(now - left) >= 1) scrollLeft.set.call(element, left);
   };
+  var writeBar = function (entry, left) {
+    var before = scrollLeft.get.call(entry.child);
+    sync(entry.child, left);
+    var after = scrollLeft.get.call(entry.child);
+    if (after !== before) entry.barWritten = after;
+  };
+  var readBar = function (entry) {
+    var left = scrollLeft.get.call(entry.child);
+    var written = left === entry.barWritten;
+    entry.barWritten = NaN;
+    if (!entry.shown || written) return;
+    var before = scrollLeft.get.call(entry.scroller);
+    sync(entry.scroller, left);
+    var after = scrollLeft.get.call(entry.scroller);
+    if (after !== before) entry.tableWritten = after;
+  };
   var measure = function (entry) {
     var left = scrollLeft.get.call(entry.scroller);
     var width = scrollWidth.call(entry.scroller);
@@ -140,7 +156,7 @@ export const TABLE_SCROLL_SCRIPT = `(function () {
         var on = bar.entry.over && bar.on;
         var opened = on && !bar.entry.shown;
         show(bar.entry, on);
-        if (opened) sync(bar.entry.child, bar.left);
+        if (opened) writeBar(bar.entry, bar.left);
       } catch (e) {}
     });
   };
@@ -174,7 +190,7 @@ export const TABLE_SCROLL_SCRIPT = `(function () {
     if (!(child instanceof HTMLDivElement)) return;
     var grand = firstElementChild.call(child);
     if (!(grand instanceof HTMLDivElement) || byScroller.has(scroller)) return;
-    var entry = { frame: frame, scroller: scroller, bar: bar, child: child, grand: grand, over: false, shown: false };
+    var entry = { frame: frame, scroller: scroller, bar: bar, child: child, grand: grand, over: false, shown: false, barWritten: NaN, tableWritten: NaN };
     toggleAttribute.call(bar, "hidden", true);
     byScroller.set(scroller, entry);
     byChild.set(child, entry);
@@ -198,14 +214,16 @@ export const TABLE_SCROLL_SCRIPT = `(function () {
     if (entry) {
       try {
         var size = measure(entry);
+        var written = !!size && size.left === entry.tableWritten;
+        entry.tableWritten = NaN;
         apply(entry, size);
-        if (entry.shown && size) sync(entry.child, size.left);
+        if (entry.shown && size && !written) writeBar(entry, size.left);
       } catch (e) {}
       return;
     }
     entry = byChild.get(target);
     if (entry) {
-      try { sync(entry.scroller, scrollLeft.get.call(entry.child)); } catch (e) {}
+      try { readBar(entry); } catch (e) {}
     }
   };
   var start = function () {
