@@ -6,6 +6,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.10.2 - 2026-12-26
+
+### Fixed
+
+- The next diagram of the same kind after an empty PlantUML or D2 code block is now drawn properly: a D2 diagram was shown as its source, and a PlantUML diagram was slow to draw or showed an error without Java
+- An image written as an HTML tag with a `data-src` before its `src` (`<img data-src="a.png" src="b.png">`) is now shown, and is included in the exported HTML
+
 ## 0.10.1 - 2026-12-25
 
 ### Fixed

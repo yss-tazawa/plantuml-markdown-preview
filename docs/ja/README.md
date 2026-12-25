@@ -13,13 +13,11 @@
 </p>
 
 <p align="center">
-  <a href="https://marketplace.visualstudio.com/items?itemName=yss-tazawa.plantuml-markdown-preview"><img src="https://img.shields.io/visual-studio-marketplace/v/yss-tazawa.plantuml-markdown-preview" alt="VS Marketplace Version"></a>
-  <a href="https://marketplace.visualstudio.com/items?itemName=yss-tazawa.plantuml-markdown-preview"><img src="https://img.shields.io/visual-studio-marketplace/i/yss-tazawa.plantuml-markdown-preview" alt="Installs"></a>
   <a href="https://github.com/yss-tazawa/plantuml-markdown-preview/blob/main/LICENSE"><img src="https://img.shields.io/github/license/yss-tazawa/plantuml-markdown-preview" alt="License: MIT"></a>
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/yss-tazawa/plantuml-markdown-preview/main/images/hero-screenshot.png" width="800" alt="GitHub Light テーマでシーケンス図を表示しているエディタとプレビューの並び">
+  <img src="https://raw.githubusercontent.com/yss-tazawa/plantuml-markdown-preview/main/images/hero.gif" width="800" alt="エディタで PlantUML のコードを入力するとプレビューのシーケンス図が更新され、下へスクロールすると Mermaid の円グラフと D2 のテーブルのダイアグラムが表示される様子">
 </p>
 
 Markdown の中にダイアグラムをコードで書けば、入力に合わせてすぐに描画されます。ダイアグラムも含めて、文書まるごと HTML や PDF にエクスポートできます。

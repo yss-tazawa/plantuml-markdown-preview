@@ -98,9 +98,10 @@ export function errorPage(message: string): string {
  * Allows 0-3 spaces of indentation on opening/closing fences (CommonMark spec).
  * Closing fence must be followed only by optional spaces/tabs then end-of-line
  * (CommonMark: text after the closing fence means it is not a valid closing fence).
+ * A closing fence right after the opening one ends an empty block, whose capture is undefined.
  * Use with `new RegExp(source, flags)` to get a fresh stateful copy for `exec()` loops.
  */
-export const PLANTUML_FENCE_RE_SOURCE = '^ {0,3}```plantuml[ \\t]*\\n([\\s\\S]*?)\\n {0,3}```[ \\t]*$';
+export const PLANTUML_FENCE_RE_SOURCE = '^ {0,3}```plantuml[ \\t]*\\n(?:([\\s\\S]*?)\\n)?? {0,3}```[ \\t]*$';
 
 /**
  * Regex matching a Markdown fenced code block opener for diagram languages.
@@ -119,13 +120,13 @@ export const PLANTUML_FENCE_TEST_RE = /^ {0,3}```plantuml/im;
 export const MERMAID_FENCE_TEST_RE = /^ {0,3}```mermaid/im;
 
 /** Regex source for ```mermaid fenced code blocks (with capture). */
-export const MERMAID_FENCE_RE_SOURCE = '^ {0,3}```mermaid[ \\t]*\\n([\\s\\S]*?)\\n {0,3}```[ \\t]*$';
+export const MERMAID_FENCE_RE_SOURCE = '^ {0,3}```mermaid[ \\t]*\\n(?:([\\s\\S]*?)\\n)?? {0,3}```[ \\t]*$';
 
 /** Simple test regex to detect ```d2 fenced code blocks (no capture). */
 export const D2_FENCE_TEST_RE = /^ {0,3}```d2/im;
 
 /** Regex source for ```d2 fenced code blocks (with capture). */
-export const D2_FENCE_RE_SOURCE = '^ {0,3}```d2[ \\t]*\\n([\\s\\S]*?)\\n {0,3}```[ \\t]*$';
+export const D2_FENCE_RE_SOURCE = '^ {0,3}```d2[ \\t]*\\n(?:([\\s\\S]*?)\\n)?? {0,3}```[ \\t]*$';
 
 /**
  * Extract PlantUML block contents from Markdown source in document order.
@@ -176,7 +177,7 @@ function extractFencedBlocks(source: string, reSource: string): string[] {
     const re = new RegExp(reSource, 'gim');
     let match;
     while ((match = re.exec(normalized)) !== null) {
-        blocks.push(match[1]);
+        blocks.push(match[1] ?? '');
     }
     return blocks;
 }

@@ -13,13 +13,11 @@
 </p>
 
 <p align="center">
-  <a href="https://marketplace.visualstudio.com/items?itemName=yss-tazawa.plantuml-markdown-preview"><img src="https://img.shields.io/visual-studio-marketplace/v/yss-tazawa.plantuml-markdown-preview" alt="VS Marketplace Version"></a>
-  <a href="https://marketplace.visualstudio.com/items?itemName=yss-tazawa.plantuml-markdown-preview"><img src="https://img.shields.io/visual-studio-marketplace/i/yss-tazawa.plantuml-markdown-preview" alt="Installs"></a>
   <a href="https://github.com/yss-tazawa/plantuml-markdown-preview/blob/main/LICENSE"><img src="https://img.shields.io/github/license/yss-tazawa/plantuml-markdown-preview" alt="License: MIT"></a>
 </p>
 
 <p align="center">
-  <img src="images/hero-screenshot.png" width="800" alt="Editor y vista previa lado a lado en el tema GitHub Light mostrando un diagrama de secuencia">
+  <img src="images/hero.gif" width="800" alt="Al escribir código PlantUML en el editor se actualiza el diagrama de secuencia en la vista previa; al desplazarse hacia abajo aparecen un gráfico circular de Mermaid y un diagrama de tablas de D2">
 </p>
 
 Escribe diagramas como código en tu Markdown y míralos renderizados mientras escribes; después, exporta el documento completo a HTML o PDF, con los diagramas incluidos.
