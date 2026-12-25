@@ -13,13 +13,11 @@
 </p>
 
 <p align="center">
-  <a href="https://marketplace.visualstudio.com/items?itemName=yss-tazawa.plantuml-markdown-preview"><img src="https://img.shields.io/visual-studio-marketplace/v/yss-tazawa.plantuml-markdown-preview" alt="VS Marketplace Version"></a>
-  <a href="https://marketplace.visualstudio.com/items?itemName=yss-tazawa.plantuml-markdown-preview"><img src="https://img.shields.io/visual-studio-marketplace/i/yss-tazawa.plantuml-markdown-preview" alt="Installs"></a>
   <a href="https://github.com/yss-tazawa/plantuml-markdown-preview/blob/main/LICENSE"><img src="https://img.shields.io/github/license/yss-tazawa/plantuml-markdown-preview" alt="License: MIT"></a>
 </p>
 
 <p align="center">
-  <img src="images/hero-screenshot.png" width="800" alt="编辑器与预览并排显示，GitHub Light 主题下的序列图">
+  <img src="images/hero.gif" width="800" alt="在编辑器中输入 PlantUML 代码时，预览中的序列图随之更新；向下滚动后显示 Mermaid 饼图和 D2 表结构图">
 </p>
 
 在 Markdown 中以代码编写图表，输入时即可看到渲染结果 — 还能将整篇文档连同图表一起导出为 HTML 或 PDF。

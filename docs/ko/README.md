@@ -13,13 +13,11 @@
 </p>
 
 <p align="center">
-  <a href="https://marketplace.visualstudio.com/items?itemName=yss-tazawa.plantuml-markdown-preview"><img src="https://img.shields.io/visual-studio-marketplace/v/yss-tazawa.plantuml-markdown-preview" alt="VS Marketplace Version"></a>
-  <a href="https://marketplace.visualstudio.com/items?itemName=yss-tazawa.plantuml-markdown-preview"><img src="https://img.shields.io/visual-studio-marketplace/i/yss-tazawa.plantuml-markdown-preview" alt="Installs"></a>
   <a href="https://github.com/yss-tazawa/plantuml-markdown-preview/blob/main/LICENSE"><img src="https://img.shields.io/github/license/yss-tazawa/plantuml-markdown-preview" alt="License: MIT"></a>
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/yss-tazawa/plantuml-markdown-preview/main/images/hero-screenshot.png" width="800" alt="GitHub Light 테마에서 시퀀스 다이어그램을 보여주는 편집기와 미리보기의 나란한 모습">
+  <img src="https://raw.githubusercontent.com/yss-tazawa/plantuml-markdown-preview/main/images/hero.gif" width="800" alt="편집기에 PlantUML 코드를 입력하면 미리보기의 시퀀스 다이어그램이 업데이트되고, 아래로 스크롤하면 Mermaid 파이 차트와 D2 테이블 다이어그램이 나타나는 모습">
 </p>
 
 Markdown 안에 다이어그램을 코드로 쓰면 입력하는 대로 바로 렌더링됩니다. 다이어그램까지 포함해 문서 전체를 HTML이나 PDF로 내보낼 수 있습니다.
