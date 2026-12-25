@@ -16,8 +16,9 @@ import fs from 'fs';
 import { decodeOrKeep, resolveFileUri, rootedPath } from './link-open.js';
 import { escapeHtml } from './utils.js';
 
-/** Regex matching <img ...src="..." ...> or <img ...src='...' ...> tags. Captures prefix, quote, src value, and suffix. */
-const IMG_SRC_RE = /<img\s([^>]*?)src=(["'])(.*?)\2([^>]*?)>/gi;
+/** Regex matching <img ...src="..." ...> or <img ...src='...' ...> tags, not the end of another name (`data-src`).
+ *  Captures prefix, quote, src value, and suffix. */
+const IMG_SRC_RE = /<img\s([^>]*?)(?<=[\s"'])src=(["'])(.*?)\2([^>]*?)>/gi;
 
 /** A `src` starting with a scheme. A Windows drive path reads as one too: {@link WINDOWS_DRIVE_RE} tells it apart. */
 const SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
