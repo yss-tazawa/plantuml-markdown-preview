@@ -6,6 +6,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.10.3 - 2026-12-26
+
+### Fixed
+
+- A PlantUML or D2 diagram in a quote, in a nested list, in a `~~~` block, or with more than one line in a list is now drawn like any other: a D2 diagram was shown as its source, and a PlantUML diagram was slow to draw or showed an error without Java
+- Editing a diagram now updates the preview when an example of a diagram, in a code block fenced with four or more backticks, comes before it
+- An edit of a Mermaid diagram now also shows in the Diagram Viewer
+- Scrolling stays in sync after lines are added to or removed from a diagram, and after a PlantUML or D2 diagram is edited
+- **Open Include Source** is now in the right-click menu of a diagram as soon as an `!include` is added to it
+- A link to a heading that has a link or emphasis in it now works as on GitHub (`#see-docs` for `## See [docs](https://example.com)`, `#init` for `## __init__`): the id of a heading is now made from the text the heading shows, so a link written with the old id of a heading with a link, an image, a footnote, or `_` emphasis needs updating
+- Headings no longer share an id when one is written like the numbered id of another (`A`, `A` and `A-1` now get `a`, `a-1` and `a-1-1`)
+- Completion and colors now also work in a diagram block whose language has capital letters (```` ```PlantUML ````)
+- PlantUML color suggestions are now written as in the documentation, such as `LightGreen`
+- **Export All Diagrams** on a file in the Explorer now exports the diagrams of that file, not those of another file the preview is showing; the preview switches to the file
+- **Export All Diagrams** no longer empties an existing folder when there are no diagrams to export, and now moves a folder it replaces to the trash (the folder is deleted only where there is no trash)
+- **Export All Diagrams** now waits until the Mermaid diagrams are drawn and the preview shows your latest edits, so no diagram is missing or out of date
+
 ## 0.10.2 - 2026-12-26
 
 ### Fixed
