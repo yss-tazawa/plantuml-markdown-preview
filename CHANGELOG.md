@@ -6,6 +6,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.10.1 - 2026-12-25
+
+### Fixed
+
+- A large image that is defined once and used more than once (`![a][logo]`, with a `data:` URL in the definition) is now shown each time instead of turning into text after the first use
+- After an HTML tag, a `$` in the text of a link or the alt text of an image (such as `<a href="…">![a $5](x.png)</a> 10$`) is no longer paired with a `$` after the link or image, which cut the alt text short or turned the text up to the second `$` into math
+- A wide table and the scrollbar that stays at the bottom of the view no longer jump back to an earlier position when you scroll either of them sideways quickly
+
 ## 0.10.0 - 2026-12-25
 
 ### Added
@@ -33,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Markdown written to slow down a preview, such as thousands of unmatched quotes, no longer holds it up (markdown-it 14.4.0)
+- Some Markdown written to slow down a preview no longer holds it up (markdown-it 14.4.0)
 - A Mermaid diagram with a line break in a label is now saved as an SVG file that other apps can open
 - On macOS, the right-click menu of a preview now opens at the pointer while another VS Code window is in front
 - Saving or copying a diagram from the right-click menu of the Markdown preview, Reading View or the preview of a Git revision while a Diagram Viewer tab is open now uses the diagram you right-clicked instead of the one in that tab
