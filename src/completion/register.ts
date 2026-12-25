@@ -90,7 +90,7 @@ class MarkdownCompletionRouter implements vscode.CompletionItemProvider {
         for (let i = line; i >= 0; i--) {
             const text = doc.lineAt(i).text;
             const open = text.match(DIAGRAM_FENCE_OPEN_RE);
-            if (open) return open[1];
+            if (open) return open[1].toLowerCase();
             // Hit a closing fence -- outside any block (including cursor line itself)
             if (DIAGRAM_FENCE_CLOSE_RE.test(text)) return undefined;
         }

@@ -285,12 +285,12 @@ async function folderExists(folder: string): Promise<boolean> {
 }
 
 /**
- * Remove the folder of an earlier export: it is moved to the trash, or deleted permanently where it
- * cannot be (a removable or a network disk).
+ * Remove the folder of an earlier export, or a file with its name: it is moved to the trash, or deleted
+ * permanently where it cannot be (a removable or a network disk).
  *
  * @param folder - Absolute path of the folder.
  */
-async function discardFolder(folder: string): Promise<void> {
+export async function discardFolder(folder: string): Promise<void> {
     try {
         await vscode.workspace.fs.delete(vscode.Uri.file(folder), { recursive: true, useTrash: true });
     } catch {
@@ -304,7 +304,7 @@ async function discardFolder(folder: string): Promise<void> {
  * @param from - Absolute path of the folder now.
  * @param to - Absolute path of the folder after the rename.
  */
-async function renameWithRetry(from: string, to: string): Promise<void> {
+export async function renameWithRetry(from: string, to: string): Promise<void> {
     for (let attempt = 0; ; attempt++) {
         try {
             await fs.promises.rename(from, to);

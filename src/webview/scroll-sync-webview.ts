@@ -744,6 +744,9 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
         badge: showTextColumnBadge,
     }, readInitialTextColumn());
 
+    /** Settles once the Mermaid diagrams of the latest page, body update or patch are drawn. */
+    let diagramsDrawn: Promise<unknown> = Promise.resolve();
+
     /**
      * Export all diagrams from the preview as SVG or PNG.
      *
@@ -1045,12 +1048,14 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
             var savedScrollY = window.scrollY;
 
             /**
-             * Replace a diagram element's innerHTML and compensate scroll position
-             * if the element is above the current viewport.
+             * Replace a diagram element's innerHTML, keeping the marker of its last line, and
+             * compensate scroll position if the element is above the current viewport.
              */
             function patchElement(el: Element, newHtml: string): void {
                 var rect = el.getBoundingClientRect();
+                var endLineMarker = el.querySelector(':scope > span[data-source-line]');
                 el.innerHTML = newHtml;
+                if (endLineMarker) el.appendChild(endLineMarker);
                 // If the element is above the viewport, adjust scroll to compensate
                 // (on-screen px: the measured height change times measureScale).
                 if (rect.bottom < 0) {
@@ -1085,7 +1090,7 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
                 var mermaidLib = win.mermaid;
                 var mPrefix = 'mp' + Date.now() + '_';
                 var mScale = typeof message.mermaidScale === 'number' ? message.mermaidScale : 0;
-                (async function () {
+                diagramsDrawn = (async function () {
                     for (var mi = 0; mi < message.mermaid.length; mi++) {
                         var mp = message.mermaid[mi];
                         if (mp.index < 0 || mp.index >= mermaidDiagrams.length) continue;
@@ -1124,6 +1129,7 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
                     // The drawn diagrams may have moved the tables.
                     refreshTableScroll(document.getElementById('preview-content'));
                     refreshFind();
+                    notifyDiagramViewers();
                 })().catch(function () { /* suppress unhandled rejection */ });
             } else if (Array.isArray(message.mermaid)) {
                 // Mermaid has not loaded yet (it is deferred): leave the new source in place
@@ -1152,7 +1158,21 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
         } else if (message && message.type === 'copyDiagramAsPng' && typeof message.svg === 'string') {
             handleSvgAsPng('copy', message.svg);
         } else if (message && message.type === 'exportAllDiagrams' && (message.format === 'svg' || message.format === 'png')) {
-            exportAllDiagramsFromWebview(message.format);
+            // A body update sent before this message is applied in a timer set earlier, so it comes first.
+            const exportFormat = message.format;
+            let exportStarted = false;
+            const exportDrawn = function (): void { exportStarted = true; exportAllDiagramsFromWebview(exportFormat); };
+            // An update that arrives during the wait starts another drawing: wait for that one too.
+            const exportOnceDrawn = function (): void {
+                const waited = diagramsDrawn;
+                const next = function (): void { if (waited === diagramsDrawn) exportDrawn(); else exportOnceDrawn(); };
+                waited.then(next, next);
+            };
+            setTimeout(function () {
+                exportOnceDrawn();
+                // A hidden page does not draw: the extension shows it.
+                setTimeout(function () { if (!exportStarted) vscode.postMessage({ type: 'exportAllDiagramsWaiting' }); }, 0);
+            }, 0);
         } else if (message && message.type === 'setZoom' && typeof message.zoom === 'number') {
             applyZoom(message.zoom);
         } else if (message && message.type === 'startOutline') {
@@ -1434,7 +1454,9 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
         const mermaidRenders = update.hasMermaid && typeof win.__renderMermaid === 'function';
         if (mermaidRenders) {
             // The drawn diagrams may have moved the tables.
-            win.__renderMermaid!().then(function () {
+            const drawn = win.__renderMermaid!();
+            diagramsDrawn = drawn;
+            drawn.then(function () {
                 refreshTableScroll(document.getElementById('preview-content'));
                 updateDiagramCursors();
                 refreshFind();
@@ -1448,6 +1470,8 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
                 jumpToLinkFragment();
             });
         } else {
+            // Mermaid that is still loading draws the diagrams of this body once it has loaded.
+            diagramsDrawn = (update.hasMermaid && win.__renderMermaidDone) || Promise.resolve();
             if (update.hasMermaid) showMermaidLoadError();
             refreshFind();
             updateDiagramCursors();
@@ -1800,8 +1824,10 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
         };
         var done = win.__renderMermaidDone;
         // A failed render still ends the wait for it.
-        if (done && typeof done.then === 'function') done.then(finish, finish);
-        else finish();
+        if (done && typeof done.then === 'function') {
+            diagramsDrawn = done;
+            done.then(finish, finish);
+        } else finish();
     };
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', onInitialLoad);

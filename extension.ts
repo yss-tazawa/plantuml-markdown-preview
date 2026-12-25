@@ -15,7 +15,7 @@ import * as vscode from 'vscode';
 import path from 'path';
 import { existsSync } from 'fs';
 import { execFile } from 'child_process';
-import { exportToHtml, exportToPdf, clearMdCache, handleExportEvent, readSourceBlocks, readSourceHeadings } from './src/exporter.js';
+import { exportToHtml, exportToPdf, clearMdCache, handleExportEvent, readSourceBlocks, readSourceDiagrams, readSourceHeadings } from './src/exporter.js';
 import { plantumlPlugin } from './src/renderer.js';
 import { clearCache, resolveIncludePath, extractIncludeFromLine, extractIncludePaths } from './src/plantuml.js';
 import { clearServerCache } from './src/plantuml-server.js';
@@ -32,7 +32,7 @@ import { initPreviewTextWidth, applyPreviewTextWidthSetting, getPreviewTextWidth
 import { currentLayoutExportOptions } from './src/text-column.js';
 import { snapPreviewZoom, DEFAULT_PREVIEW_ZOOM } from './src/preview-zoom-levels.js';
 import { PreviewManager } from './src/preview.js';
-import { execJava, extractPlantUmlBlocks, findLiveSourceDocument, isLiveSourceUri } from './src/utils.js';
+import { execJava, findLiveSourceDocument, isLiveSourceUri } from './src/utils.js';
 import { isMarkdownFile } from './src/markdown-files.js';
 import { getActiveReadingView, allReadingViews, removeReadingView, pickTargetPath, landsOnNotice, markdownViewShowing } from './src/preview-registry.js';
 import { otherSideOf, restoreDiffs } from './src/diff-views.js';
@@ -1145,6 +1145,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
             vscode.window.showErrorMessage(vscode.l10n.t('Export failed: {0}', vscode.l10n.t('No diagrams found in this file.')));
             return;
         }
+        if (!revision && !view) {
+            try {
+                await previewManager.showLatest(filePath, getConfig());
+            } catch (err) {
+                if ((err as Error).message !== 'Aborted') {
+                    vscode.window.showErrorMessage(vscode.l10n.t('Export failed: {0}', (err as Error).message));
+                }
+                return;
+            }
+        }
         const renderedText = revision ? revision.content : view ? view.getLastRenderedText() : previewManager.getLastRenderedText();
         if (renderedText !== null) handleExportEvent(renderedText, getConfig());
         try {
@@ -1334,7 +1344,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
             // The diagram's number counts the diagrams of the text the view rendered, which is
             // there even after the source tab is closed (the content at the revision for a revision preview).
             const text = revision ? revision.content : view ? view.getLastRenderedText() : previewManager.getLastRenderedText();
-            const block = text == null ? undefined : extractPlantUmlBlocks(text)[ctx.plantumlIndex];
+            const block = text == null ? undefined : readSourceDiagrams(text, getConfig()).plantuml[ctx.plantumlIndex];
             if (!filePath || !block) {
                 noDiagram();
                 return;

@@ -61,7 +61,7 @@ export class MermaidCompletionProvider implements vscode.CompletionItemProvider 
     private findBlockStart(doc: vscode.TextDocument, line: number): number {
         for (let i = line; i >= 0; i--) {
             const text = doc.lineAt(i).text;
-            if (text.match(DIAGRAM_FENCE_OPEN_RE)?.[1] === 'mermaid') return i + 1;
+            if (text.match(DIAGRAM_FENCE_OPEN_RE)?.[1].toLowerCase() === 'mermaid') return i + 1;
             if (i < line && DIAGRAM_FENCE_CLOSE_RE.test(text)) return 0;
         }
         return 0;

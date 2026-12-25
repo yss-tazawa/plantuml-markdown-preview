@@ -134,7 +134,8 @@ export const plantumlKeywords: readonly KeywordEntry[] = [
 
     // --- Color names (after-hash) — generated from PLANTUML_NAMED_COLORS ---
     ...([...PLANTUML_NAMED_COLORS.keys()].map(name => ({
-        label: name[0].toUpperCase() + name.slice(1),
+        // LightBlue, DarkRed: a capital after `light` and `dark` too.
+        label: name.replace(/^(?:light|dark)|[a-z]+$/g, word => word[0].toUpperCase() + word.slice(1)),
         kind: C,
         context: 'after-hash' as const,
     }))),

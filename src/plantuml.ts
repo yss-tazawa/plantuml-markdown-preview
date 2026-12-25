@@ -18,7 +18,7 @@ import * as vscode from 'vscode';
 import path from 'path';
 import type { ChildProcess } from 'child_process';
 import { existsSync } from 'fs';
-import { escapeHtml, ensureStartEndTags, errorHtml, LruCache, computeHash, resolveJavaCommand, spawnJava, spawnJavaSync, extractPlantUmlBlocks } from './utils.js';
+import { escapeHtml, ensureStartEndTags, errorHtml, LruCache, computeHash, resolveJavaCommand, spawnJava, spawnJavaSync } from './utils.js';
 import type { Config } from './config.js';
 
 /** Resolved config paths with defaults applied. */
@@ -123,20 +123,19 @@ export function extractIncludeFromLine(line: string, basePath: string): string |
 }
 
 /**
- * Collect all absolute `!include` file paths from PlantUML blocks in Markdown text.
+ * Collect all absolute `!include` file paths from the PlantUML blocks of a Markdown document.
  *
- * Extracts PlantUML fenced code blocks, then resolves every `!include` directive
- * in each block to an absolute path.
+ * Resolves every `!include` directive in each block to an absolute path.
  *
- * @param text - Full Markdown document text.
+ * @param blocks - PlantUML source texts.
  * @param config - Extension configuration (used to resolve the include base path).
  * @returns Set of absolute file paths referenced by `!include` directives.
  */
-export function collectIncludePaths(text: string, config: Config): Set<string> {
+export function collectIncludePaths(blocks: readonly string[], config: Config): Set<string> {
     const result = new Set<string>();
     const basePath = resolveIncludePath(config);
     if (!basePath) return result;
-    for (const block of extractPlantUmlBlocks(text)) {
+    for (const block of blocks) {
         for (const p of extractIncludePaths(block, basePath)) {
             result.add(p);
         }

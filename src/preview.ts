@@ -14,14 +14,14 @@
 import * as vscode from 'vscode';
 import path from 'path';
 import fs from 'fs';
-import { renderHtmlAsync, renderBodyAsync, getThemeCss, VSCODE_THEME_KEYS, LIGHT_THEME_KEYS, DARK_THEME_KEYS } from './exporter.js';
+import { renderHtmlAsync, renderBodyAsync, readSourceDiagrams, type SourceDiagrams, getThemeCss, VSCODE_THEME_KEYS, LIGHT_THEME_KEYS, DARK_THEME_KEYS } from './exporter.js';
 import { listThemesAsync, prefetchThemes, clearCache, resolveIncludePath, collectIncludePaths, renderAllLocal } from './plantuml.js';
 import { clearServerCache, renderToSvgServer } from './plantuml-server.js';
 import { getLocalServerUrl, isLocalServerRunning, handleServerEvent } from './local-server.js';
 import { scalePlantUmlSvg, scaleD2Svg } from './renderer.js';
 import { renderD2ToSvg } from './d2-renderer.js';
 import { getScrollSyncScriptTag } from './scroll-sync.js';
-import { getNonce, extractPlantUmlBlocks, PLANTUML_FENCE_TEST_RE, extractMermaidBlocks, MERMAID_FENCE_TEST_RE, extractD2Blocks, D2_FENCE_TEST_RE, escapeHtml, errorHtml, errorPage, buildThemeItems, showThemeQuickPick, isLiveSourceUri, findLiveSourceDocument, rootFolderOf } from './utils.js';
+import { getNonce, INCLUDE_DIRECTIVE_RE, escapeHtml, errorHtml, errorPage, buildThemeItems, showThemeQuickPick, isLiveSourceUri, findLiveSourceDocument, rootFolderOf } from './utils.js';
 import { fileNameWithoutExtension, isMarkdownFile } from './markdown-files.js';
 import { CONFIG_SECTION, MERMAID_THEME_KEYS, D2_THEME_KEYS, D2_THEME_MAP, type Config } from './config.js';
 import { updateDiagramViewer, closeStaleViewers, disposeViewersOf, releaseDiagramsOf, setPendingSaveDiagram, getPendingDiagramContext, handlePngFromPreview, handleCopyResult } from './diagram-viewer.js';
@@ -67,6 +67,9 @@ let previewIdSeq = 0;
 export function nextPreviewId(): number {
     return ++previewIdSeq;
 }
+
+/** The diagrams of a text that has none. */
+const NO_DIAGRAMS: SourceDiagrams = { plantuml: [], mermaid: [], d2: [], rest: '' };
 
 // =====================================================================
 // Links to files
@@ -320,11 +323,9 @@ export class PreviewManager implements vscode.Disposable {
     private includePaths = new Set<string>();
 
     // -- diagram patch mode ---------------------------------------------
-    /** Previous block lists for patch-mode diffing, keyed by diagram type. */
-    private lastPlantUmlBlocks: string[] = [];
-    private lastMermaidBlocks: string[] = [];
-    private lastD2Blocks: string[] = [];
-    /** Previous full text for patch-mode non-diagram text comparison. */
+    /** Diagrams of the last rendered text for patch-mode diffing. */
+    private lastDiagrams: SourceDiagrams = NO_DIAGRAMS;
+    /** Previous full text; null until the current file is rendered, and after a render that failed. */
     private lastRenderedText: string | null = null;
 
     // -- scroll sync --------------------------------------------------
@@ -379,28 +380,21 @@ export class PreviewManager implements vscode.Disposable {
 
     // -- pure / stateless helpers --------------------------------------
 
-    /** Extract all diagram fence blocks (PlantUML, Mermaid, D2) for change detection. */
+    /** Read the diagrams of a text with the current settings. */
+    private readDiagrams(text: string): SourceDiagrams {
+        return this.lastConfig ? readSourceDiagrams(text, this.lastConfig) : NO_DIAGRAMS;
+    }
+
+    /** Join all diagram blocks (PlantUML, Mermaid, D2) for change detection. */
     private extractDiagramContent(text: string): string {
-        const parts: string[] = [];
-        const plantumlBlocks = extractPlantUmlBlocks(text);
-        if (plantumlBlocks.length) {
-            parts.push(...plantumlBlocks.map(b => b.trim()));
-        }
-        const mermaidBlocks = extractMermaidBlocks(text);
-        if (mermaidBlocks.length) {
-            parts.push(...mermaidBlocks.map(b => b.trim()));
-        }
-        const d2Blocks = extractD2Blocks(text);
-        if (d2Blocks.length) {
-            parts.push(...d2Blocks.map(b => b.trim()));
-        }
-        return parts.join('\n---\n');
+        const { plantuml, mermaid, d2 } = this.readDiagrams(text);
+        return [...plantuml, ...mermaid, ...d2].map(b => b.trim()).join('\n---\n');
     }
 
     /** Collect all `!include` paths from PlantUML blocks and update the tracking set. */
     private updateIncludePaths(text: string): void {
         if (!this.lastConfig) { this.includePaths = new Set<string>(); return; }
-        this.includePaths = collectIncludePaths(text, this.lastConfig);
+        this.includePaths = collectIncludePaths(this.readDiagrams(text).plantuml, this.lastConfig);
     }
 
     /** Calculate the maximum scroll top-line for proportional mapping. */
@@ -595,9 +589,7 @@ export class PreviewManager implements vscode.Disposable {
         this.pendingShowRender = false;
         this.linkFragment = null;
         this.hiddenSinceShown = false;
-        this.lastPlantUmlBlocks = [];
-        this.lastMermaidBlocks = [];
-        this.lastD2Blocks = [];
+        this.lastDiagrams = NO_DIAGRAMS;
         this.lastRenderedText = null;
 
         if (this.firstRenderResolve) { this.firstRenderResolve(); this.firstRenderResolve = null; }
@@ -620,14 +612,19 @@ export class PreviewManager implements vscode.Disposable {
         }
     }
 
-    /** Run deferred tasks after the first render (theme prefetch, resolve firstRenderPromise). */
-    private fireDeferredWork(): void {
+    /**
+     * Run deferred tasks after the first render (theme prefetch, resolve firstRenderPromise).
+     *
+     * @param first - The firstRenderResolve of the render that ended: a render that was replaced
+     *   ends too, and must not resolve the promise of the one that replaced it.
+     */
+    private fireDeferredWork(first: (() => void) | null): void {
         if (this.lastConfig && this.lastConfig.renderMode !== 'server') {
             prefetchThemes(this.lastConfig);
         }
-        if (this.firstRenderResolve) {
-            this.firstRenderResolve();
+        if (first && this.firstRenderResolve === first) {
             this.firstRenderResolve = null;
+            first();
         }
     }
 
@@ -824,10 +821,7 @@ export class PreviewManager implements vscode.Disposable {
             if (event.document.uri.fsPath !== this.currentFilePath) return;
             if (this.debounceTimer) clearTimeout(this.debounceTimer);
             const text = event.document.getText();
-            const currentDiagramContent = this.extractDiagramContent(text);
-            const { debounceNoDiagramChangeMs, debounceDiagramChangeMs } = this.lastConfig;
-            const delay = currentDiagramContent !== this.lastDiagramContent ? debounceDiagramChangeMs : debounceNoDiagramChangeMs;
-            this.debounceTimer = setTimeout(() => {
+            const render = (currentDiagramContent: string): void => {
                 this.debounceTimer = null;
                 this.lastDiagramContent = currentDiagramContent;
                 // Patch mode: if only diagram block contents changed (same counts, same surrounding text),
@@ -841,7 +835,16 @@ export class PreviewManager implements vscode.Disposable {
                     return;
                 }
                 void this.renderPanel(text).catch(err => this.outputChannel.appendLine(`[render error] ${err}`));
-            }, delay);
+            };
+            const { debounceNoDiagramChangeMs, debounceDiagramChangeMs } = this.lastConfig;
+            const firstDelay = Math.min(debounceNoDiagramChangeMs, debounceDiagramChangeMs);
+            // The diagrams are read once typing pauses, not at every change; the rest of the delay follows.
+            this.debounceTimer = setTimeout(() => {
+                const currentDiagramContent = this.extractDiagramContent(text);
+                const delay = currentDiagramContent !== this.lastDiagramContent ? debounceDiagramChangeMs : debounceNoDiagramChangeMs;
+                if (delay > firstDelay) this.debounceTimer = setTimeout(() => render(currentDiagramContent), delay - firstDelay);
+                else render(currentDiagramContent);
+            }, firstDelay);
         });
 
         // A Reading View does not sync scrolling with the source.
@@ -931,37 +934,35 @@ export class PreviewManager implements vscode.Disposable {
     private async tryPatchDiagrams(text: string): Promise<boolean> {
         if (!this.panel || !this.lastConfig || !this.lastRenderedText) return false;
 
-        const newPuml = extractPlantUmlBlocks(text);
-        const newMmd = extractMermaidBlocks(text);
-        const newD2 = extractD2Blocks(text);
+        const newDiagrams = this.readDiagrams(text);
+        const { plantuml: newPuml, mermaid: newMmd, d2: newD2 } = newDiagrams;
+        const { plantuml: lastPuml, mermaid: lastMmd, d2: lastD2 } = this.lastDiagrams;
 
         // Block counts must match
-        if (newPuml.length !== this.lastPlantUmlBlocks.length) return false;
-        if (newMmd.length !== this.lastMermaidBlocks.length) return false;
-        if (newD2.length !== this.lastD2Blocks.length) return false;
+        if (newPuml.length !== lastPuml.length) return false;
+        if (newMmd.length !== lastMmd.length) return false;
+        if (newD2.length !== lastD2.length) return false;
 
         // At least one block must have actually changed
         let hasChange = false;
         for (let i = 0; i < newPuml.length && !hasChange; i++) {
-            if (newPuml[i].trim() !== this.lastPlantUmlBlocks[i].trim()) hasChange = true;
+            if (newPuml[i].trim() !== lastPuml[i].trim()) hasChange = true;
         }
         for (let i = 0; i < newMmd.length && !hasChange; i++) {
-            if (newMmd[i].trim() !== this.lastMermaidBlocks[i].trim()) hasChange = true;
+            if (newMmd[i].trim() !== lastMmd[i].trim()) hasChange = true;
         }
         for (let i = 0; i < newD2.length && !hasChange; i++) {
-            if (newD2[i].trim() !== this.lastD2Blocks[i].trim()) hasChange = true;
+            if (newD2[i].trim() !== lastD2[i].trim()) hasChange = true;
         }
         if (!hasChange) return false;
 
-        // Non-diagram text must be identical
-        const strip = (s: string, ...blockLists: string[][]) => {
-            let r = s;
-            for (const blocks of blockLists) for (const b of blocks) r = r.split(b).join('');
-            return r;
-        };
-        if (strip(text, newPuml, newMmd, newD2) !== strip(this.lastRenderedText, this.lastPlantUmlBlocks, this.lastMermaidBlocks, this.lastD2Blocks)) {
+        // Non-diagram text must be identical, and so must its line numbers, which the page scrolls by
+        if (newDiagrams.rest !== this.lastDiagrams.rest) {
             return false;
         }
+
+        // The page keeps whether a diagram has an !include, which its right-click menu depends on.
+        if (newPuml.some((b, i) => INCLUDE_DIRECTIVE_RE.test(b) !== INCLUDE_DIRECTIVE_RE.test(lastPuml[i]))) return false;
 
         // --- Patch mode confirmed: render changed blocks only ---
         if (this.renderAbortController) this.renderAbortController.abort();
@@ -975,7 +976,7 @@ export class PreviewManager implements vscode.Disposable {
             const d2Patches: { index: number; svg: string }[] = [];
 
             // --- PlantUML patches ---
-            if (newPuml.some((b, i) => b.trim() !== this.lastPlantUmlBlocks[i]?.trim())) {
+            if (newPuml.some((b, i) => b.trim() !== lastPuml[i]?.trim())) {
                 let serverConfig: Config | undefined;
                 if (this.lastConfig.renderMode === 'local-server') {
                     // Not running: the full render starts the server (once) and shows
@@ -989,7 +990,7 @@ export class PreviewManager implements vscode.Disposable {
                 // Collect changed block indices
                 const changedIndices: number[] = [];
                 for (let i = 0; i < newPuml.length; i++) {
-                    if (newPuml[i].trim() !== this.lastPlantUmlBlocks[i].trim()) changedIndices.push(i);
+                    if (newPuml[i].trim() !== lastPuml[i].trim()) changedIndices.push(i);
                 }
                 if (changedIndices.length > 0 && !signal.aborted) {
                     if (serverConfig) {
@@ -1017,7 +1018,7 @@ export class PreviewManager implements vscode.Disposable {
 
             // --- Mermaid patches (send source to webview for client-side rendering) ---
             for (let i = 0; i < newMmd.length; i++) {
-                if (newMmd[i].trim() !== this.lastMermaidBlocks[i].trim()) {
+                if (newMmd[i].trim() !== lastMmd[i].trim()) {
                     mermaidPatches.push({ index: i, source: newMmd[i].trim() });
                 }
             }
@@ -1025,7 +1026,7 @@ export class PreviewManager implements vscode.Disposable {
             // --- D2 patches (Wasm rendering) ---
             for (let i = 0; i < newD2.length; i++) {
                 if (signal.aborted) return true;
-                if (newD2[i].trim() === this.lastD2Blocks[i].trim()) continue;
+                if (newD2[i].trim() === lastD2[i].trim()) continue;
                 try {
                     const themeID = D2_THEME_MAP.get(this.lastConfig!.d2Theme) ?? 0;
                     const rawSvg = await renderD2ToSvg(newD2[i].trim(), themeID, this.lastConfig!.d2Layout, signal);
@@ -1057,9 +1058,7 @@ export class PreviewManager implements vscode.Disposable {
             if (pumlPatches.length === 0 && mermaidPatches.length === 0 && d2Patches.length === 0) {
                 return false;
             }
-            this.lastPlantUmlBlocks = newPuml;
-            this.lastMermaidBlocks = newMmd;
-            this.lastD2Blocks = newD2;
+            this.lastDiagrams = newDiagrams;
             this.lastRenderedText = text;
             this.updateIncludePaths(text);
             if (this.panel) diffViewRendered(this.panel);
@@ -1145,7 +1144,7 @@ export class PreviewManager implements vscode.Disposable {
 
                 // The page keeps the overlay while it renders its Mermaid diagrams, when this render
                 // shows the overlay or the page replaces the "Rendering..." placeholder.
-                const startsLoading = (loading || this.pageToken === null) && MERMAID_FENCE_TEST_RE.test(text);
+                const startsLoading = (loading || this.pageToken === null) && this.readDiagrams(text).mermaid.length > 0;
                 const linkFragment = this.linkFragmentOfFile();
                 const renderOptions = {
                     sourceMap: true,
@@ -1296,12 +1295,11 @@ export class PreviewManager implements vscode.Disposable {
             if (!htmlReplaced && this.panel) {
                 void this.panel.webview.postMessage({ type: 'hideLoading' });
             }
-            if (htmlReplaced) {
+            if (htmlReplaced || (this.lastRenderFailed && this.renderSeq === mySeq && !signal.aborted)) {
                 this.updateIncludePaths(text);
-                this.lastPlantUmlBlocks = extractPlantUmlBlocks(text);
-                this.lastMermaidBlocks = extractMermaidBlocks(text);
-                this.lastD2Blocks = extractD2Blocks(text);
-                this.lastRenderedText = text;
+                // After a render that failed there is no diagram to patch or export: the next edit renders all of the page.
+                this.lastDiagrams = this.lastRenderFailed ? NO_DIAGRAMS : this.readDiagrams(text);
+                this.lastRenderedText = this.lastRenderFailed ? null : text;
                 if (this.panel) diffViewRendered(this.panel);
             }
         }
@@ -1311,16 +1309,18 @@ export class PreviewManager implements vscode.Disposable {
     private renderPanelWithLoading(text: string): void {
         if (!this.panel || !this.lastConfig) return;
 
+        const first = this.firstRenderResolve;
         if (this.loadingRenderTimer) { clearTimeout(this.loadingRenderTimer); this.loadingRenderTimer = null; }
         if (this.loadingResolve) { this.loadingResolve(); this.loadingResolve = null; }
 
-        const hasDiagram = PLANTUML_FENCE_TEST_RE.test(text) || MERMAID_FENCE_TEST_RE.test(text) || D2_FENCE_TEST_RE.test(text);
+        const { plantuml, mermaid, d2 } = this.readDiagrams(text);
+        const hasDiagram = plantuml.length + mermaid.length + d2.length > 0;
         if (!hasDiagram) {
             this.suppressLoadingNotification = false;
             void this.renderPanel(text).catch(err => {
                 this.outputChannel.appendLine(`[render error] ${err}`);
             }).finally(() => {
-                this.fireDeferredWork();
+                this.fireDeferredWork(first);
             });
             return;
         }
@@ -1340,7 +1340,7 @@ export class PreviewManager implements vscode.Disposable {
                 this.outputChannel.appendLine(`[render error] ${err}`);
             }).finally(() => {
                 if (this.loadingResolve) { this.loadingResolve(); this.loadingResolve = null; }
-                this.fireDeferredWork();
+                this.fireDeferredWork(first);
             });
         };
 
@@ -1462,10 +1462,11 @@ export class PreviewManager implements vscode.Disposable {
     /** Whether the most recent render attempt failed. */
     getLastRenderFailed(): boolean { return this.lastRenderFailed; }
 
-    /** Source text of the most recent completed render. Updates for both the initial
-     *  full render and later body/patch updates, which reach the webview by message
-     *  and so never appear in `panel.webview.html` — this is what integration tests
-     *  observe to tell which revision of a file the preview is actually showing. */
+    /** Source text of the most recent completed render of the current file, or null while the
+     *  page shows no render of it. Updates for both the initial full render and later
+     *  body/patch updates, which reach the webview by message and so never appear in
+     *  `panel.webview.html` — this is what integration tests observe to tell which
+     *  revision of a file the preview is actually showing. */
     getLastRenderedText(): string | null { return this.lastRenderedText; }
 
     /** Markup produced by the most recent completed render. */
@@ -1512,6 +1513,8 @@ export class PreviewManager implements vscode.Disposable {
             this.lastAtBottom = false;
             this.pendingScrollRestore = true;
             this.lastDiagramContent = '';
+            this.lastDiagrams = NO_DIAGRAMS;
+            this.lastRenderedText = null;
             disposeViewersOf(this.id);
         }
         this.currentFilePath = filePath;
@@ -1549,6 +1552,59 @@ export class PreviewManager implements vscode.Disposable {
         // (!initialHtmlSet || pendingScrollRestore) branch from the active editor —
         // no need to set lastScrollLine here as well.
         return this.renderFirst(filePath);
+    }
+
+    /**
+     * Show the latest text of a file in the open preview, for an export of what the preview shows:
+     * another file, an edit not rendered yet and a hidden preview are rendered first.
+     *
+     * @param filePath - Absolute path to the Markdown file.
+     * @param config - Current extension configuration snapshot.
+     * @returns Settles when the text is rendered.
+     * @throws When the file cannot be read or rendered, or with the message `Aborted` when the preview is closed.
+     */
+    async showLatest(filePath: string, config: Config): Promise<void> {
+        const panel = this.panel;
+        // Each round renders the text read in it; a file that keeps changing is exported as last rendered.
+        for (let renders = 0, waits = 0; ;) {
+            const text = findLiveSourceDocument(filePath)?.getText() ?? await fs.promises.readFile(filePath, 'utf8');
+            if (!panel || this.panel !== panel) throw new Error('Aborted');
+            const shown = this.currentFilePath === filePath;
+            if (shown && (this.loadingRenderTimer || this.renderAbortController || (this.debounceTimer && waits++ < 20))) {
+                await new Promise(resolve => setTimeout(resolve, 50));
+                continue;
+            }
+            if (shown && !this.pendingShowRender && this.lastRenderedText === text) return;
+            if (renders === 3 || (renders > 0 && this.lastRenderFailed)) {
+                if (shown && !this.pendingShowRender && this.lastRenderedText !== null) return;
+                throw new Error(vscode.l10n.t('The diagram is not rendered, so it cannot be saved or copied.'));
+            }
+            renders++;
+            // A hidden preview renders only once it is shown.
+            if (!panel.visible) await this.revealPanel(panel);
+            if (this.panel !== panel) throw new Error('Aborted');
+            await this.open(filePath, config, true);
+        }
+    }
+
+    /**
+     * Bring a hidden panel to the front of its group.
+     *
+     * @param panel - The panel.
+     * @returns Settles when it is shown or closed.
+     */
+    private revealPanel(panel: vscode.WebviewPanel): Promise<void> {
+        return new Promise(resolve => {
+            const listeners = [
+                panel.onDidChangeViewState(() => { if (panel.visible) settle(); }),
+                panel.onDidDispose(() => settle()),
+            ];
+            function settle(): void {
+                for (const listener of listeners) listener.dispose();
+                resolve();
+            }
+            panel.reveal(undefined, true);
+        });
     }
 
     /**
@@ -1692,18 +1748,18 @@ export class PreviewManager implements vscode.Disposable {
                         // Nothing else to show: replace the "Rendering..." page.
                         this.setWebviewHtml(errorPage(vscode.l10n.t('File not found: {0}', filePath)));
                     }
-                    this.fireDeferredWork();
+                    this.fireDeferredWork(resolve);
                     return;
                 }
                 if (this.currentFilePath !== filePath) {
-                    this.fireDeferredWork();
+                    this.fireDeferredWork(resolve);
                     return;
                 }
                 this.lastDiagramContent = this.extractDiagramContent(text);
                 this.renderPanelWithLoading(text);
             }).catch(() => {
                 this.suppressLoadingNotification = false;
-                this.fireDeferredWork();
+                this.fireDeferredWork(resolve);
             });
         });
     }
