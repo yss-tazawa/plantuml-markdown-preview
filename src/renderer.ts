@@ -6,6 +6,7 @@
  * Non-plantuml fence blocks are optionally wrapped with a data-source-line div
  * (when the source_map core rule in exporter.ts sets token.meta.sourceLine).
  */
+import { INCLUDE_DIRECTIVE_RE } from './utils.js';
 import type MarkdownIt from 'markdown-it';
 import type { Options as MarkdownItOptions } from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs' with { "resolution-mode": "import" };
@@ -188,7 +189,7 @@ export function plantumlPlugin(md: MarkdownIt, config: Config): MarkdownIt {
         const preRendered = renderEnv?.preRenderedSvgs?.get(token.content.trim());
         const rawSvg = preRendered ?? renderToSvg(token.content, config);
         const svg = scalePlantUmlSvg(rawSvg, renderEnv?.plantumlScale ?? config.plantumlScale);
-        const hasInclude = /^\s*!include(?:_once|_many|sub)?\s+/m.test(token.content);
+        const hasInclude = INCLUDE_DIRECTIVE_RE.test(token.content);
         return `<div class="plantuml-diagram"${lineAttr}${hasInclude ? ' data-has-include' : ''} data-vscode-context='{"webviewSection":"diagram","preventDefaultContextMenuItems":false}'>${svg}${endLineMarker}</div>\n`;
     };
 

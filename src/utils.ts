@@ -94,93 +94,17 @@ export function errorPage(message: string): string {
 }
 
 /**
- * Regex to match ```plantuml fenced code blocks and capture their content.
- * Allows 0-3 spaces of indentation on opening/closing fences (CommonMark spec).
- * Closing fence must be followed only by optional spaces/tabs then end-of-line
- * (CommonMark: text after the closing fence means it is not a valid closing fence).
- * A closing fence right after the opening one ends an empty block, whose capture is undefined.
- * Use with `new RegExp(source, flags)` to get a fresh stateful copy for `exec()` loops.
- */
-export const PLANTUML_FENCE_RE_SOURCE = '^ {0,3}```plantuml[ \\t]*\\n(?:([\\s\\S]*?)\\n)?? {0,3}```[ \\t]*$';
-
-/**
  * Regex matching a Markdown fenced code block opener for diagram languages.
- * Captures the language identifier (plantuml, mermaid, d2).
+ * Captures the language identifier (plantuml, mermaid, d2), in the case it is written in.
  * Allows optional trailing text after the language (CommonMark info string).
  */
-export const DIAGRAM_FENCE_OPEN_RE = /^\s*```(plantuml|mermaid|d2)(\s.*)?$/;
+export const DIAGRAM_FENCE_OPEN_RE = /^\s*```(plantuml|mermaid|d2)(\s.*)?$/i;
 
 /** Regex matching a Markdown fenced code block closing fence. */
 export const DIAGRAM_FENCE_CLOSE_RE = /^\s*```\s*$/;
 
-/** Simple test regex to detect ```plantuml fenced code blocks (no capture). */
-export const PLANTUML_FENCE_TEST_RE = /^ {0,3}```plantuml/im;
-
-/** Simple test regex to detect ```mermaid fenced code blocks (no capture). */
-export const MERMAID_FENCE_TEST_RE = /^ {0,3}```mermaid/im;
-
-/** Regex source for ```mermaid fenced code blocks (with capture). */
-export const MERMAID_FENCE_RE_SOURCE = '^ {0,3}```mermaid[ \\t]*\\n(?:([\\s\\S]*?)\\n)?? {0,3}```[ \\t]*$';
-
-/** Simple test regex to detect ```d2 fenced code blocks (no capture). */
-export const D2_FENCE_TEST_RE = /^ {0,3}```d2/im;
-
-/** Regex source for ```d2 fenced code blocks (with capture). */
-export const D2_FENCE_RE_SOURCE = '^ {0,3}```d2[ \\t]*\\n(?:([\\s\\S]*?)\\n)?? {0,3}```[ \\t]*$';
-
-/**
- * Extract PlantUML block contents from Markdown source in document order.
- *
- * @param source - Raw Markdown text.
- * @returns Array of PlantUML source text strings.
- */
-export function extractPlantUmlBlocks(source: string): string[] {
-    return extractFencedBlocks(source, PLANTUML_FENCE_RE_SOURCE);
-}
-
-/**
- * Extract Mermaid block contents from Markdown source in document order.
- *
- * @param source - Raw Markdown text.
- * @returns Array of Mermaid source text strings.
- */
-export function extractMermaidBlocks(source: string): string[] {
-    return extractFencedBlocks(source, MERMAID_FENCE_RE_SOURCE);
-}
-
-/**
- * Extract D2 block contents from Markdown source in document order.
- *
- * @param source - Raw Markdown text.
- * @returns Array of D2 source text strings.
- */
-export function extractD2Blocks(source: string): string[] {
-    return extractFencedBlocks(source, D2_FENCE_RE_SOURCE);
-}
-
-/**
- * Extract fenced code block contents matching a given regex source.
- *
- * @param source - Raw Markdown text.
- * @param reSource - Regular expression source string with a capture group for block content.
- * @returns Array of captured block content strings in document order.
- */
-function extractFencedBlocks(source: string, reSource: string): string[] {
-    // Normalize CRLF/CR to LF before matching. The fence patterns anchor on `\n`,
-    // so on Windows (CRLF) files the opening fence ```lang\r\n would not match and
-    // extraction returned []. Normalizing also makes the captured block content
-    // use LF, matching markdown-it's token.content (which it normalizes to LF) so
-    // the pre-rendered SVG map lookups in the fence renderer hit instead of falling
-    // back to raw source (D2) or synchronous rendering (PlantUML).
-    const normalized = source.replace(/\r\n?/g, '\n');
-    const blocks: string[] = [];
-    const re = new RegExp(reSource, 'gim');
-    let match;
-    while ((match = re.exec(normalized)) !== null) {
-        blocks.push(match[1] ?? '');
-    }
-    return blocks;
-}
+/** Regex matching a PlantUML diagram with an `!include` directive. */
+export const INCLUDE_DIRECTIVE_RE = /^\s*!include(?:_once|_many|sub)?\s+/m;
 
 /**
  * Simple LRU cache backed by a Map.

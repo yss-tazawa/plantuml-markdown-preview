@@ -20,6 +20,7 @@ import crypto from 'crypto';
 import { spawn } from 'child_process';
 import http from 'http';
 import MarkdownIt, { type Options as MarkdownItOptions } from 'markdown-it';
+import type Token from 'markdown-it/lib/token.mjs' with { "resolution-mode": "import" };
 import hljs from 'highlight.js/lib/core';
 import { HLJS_ALIASES, HLJS_GRAMMAR_DEPS, HLJS_GRAMMAR_LOADERS } from './hljs-languages.js';
 import { plantumlPlugin, type RenderEnv } from './renderer.js';
@@ -27,7 +28,7 @@ import * as vscode from 'vscode';
 import { renderAllLocal } from './plantuml.js';
 import { renderAllServer, MAX_LOCAL_SERVER_CONCURRENCY } from './plantuml-server.js';
 import { getLocalServerUrl, waitForLocalServer, ensureLocalServerStarted, localServerUnavailableMessage, handleServerEvent } from './local-server.js';
-import { escapeHtml, extractPlantUmlBlocks, extractD2Blocks, errorHtml, rootFolderOf } from './utils.js';
+import { escapeHtml, errorHtml, rootFolderOf } from './utils.js';
 import { copyImages, embedImages } from './export-images.js';
 import { renderAllD2 } from './d2-renderer.js';
 import { findBrowser } from './browser-finder.js';
@@ -335,6 +336,20 @@ function addRangesToRawBlocks(md: MarkdownIt): void {
 }
 
 /**
+ * The text a heading shows, which its id is made from: the text of a link without its URL, and the
+ * alt text of an image.
+ *
+ * @param children - Inline tokens of the heading.
+ * @returns The text.
+ */
+function headingIdText(children: readonly Token[]): string {
+    return children.map(token =>
+        token.type === 'softbreak' || token.type === 'hardbreak' ? ' '
+            : token.type === 'html_inline' ? ''
+                : token.type === 'image' ? headingIdText(token.children ?? []) : token.content).join('');
+}
+
+/**
  * Return a markdown-it instance with highlight.js and plantumlPlugin applied.
  *
  * When withSourceMap is true, a core rule (`source_map`) is added to attach
@@ -402,18 +417,19 @@ function getOrCreateMd(config: Config, withSourceMap?: boolean): MarkdownIt {
      *
      * Generates URL-friendly slugs from heading text. When duplicate slugs occur,
      * appends a numeric suffix (e.g. `introduction-1`, `introduction-2`) to ensure
-     * each id is unique within the document.
+     * each id is unique within the document, also when a heading is written `introduction-1`.
      *
      * @param state - markdown-it core state containing the token stream.
      */
     md.core.ruler.push('heading_ids', function (state) {
         const slugCount = new Map<string, number>();
+        const usedIds = new Set<string>();
         for (let i = 0; i < state.tokens.length; i++) {
             const token = state.tokens[i];
             if (token.type === 'heading_open') {
                 const inline = state.tokens[i + 1];
                 if (inline && inline.type === 'inline' && inline.content) {
-                    const slug = inline.content
+                    const slug = headingIdText(inline.children ?? [])
                         .toLowerCase()
                         .replace(/<[^>]*>/g, '')
                         .replace(/[^\p{L}\p{N}\s_-]/gu, '')
@@ -421,9 +437,12 @@ function getOrCreateMd(config: Config, withSourceMap?: boolean): MarkdownIt {
                         .replace(/-+/g, '-')
                         .replace(/^-|-$/g, '');
                     if (slug) {
-                        const count = slugCount.get(slug) ?? 0;
+                        let count = slugCount.get(slug) ?? 0;
+                        let id = count === 0 ? slug : `${slug}-${count}`;
+                        while (usedIds.has(id)) id = `${slug}-${++count}`;
                         slugCount.set(slug, count + 1);
-                        token.attrSet('id', count === 0 ? slug : `${slug}-${count}`);
+                        usedIds.add(id);
+                        token.attrSet('id', id);
                     }
                 }
             }
@@ -500,7 +519,7 @@ export async function renderBodyAsync(
 ): Promise<{ bodyHtml: string; hasMermaid: boolean; hasTableScrollFrame: boolean }> {
     // fs.readFile and git show keep a leading BOM, which would stop the front matter at the top from being read.
     if (source.charCodeAt(0) === 0xFEFF) source = source.slice(1);
-    const blocks = extractPlantUmlBlocks(source);
+    const { plantuml: blocks, d2: d2Blocks } = readSourceDiagrams(source, config);
     let preRenderedSvgs: Map<string, string> | undefined;
 
     if (blocks.length > 0) {
@@ -524,7 +543,6 @@ export async function renderBodyAsync(
     }
 
     // --- D2 pre-rendering ---
-    const d2Blocks = extractD2Blocks(source);
     let preRenderedD2Svgs: Map<string, string> | undefined;
     if (d2Blocks.length > 0 && !signal?.aborted) {
         preRenderedD2Svgs = await renderAllD2(d2Blocks, config, signal);
@@ -581,6 +599,49 @@ export function readSourceBlocks(source: string, config: Config): [number, numbe
     return getOrCreateMd(config, true).parse(source, {}).flatMap(({ level, map }) => level === 0 && map ? [map] : []);
 }
 
+/** The diagrams of a Markdown source, each kind in the order of the page. */
+export interface SourceDiagrams {
+    readonly plantuml: string[];
+    readonly mermaid: string[];
+    readonly d2: string[];
+    /** The source with the lines inside the diagrams left empty, so it also changes with their number. */
+    readonly rest: string;
+}
+
+/** Matches in a source that may have a diagram; one that does not match has none. */
+const DIAGRAM_FENCE_RE = /(?:```|~~~)[ \t]*(?:plantuml|mermaid|d2)/i;
+
+/** The diagrams read last, with what they were read from. */
+let lastSourceDiagrams: { md: MarkdownIt; source: string; diagrams: SourceDiagrams } | null = null;
+
+/**
+ * Read the diagrams of a Markdown source with the rules of the preview, without rendering it: the
+ * code blocks the page draws as diagrams, wherever they are (a list, a quote, a footnote), and no
+ * example inside another code block.
+ *
+ * @param source - Raw Markdown text.
+ * @param config - Current extension settings.
+ * @returns The diagrams, each text as the renderer gets it.
+ */
+export function readSourceDiagrams(source: string, config: Config): SourceDiagrams {
+    if (source.charCodeAt(0) === 0xFEFF) source = source.slice(1);
+    if (!DIAGRAM_FENCE_RE.test(source)) return { plantuml: [], mermaid: [], d2: [], rest: source };
+    const md = getOrCreateMd(config, true);
+    if (lastSourceDiagrams?.md === md && lastSourceDiagrams.source === source) return lastSourceDiagrams.diagrams;
+    const diagramsOf = { plantuml: [] as string[], mermaid: [] as string[], d2: [] as string[] };
+    const found = new Map<string, string[]>(Object.entries(diagramsOf));
+    const lines = source.split(/\r\n?|\n/);
+    for (const { type, info, content, map } of md.parse(source, {})) {
+        const blocks = type === 'fence' ? found.get(info.trim().toLowerCase()) : undefined;
+        if (!blocks) continue;
+        blocks.push(content);
+        if (map) lines.fill('', map[0] + 1, map[1]);
+    }
+    const diagrams = { ...diagramsOf, rest: lines.join('\n') };
+    lastSourceDiagrams = { md, source, diagrams };
+    return diagrams;
+}
+
 /**
  * Report an export of a document with PlantUML diagrams to the local server as an
  * event ({@link handleServerEvent}), before its render: a server that stopped
@@ -590,7 +651,7 @@ export function readSourceBlocks(source: string, config: Config): [number, numbe
  * @param config - Current extension settings.
  */
 export function handleExportEvent(source: string, config: Config): void {
-    if (extractPlantUmlBlocks(source).length > 0) handleServerEvent(config, { checkJava: true });
+    if (readSourceDiagrams(source, config).plantuml.length > 0) handleServerEvent(config, { checkJava: true });
 }
 
 /**
