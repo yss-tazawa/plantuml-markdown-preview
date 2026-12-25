@@ -943,6 +943,44 @@ export function imageAltPlugin(md: MarkdownIt): void {
     });
 }
 
+/**
+ * Lets a document use a link or image reference any number of times. markdown-it stops reading references
+ * once their URLs and titles add up to more than 100,000 characters or the length of the document, whichever
+ * is greater, so the second use of a large `data:` image was shown as text.
+ *
+ * @param md - markdown-it instance.
+ */
+export function referenceLimitPlugin(md: MarkdownIt): void {
+    md.core.ruler.before('inline', 'reference_limit', (state) => {
+        // The inline rule sets the limit in env and reads the inline content in the same call.
+        Object.defineProperty(state.env, 'referenceBudget', { get: () => undefined, set: () => {}, configurable: true });
+    });
+}
+
+/**
+ * Keeps inline math inside the text being read. The KaTeX plugin looks for the closing `$` in the whole
+ * source, and markdown-it reads the alt text of an image in place, so a `$` in an alt text was paired with
+ * one after the image. Call it after the KaTeX plugin.
+ *
+ * @param md - markdown-it instance.
+ */
+export function mathRangePlugin(md: MarkdownIt): void {
+    const rules = (md.inline.ruler as unknown as { __rules__: Array<{ name: string; fn: RuleInline }> }).__rules__;
+    for (const name of ['math_inline', 'math_inline_block']) {
+        const rule = rules.find((r) => r.name === name)!.fn;
+        md.inline.ruler.at(name, (state, silent) => {
+            const src = state.src;
+            if (src[state.pos] !== '$' || state.posMax === src.length) return rule(state, silent);
+            state.src = src.slice(0, state.posMax);
+            try {
+                return rule(state, silent);
+            } finally {
+                state.src = src;
+            }
+        });
+    }
+}
+
 /** Class added to lists whose items are separated by blank lines (loose lists). */
 const LIST_LOOSE_CLASS = 'list-loose';
 
