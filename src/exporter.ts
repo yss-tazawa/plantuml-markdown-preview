@@ -23,7 +23,7 @@ import MarkdownIt, { type Options as MarkdownItOptions } from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs' with { "resolution-mode": "import" };
 import hljs from 'highlight.js/lib/core';
 import { HLJS_ALIASES, HLJS_GRAMMAR_DEPS, HLJS_GRAMMAR_LOADERS } from './hljs-languages.js';
-import { plantumlPlugin, type RenderEnv } from './renderer.js';
+import { fenceLanguage, plantumlPlugin, type RenderEnv } from './renderer.js';
 import * as vscode from 'vscode';
 import { renderAllLocal } from './plantuml.js';
 import { renderAllServer, MAX_LOCAL_SERVER_CONCURRENCY } from './plantuml-server.js';
@@ -336,17 +336,14 @@ function addRangesToRawBlocks(md: MarkdownIt): void {
 }
 
 /**
- * The text a heading shows, which its id is made from: the text of a link without its URL, and the
- * alt text of an image.
+ * The text a heading shows, which its id is made from as on GitHub: the text of a link without its URL,
+ * and neither the alt text of an image nor a line break.
  *
  * @param children - Inline tokens of the heading.
  * @returns The text.
  */
 function headingIdText(children: readonly Token[]): string {
-    return children.map(token =>
-        token.type === 'softbreak' || token.type === 'hardbreak' ? ' '
-            : token.type === 'html_inline' ? ''
-                : token.type === 'image' ? headingIdText(token.children ?? []) : token.content).join('');
+    return children.map(({ type, content }) => type === 'image' || type === 'html_inline' ? '' : content).join('');
 }
 
 /**
@@ -415,7 +412,8 @@ function getOrCreateMd(config: Config, withSourceMap?: boolean): MarkdownIt {
     /**
      * Core rule that adds id attributes to heading tokens for anchor link navigation.
      *
-     * Generates URL-friendly slugs from heading text. When duplicate slugs occur,
+     * Generates the slugs GitHub does from heading text: each space becomes a hyphen, and
+     * hyphens next to each other or at the ends stay (`A & B` is `a--b`). When duplicate slugs occur,
      * appends a numeric suffix (e.g. `introduction-1`, `introduction-2`) to ensure
      * each id is unique within the document, also when a heading is written `introduction-1`.
      *
@@ -431,11 +429,8 @@ function getOrCreateMd(config: Config, withSourceMap?: boolean): MarkdownIt {
                 if (inline && inline.type === 'inline' && inline.content) {
                     const slug = headingIdText(inline.children ?? [])
                         .toLowerCase()
-                        .replace(/<[^>]*>/g, '')
-                        .replace(/[^\p{L}\p{N}\s_-]/gu, '')
-                        .replace(/\s+/g, '-')
-                        .replace(/-+/g, '-')
-                        .replace(/^-|-$/g, '');
+                        .replace(/[^\p{Alphabetic}\p{M}\p{Nd}\p{Pc}\- ]/gu, '')
+                        .replace(/ /g, '-');
                     if (slug) {
                         let count = slugCount.get(slug) ?? 0;
                         let id = count === 0 ? slug : `${slug}-${count}`;
@@ -608,8 +603,8 @@ export interface SourceDiagrams {
     readonly rest: string;
 }
 
-/** Matches in a source that may have a diagram; one that does not match has none. */
-const DIAGRAM_FENCE_RE = /(?:```|~~~)[ \t]*(?:plantuml|mermaid|d2)/i;
+/** Matches in a source that may have a diagram, also with a character reference in the language; one that does not match has none. */
+const DIAGRAM_FENCE_RE = /(?:```|~~~)[ \t]*(?:plantuml|mermaid|d2|[^\s`]*&)/i;
 
 /** The diagrams read last, with what they were read from. */
 let lastSourceDiagrams: { md: MarkdownIt; source: string; diagrams: SourceDiagrams } | null = null;
@@ -632,7 +627,7 @@ export function readSourceDiagrams(source: string, config: Config): SourceDiagra
     const found = new Map<string, string[]>(Object.entries(diagramsOf));
     const lines = source.split(/\r\n?|\n/);
     for (const { type, info, content, map } of md.parse(source, {})) {
-        const blocks = type === 'fence' ? found.get(info.trim().toLowerCase()) : undefined;
+        const blocks = type === 'fence' ? found.get(fenceLanguage(md, info)) : undefined;
         if (!blocks) continue;
         blocks.push(content);
         if (map) lines.fill('', map[0] + 1, map[1]);

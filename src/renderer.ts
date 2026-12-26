@@ -106,6 +106,18 @@ export function scaleD2Svg(svg: string, scale: string | undefined): string {
 }
 
 /**
+ * The language of a fenced code block: the first word after the fence, as markdown-it reads it, so a
+ * diagram with text after its language (```` ```mermaid title ````) is still a diagram.
+ *
+ * @param md - markdown-it instance.
+ * @param info - Text after the fence.
+ * @returns The language in lower case, or an empty string without one.
+ */
+export function fenceLanguage(md: MarkdownIt, info: string): string {
+    return md.utils.unescapeAll(info).trim().split(/\s/, 1)[0]!.toLowerCase();
+}
+
+/**
  * markdown-it plugin that replaces ```plantuml fence blocks with inline SVG output.
  *
  * Overrides the default `fence` renderer rule:
@@ -142,7 +154,7 @@ export function plantumlPlugin(md: MarkdownIt, config: Config): MarkdownIt {
      */
     md.renderer.rules.fence = function (tokens: Token[], idx: number, opts: MarkdownItOptions, env: unknown, self) {
         const token = tokens[idx];
-        const lang = (token.info || '').trim().toLowerCase();
+        const lang = fenceLanguage(md, token.info);
         const sourceLine = token.meta && token.meta.sourceLine != null
             ? token.meta.sourceLine : null;
         const rangeAttr = token.meta && token.meta.sourceRange
