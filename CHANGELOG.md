@@ -6,6 +6,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.10.4 - 2026-12-26
+
+### Changed
+
+- The id of a heading is now the same as on GitHub: each space around a symbol becomes a hyphen (`#a--b` for `## A & B`), and the alt text of an image is no longer part of the id. A link that VS Code completes as `#a--b` now works in the preview; a link written with an earlier id may need updating
+
+### Fixed
+
+- A diagram with text after its language (```` ```mermaid title ````) is now drawn as a diagram
+
 ## 0.10.3 - 2026-12-26
 
 ### Fixed
