@@ -196,7 +196,12 @@ ${loadingOverlayHtml(vscode.l10n.t('Rendering...'))}
         error.id = 'render-error';
         error.textContent = ${mermaidLoadErrorLiteral()};
         document.getElementById('svg-container').replaceChildren(error);
+        placeError();
         answerSaves();
+    }
+    // An error is text to read: at its own size below the toolbar, not at the scale and place of the last diagram.
+    function placeError() {
+        document.getElementById('svg-container').style.transform = 'translate(0px,' + document.getElementById('viewer-top').offsetHeight + 'px)';
     }
     function hideLoadingOverlay() {
         clearTimeout(loadingTimeout);
@@ -255,6 +260,7 @@ ${VIEWER_PAGE_SCRIPT}    // Mermaid rendering
             errorDiv.textContent = err.message || String(err);
             container.innerHTML = '';
             container.appendChild(errorDiv);
+            placeError();
         }
         document.dispatchEvent(new CustomEvent('diagramchange', { detail: { same: true } }));
     }

@@ -984,7 +984,8 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
             diffRemoved = Array.isArray(message.removed) ? message.removed : [];
             diffAnchors = null;
             // A body still to be shown gets its marks with it (applyPendingBodyUpdate).
-            if (!pendingBodyUpdate) { showDiffMarks(); postOutline(); }
+            // The marks move text into elements of their own, which empties the matches in it.
+            if (!pendingBodyUpdate) { showDiffMarks(); postOutline(); refreshFind(); }
             // The left side starts, and starts again after a render, at its top: bring it to where this side is.
             if (diffSide === 'right') {
                 const revealLine = typeof message.revealLine === 'number' ? message.revealLine : null;
@@ -1043,6 +1044,8 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
                 bodyUpdateTimerId = setTimeout(applyPendingBodyUpdate, 0);
             }
         } else if (message && message.type === 'patchDiagrams') {
+            // The diagrams are those of a body still to be shown: show it first, or it would bring the old ones back.
+            if (bodyUpdateTimerId) { clearTimeout(bodyUpdateTimerId); applyPendingBodyUpdate(); }
             // Fast path: update only changed diagrams without full innerHTML replacement.
             // Track scroll offset changes caused by SVG height changes above the viewport.
             var savedScrollY = window.scrollY;
@@ -1090,12 +1093,15 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
                 var mermaidLib = win.mermaid;
                 var mPrefix = 'mp' + Date.now() + '_';
                 var mScale = typeof message.mermaidScale === 'number' ? message.mermaidScale : 0;
+                // A render of all the diagrams reads the source of each from the page when its turn comes.
+                const drawnBefore = diagramsDrawn.catch(function () { /* its diagrams show why */ });
                 diagramsDrawn = (async function () {
+                    await drawnBefore;
                     for (var mi = 0; mi < message.mermaid.length; mi++) {
                         var mp = message.mermaid[mi];
                         if (mp.index < 0 || mp.index >= mermaidDiagrams.length) continue;
                         var pre = mermaidDiagrams[mp.index].querySelector('pre.mermaid');
-                        if (!pre) continue;
+                        if (!pre || !pre.isConnected) continue;
                         var mRect = mermaidDiagrams[mp.index].getBoundingClientRect();
                         try {
                             var r = await mermaidLib.render(mPrefix + mi, mp.source);
@@ -1123,7 +1129,11 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
                         // Compensate scroll for height change above viewport
                         if (mRect.bottom < 0) {
                             var mDelta = (mermaidDiagrams[mp.index].getBoundingClientRect().height - mRect.height) * measureScale();
-                            if (mDelta !== 0) window.scrollBy(0, mDelta);
+                            if (mDelta !== 0) {
+                                expectingScrollEvent = true;
+                                window.scrollBy(0, mDelta);
+                                requestAnimationFrame(function () { expectingScrollEvent = false; });
+                            }
                         }
                     }
                     // The drawn diagrams may have moved the tables.
@@ -1145,7 +1155,9 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
             }
             // Restore scroll position after synchronous patches (PlantUML/D2)
             if (savedScrollY !== window.scrollY) {
+                expectingScrollEvent = true;
                 window.scrollTo({ top: savedScrollY, behavior: 'instant' });
+                requestAnimationFrame(function () { expectingScrollEvent = false; });
             }
             anchors = null;
             // The patched diagrams may have moved the tables.
@@ -1233,7 +1245,7 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
     /** Frame that tells the other side of a diff about a scroll, or 0. */
     let diffScrollFrame = 0;
     window.addEventListener('scroll', function () {
-        const target = jumpTargetId !== null ? document.getElementById(jumpTargetId) : null;
+        const target = jumpTargetId !== null ? elementOfId(jumpTargetId) : null;
         const top = target ? target.getBoundingClientRect().top * measureScale() : null;
         // Scroll anchoring keeps the element it anchors to where it is on screen, to within a CSS or device pixel;
         // the reader moves it. Smaller moves are not recorded, so a slow scroll is taken once it adds up to a pixel.
@@ -1317,6 +1329,8 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
     /** Invalidate the anchor cache when DOM content changes (e.g. re-render, theme swap). */
     const observer = new MutationObserver(function () { anchors = null; });
     observer.observe(document.body, { childList: true, subtree: true });
+    // A <details> opened or closed moves what follows it ('toggle' does not bubble).
+    document.addEventListener('toggle', function () { anchors = null; }, true);
     window.addEventListener('unload', function () { observer.disconnect(); });
 
     /** On a color theme change VS Code swaps the body's theme class and theme name and
@@ -1508,7 +1522,7 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
      * before it, is sent to the editor.
      */
     function restoreScrollTarget(): void {
-        const target = jumpTargetId !== null ? document.getElementById(jumpTargetId) : null;
+        const target = jumpTargetId !== null ? elementOfId(jumpTargetId) : null;
         if (target) {
             setSyncMaster('editor');
             expectingScrollEvent = true;
@@ -1578,6 +1592,15 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
     });
 
     /**
+     * Find the element with an id. One of the document wins over one of the page itself (`## Preview Content`).
+     * @param id - The id.
+     * @returns The element, or null when the page has none.
+     */
+    function elementOfId(id: string): Element | null {
+        return document.querySelector('#preview-content [id="' + CSS.escape(id) + '"]') ?? document.getElementById(id);
+    }
+
+    /**
      * Jump to the element whose id is the text after `#` of a link, as an in-page link does.
      * @param raw - The text after `#`, percent-encoded or not.
      * @returns Whether the page has the element.
@@ -1586,7 +1609,7 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
         let id = raw;
         try { id = decodeURIComponent(raw); } catch { /* keep the raw id */ }
         // The outline writes ids as they are (not percent-encoded), so fall back to the raw id.
-        const target = raw ? document.getElementById(id) ?? document.getElementById(raw) : null;
+        const target = raw ? elementOfId(id) ?? elementOfId(raw) : null;
         if (!target) return false;
         for (const el of document.querySelectorAll('.footnote-target')) el.classList.remove('footnote-target');
         if (target.matches('.footnote-item')) target.classList.add('footnote-target');
@@ -1598,6 +1621,8 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
         expectingScrollEvent = true;
         jumpWithTopGap(target, measureScale());
         requestAnimationFrame(function () { expectingScrollEvent = false; });
+        // The jump may have opened a <details>, whose 'toggle' comes later.
+        anchors = null;
         previewSyncSource();
         if (diffSide) postDiffScroll();
         // Set after previewSyncSource, which records the line restored when the element is gone.
@@ -1679,24 +1704,29 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
             const escaped = n.text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
             html += '<li class="open">';
             if (hasChildren) html += '<span class="toc-toggle"></span>';
-            html += '<a href="#' + escAttr(n.id) + '" data-toc-id="' + escAttr(n.id) + '">' + escaped + '</a>';
+            html += '<a href="#' + escAttr(n.id) + '" title="' + escAttr(n.text) + '" data-toc-id="' + escAttr(n.id) + '">' + escaped + '</a>';
             if (hasChildren) html += '<ul>' + renderTocHtml(n.children) + '</ul>';
             html += '</li>';
         }
         return html;
     }
 
+    /** Id of the TOC entry marked last. */
+    let markedTocId: string | null = null;
+
     /** Build the TOC sidebar DOM from current headings and attach toggle handlers. */
     function buildToc(): void {
         if (!tocList) return;
         const tree = buildTocTree();
         tocList.innerHTML = renderTocHtml(tree);
+        markedTocId = null;
         // Attach toggle handlers
         const toggles = tocList.querySelectorAll('.toc-toggle');
         for (let i = 0; i < toggles.length; i++) {
             toggles[i].addEventListener('click', function (e) {
                 e.stopPropagation();
                 (e.target as HTMLElement).parentElement!.classList.toggle('open');
+                highlightToc();
             });
         }
     }
@@ -1704,7 +1734,7 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
     /** Id of the heading being read: the one jumped to while it is on screen, the first one above them all, the last one at the end of the document. */
     function currentHeading(ids: string[]): string {
         const scale = measureScale();
-        const jumpTarget = jumpTargetId !== null && ids.includes(jumpTargetId) ? document.getElementById(jumpTargetId) : null;
+        const jumpTarget = jumpTargetId !== null && ids.includes(jumpTargetId) ? elementOfId(jumpTargetId) : null;
         if (jumpTarget) {
             const { top, bottom } = jumpTarget.getBoundingClientRect();
             if (bottom * scale > 0 && top * scale < window.innerHeight) return jumpTarget.id;
@@ -1735,16 +1765,24 @@ body.no-nav-buttons #find-host .find-bar { width: min(400px, 100% - 8px); margin
         vscode.postMessage({ type: 'outlineActive', active: active });
     }
 
-    /** Highlight the TOC entry corresponding to the current scroll position. */
+    /** Highlight the TOC entry corresponding to the current scroll position. In a closed branch it is the closed entry, which stays closed. */
     function highlightToc(): void {
         if (!tocList || !tocSidebar || !tocSidebar.classList.contains('open')) return;
         const links = tocList.querySelectorAll('a[data-toc-id]');
         if (links.length === 0) return;
-        const activeId = currentHeading(Array.from(links, link => (link as HTMLElement).dataset.tocId!));
+        let activeId = currentHeading(Array.from(links, link => (link as HTMLElement).dataset.tocId!));
+        const reading = Array.from(links).find(link => (link as HTMLElement).dataset.tocId === activeId);
+        for (let item = reading?.parentElement?.parentElement?.closest('li'); item; item = item.parentElement?.closest('li')) {
+            if (!item.classList.contains('open')) activeId = (item.querySelector('a[data-toc-id]') as HTMLElement).dataset.tocId!;
+        }
+        // Opening or closing another heading leaves the list where it is.
+        const moved = activeId !== markedTocId;
+        markedTocId = activeId;
         for (let i = 0; i < links.length; i++) {
             const link = links[i] as HTMLElement;
             if (link.dataset.tocId === activeId) {
                 link.classList.add('active');
+                if (!moved) continue;
                 // Scroll the active item into view within the sidebar
                 const box = link.getBoundingClientRect();
                 const view = tocSidebar!.getBoundingClientRect();

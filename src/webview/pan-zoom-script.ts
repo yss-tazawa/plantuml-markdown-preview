@@ -210,7 +210,8 @@ export function getPanZoomScript(): string {
             return;
         }
         // As XML, with the namespace of the HTML labels and \`<br>\` closed
-        var svgData = new XMLSerializer().serializeToString(copyWithoutFindHits(svgEl));
+        // A comment of PlantUML may hold "--", which XML does not allow in a comment
+        var svgData = new XMLSerializer().serializeToString(copyWithoutFindHits(svgEl)).replace(/<!--[\\s\\S]*?-->/g, '');
         if (format === 'svg') {
             vscodeApi.postMessage({ type: 'exportDiagramResult', format: 'svg', data: svgData });
             return;

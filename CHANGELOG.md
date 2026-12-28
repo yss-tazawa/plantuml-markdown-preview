@@ -6,6 +6,57 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.10.5 - 2026-12-29
+
+### Changed
+
+- The outline in the side bar now looks and works like the table of contents of the preview, with a bar on the left of the heading you are reading
+- On Linux, a link or an image starting with `/` that is not in the workspace folder is now also looked up from the root of the disk, as on macOS
+
+### Fixed
+
+- The table of contents of the preview now marks the collapsed heading when the heading you are reading is inside it, instead of marking nothing
+- A diagram file whose extension has capital letters (`Notes.PUML`) can now be previewed
+- Completion and colors now also work in a diagram block with a space before its language, a longer fence, or `~~~`
+- Editing a diagram above the part shown in the preview no longer moves the editor
+- The editor now stays in sync with the preview after a `<details>` is opened or closed
+- A link written as `file:notes.md` now opens the file next to the document, and an image written as `file:cat.png` or `file:/Users/me/cat.png` is now shown
+- A PDF export no longer hangs when the browser quits during the export
+- A PDF export no longer hangs when an image or a script never finishes loading: after 60 seconds it prints what has loaded and warns that something may be missing
+- After a setting is changed, a local PlantUML server that stopped while it was starting now restarts at once instead of after 5 seconds
+- The `File not found` message of a diagram preview now shows a file name with `<` or `&` correctly
+- A diagram you edit while a changed setting or a saved `!include` file is still being applied no longer leaves the other diagrams out of date
+- The preview theme is now applied when it is changed together with another setting or while the preview is still rendering
+- A PlantUML file preview is now drawn again when you change the mode, the server URL, or the Java, jar, Graphviz or include path
+- On Windows, saving an included file now updates the preview when the include path has a capital drive letter or is written with `/`
+- One diagram whose server response is cut off no longer replaces the whole preview with an error, and a response that stops no longer keeps the preview waiting
+- Reloading a preview no longer shows an error in another preview that is being drawn
+- Saving an included file twice in quick succession now shows the second save in the diagram
+- The PlantUML theme is now applied in Fast and Easy mode to a file with a comment before `@startuml`
+- An edited diagram is now drawn with Java, like the others, in Easy mode without a server URL
+- A Mermaid diagram edited while the others are being drawn no longer turns into an error
+- An edited diagram no longer goes back to its earlier state when the page is busy
+- Find now finds words that are on two lines of the same paragraph in the source
+- Find no longer loses its matches inside a list item when the diff is updated
+- Regular expressions that froze the preview, such as `(a?b?)+c`, are now refused in the find bar as too complex
+- Choosing a mode in the status bar now works in a workspace that has its own mode setting
+- A syntax error in a D2 file is now shown as text instead of JSON
+- An error in a Mermaid file is now shown at its normal size, whatever the zoom of the diagram was
+- A diagram is now saved next to its document by default, and a PlantUML diagram with `--` in a comment can now be saved as PNG from the Diagram Viewer
+- **Export All Diagrams** started for a second file while the first is still being exported no longer mixes up their diagrams
+- An export now includes the unsaved changes of an open document
+- An export no longer replaces an images folder that the document itself uses in a `srcset`
+- Links to other files now work in an exported PDF
+- A PlantUML or D2 diagram with a full-width space before its language is now drawn like any other
+- A heading named "Loading Overlay" is no longer hidden in the preview, and a link to a heading named "Preview Content" now goes to the heading
+- The outline now follows the source when one of two editors of the same document is closed
+- The preview of a Git revision now works for a file in a folder whose name starts with `..`
+- On Windows, a `git.exe` in the folder of a document is no longer run in place of the installed Git
+- On Windows, an exported file or folder whose path has a comma now opens
+- A local PlantUML server left by a window that ended unexpectedly is now also ended when another window has a server
+- Restarting the local PlantUML server on a fixed port no longer fails while the earlier server is still ending
+- In a Mermaid diagram, completion now knows the diagram type after a comment or a `%%{init: …}%%` line and completes `%%` without doubling it, and the colors of a `%%{init: …}%%` line have a color swatch
+
 ## 0.10.4 - 2026-12-26
 
 ### Changed

@@ -19,6 +19,7 @@ import { spawnJava, killProcessTree, isProcessAlive, looksLikeJavaProcess } from
 import { resolveIncludePath, plantumlSecurityArgs } from './plantuml.js';
 import type { Config } from './config.js';
 import { checksJavaOnOpen, isJavaUnusable, javaGuidance, type JavaCheckResult } from './java-check.js';
+import { writeMode } from './status-bar.js';
 import { notifyOnce, type Guidance, type GuidanceAction } from './notify-once.js';
 import { CONFIG_SECTION, OUTPUT_CHANNEL_NAME, resolveJvmHeapArgs, isLazyDeferralActive, isManagedServerMode } from './config.js';
 
@@ -247,17 +248,24 @@ export function setLocalServerPidStore(store: vscode.Memento): void {
 
 /**
  * Persist the PID of the server we spawned (owned), or clear it (undefined).
- * Clearing only removes a record this window wrote — the key is shared across
+ * Only the record this window wrote changes — the key is shared across
  * windows, and another window's live record must not be clobbered.
  */
 function rememberPid(pid: number | undefined): void {
-    if (pid === undefined) {
-        const rec = pidStore?.get<StoredServerPid | number>(PID_KEY);
-        if (rec && typeof rec === 'object' && rec.ownerPid !== process.pid) return;
-        void pidStore?.update(PID_KEY, undefined);
-    } else {
-        void pidStore?.update(PID_KEY, { pid, ownerPid: process.pid } satisfies StoredServerPid);
-    }
+    const others = storedPids().filter(rec => rec.ownerPid !== process.pid);
+    storePids(pid === undefined ? others : [...others, { pid, ownerPid: process.pid }]);
+}
+
+/** The recorded servers, one per window. Earlier versions recorded a single one, at first as a plain PID. */
+function storedPids(): StoredServerPid[] {
+    const rec = pidStore?.get<StoredServerPid[] | StoredServerPid | number>(PID_KEY);
+    if (!rec) return [];
+    return (Array.isArray(rec) ? rec : [rec]).map(item => (typeof item === 'number' ? { pid: item, ownerPid: 0 } : item));
+}
+
+/** Replace the recorded servers. */
+function storePids(records: StoredServerPid[]): void {
+    void pidStore?.update(PID_KEY, records.length ? records : undefined);
 }
 
 /**
@@ -273,30 +281,33 @@ function rememberPid(pid: number | undefined): void {
  */
 export function cleanupStaleLocalServer(): Promise<void> {
     staleCleanupPromise = (async () => {
-        const rec = pidStore?.get<StoredServerPid | number>(PID_KEY);
-        if (!rec) return;
+        const records = storedPids();
+        if (!records.length) return;
         // Defer past the caller's synchronous call stack — killProcessTree uses a
         // blocking taskkill on Windows and must not stall extension activation.
         await sleep(0);
-        const pid = typeof rec === 'number' ? rec : rec.pid;
-        const ownerPid = typeof rec === 'number' ? 0 : rec.ownerPid;
-        if (typeof pid !== 'number' || pid <= 0) {
-            void pidStore?.update(PID_KEY, undefined);
-            return;
+        const cleared = new Set<number>();
+        let killed = false;
+        for (const { pid, ownerPid } of records) {
+            if (typeof pid !== 'number' || pid <= 0) {
+                cleared.add(pid);
+                continue;
+            }
+            if (ownerPid > 0 && ownerPid !== process.pid && isProcessAlive(ownerPid)) {
+                log(`[local-server] Server pid ${pid} belongs to a live session (owner ${ownerPid}) — leaving it running`);
+                continue;
+            }
+            if (looksLikeJavaProcess(pid)) {
+                log(`[local-server] Cleaning up stale server process (pid ${pid}) from a previous session`);
+                killProcessTree(pid);
+                killed = true;
+            }
+            cleared.add(pid);
         }
-        if (ownerPid > 0 && ownerPid !== process.pid && isProcessAlive(ownerPid)) {
-            log(`[local-server] Server pid ${pid} belongs to a live session (owner ${ownerPid}) — leaving it running`);
-            return;
-        }
-        if (looksLikeJavaProcess(pid)) {
-            log(`[local-server] Cleaning up stale server process (pid ${pid}) from a previous session`);
-            killProcessTree(pid);
-            // Give the OS a moment to release the port before the new server starts.
-            await sleep(300);
-        }
-        // Direct clear: the record's owner is dead, so the ownership guard in
-        // rememberPid(undefined) would refuse to remove it.
-        void pidStore?.update(PID_KEY, undefined);
+        // Give the OS a moment to release the port before the new server starts.
+        if (killed) await sleep(300);
+        // Read again: a window may have recorded its server meanwhile.
+        if (cleared.size) storePids(storedPids().filter(rec => !cleared.has(rec.pid)));
     })();
     return staleCleanupPromise;
 }
@@ -560,7 +571,11 @@ function discardBootingChild(): void {
         // taskkill /T /F, as a stop does: a plain kill() can orphan the JVM tree on Windows.
         killProcessTree(serverProcess.pid, 'SIGKILL');
     } else if (running) {
-        try { serverProcess.kill(); } catch { /* process already gone (ESRCH) */ }
+        const proc = serverProcess;
+        try { proc.kill(); } catch { /* process already gone (ESRCH) */ }
+        // As a stop does: SIGKILL when SIGTERM does not end it, and the next start waits for its port.
+        const force = setTimeout(() => { try { proc.kill('SIGKILL'); } catch { /* already exited */ } }, 3000);
+        stopExitPromise = exitOf(proc).finally(() => clearTimeout(force));
     }
     serverProcess = null;
     ownedProcess = false;
@@ -609,6 +624,32 @@ function reportsBindFailure(stderr: string): boolean {
 let stopExitPromise: Promise<void> = Promise.resolve();
 
 /**
+ * Wait until a process that was told to end has ended.
+ *
+ * @param proc - The process.
+ * @param [onEnd] - Called once, before the promise resolves.
+ */
+function exitOf(proc: NonNullable<typeof serverProcess>, onEnd?: () => void): Promise<void> {
+    return new Promise<void>(resolve => {
+        let settled = false;
+        const done = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(failsafe);
+            onEnd?.();
+            resolve();
+        };
+        // Failsafe: if the kill silently failed (e.g. taskkill access denied),
+        // 'exit' never fires — resolve anyway so restartLocalServer can't hang.
+        const failsafe = setTimeout(done, 5000);
+        proc.once('exit', done);
+        proc.once('error', done);
+        // A process that ended before the stop sends no 'exit' any more.
+        if (typeof proc.exitCode === 'number' || proc.signalCode) done();
+    });
+}
+
+/**
  * Stop the local server. Safe to call even if not running. An explicit stop
  * (settings change, deactivate) also clears the unavailability reason and the
  * failure count.
@@ -648,20 +689,8 @@ export function stopLocalServer(): void {
             }, 3000);
             killTimer = timerHandle;
         }
-        stopExitPromise = new Promise<void>(resolve => {
-            let settled = false;
-            const done = () => {
-                if (settled) return;
-                settled = true;
-                clearTimeout(failsafe);
-                if (timerHandle && killTimer === timerHandle) { clearTimeout(timerHandle); killTimer = null; }
-                resolve();
-            };
-            // Failsafe: if the kill silently failed (e.g. taskkill access denied),
-            // 'exit' never fires — resolve anyway so restartLocalServer can't hang.
-            const failsafe = setTimeout(done, 5000);
-            proc.once('exit', done);
-            proc.once('error', done);
+        stopExitPromise = exitOf(proc, () => {
+            if (timerHandle && killTimer === timerHandle) { clearTimeout(timerHandle); killTimer = null; }
         });
     } else {
         // Adopted server or nothing running: just drop our reference. Keep stopExitPromise:
@@ -1291,6 +1320,8 @@ async function confirmRenderFailure(): Promise<RenderFailureVerdict> {
         } else {
             try { proc.kill('SIGKILL'); } catch { /* already gone */ }
         }
+        // The process keeps the port until it exits: the restart waits for that.
+        stopExitPromise = exitOf(proc);
         serverProcess = null;
         ownedProcess = false;
         rememberPid(undefined);
@@ -1422,7 +1453,7 @@ function reasonGuidance(reason: UnavailableReason): Guidance {
                     { label: restartLabel(), run: startAgain },
                     {
                         label: vscode.l10n.t('Switch to Secure Mode'),
-                        run: () => vscode.workspace.getConfiguration(CONFIG_SECTION).update('mode', 'secure', vscode.ConfigurationTarget.Global),
+                        run: () => writeMode('secure'),
                     },
                     { label: vscode.l10n.t('Dismiss') },
                 ],

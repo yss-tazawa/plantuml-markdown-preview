@@ -93,6 +93,8 @@ export function encodePlantUml(content: string): string {
 
 /** LRU cache mapping SHA-256 hash -> SVG string. */
 const cache = new LruCache<string>(200);
+/** Raised when the cache is cleared: a request sent before does not go into it. */
+let cacheGeneration = 0;
 
 /** Default HTTP request timeout in milliseconds. */
 const DEFAULT_TIMEOUT_MS = 15000;
@@ -113,6 +115,14 @@ function cacheKey(content: string, config: Config): string {
 // ---------------------------------------------------------------------------
 // Rendering
 // ---------------------------------------------------------------------------
+
+/** An answer of the server, read to its end. */
+interface ServerAnswer {
+    ok: boolean;
+    status: number;
+    statusText: string;
+    body: string;
+}
 
 /**
  * Endpoint-specific error box for a connection-level failure to the local
@@ -154,10 +164,10 @@ export function connectionErrorHtml(baseUrl: string, err: unknown): string {
  */
 async function recoverLocalServerRender(
     config: Config,
-    doFetch: (baseUrl: string) => Promise<Response>,
+    doFetch: (baseUrl: string) => Promise<ServerAnswer>,
     firstError: unknown,
     signal?: AbortSignal,
-): Promise<Response | string> {
+): Promise<ServerAnswer | string> {
     const failedUrl = config.plantumlServerUrl;
     const verdict = await handleRenderFailure();
     if (signal?.aborted) return '';
@@ -219,20 +229,22 @@ export async function renderToSvgServer(pumlContent: string, config: Config, sig
     if (cached !== undefined) return cached;
 
     const encoded = encodePlantUml(themedContent);
+    const generation = cacheGeneration;
 
-    // One fetch attempt with its own timeout, linked to the external signal.
+    // One fetch attempt, up to the end of the body, with its own timeout, linked to the external signal.
     // Recovery may retry against a DIFFERENT base URL (auto-port respawn), so
     // the target is a parameter rather than baked in.
-    const doFetch = async (baseUrl: string): Promise<Response> => {
+    const doFetch = async (baseUrl: string): Promise<ServerAnswer> => {
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
         const onAbort = () => controller.abort();
         signal?.addEventListener('abort', onAbort, { once: true });
         try {
-            return await fetch(`${baseUrl.replace(/\/+$/, '')}/svg/${encoded}`, {
+            const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/svg/${encoded}`, {
                 signal: controller.signal,
                 headers: { 'Accept': 'image/svg+xml' }
             });
+            return { ok: response.ok, status: response.status, statusText: response.statusText, body: await response.text() };
         } finally {
             clearTimeout(timeout);
             signal?.removeEventListener('abort', onAbort);
@@ -242,7 +254,7 @@ export async function renderToSvgServer(pumlContent: string, config: Config, sig
     if (signal?.aborted) return '';
     const isLocalServer = config.renderMode === 'local-server';
 
-    let response: Response;
+    let response: ServerAnswer;
     try {
         response = await doFetch(config.plantumlServerUrl);
     } catch (err) {
@@ -263,7 +275,7 @@ export async function renderToSvgServer(pumlContent: string, config: Config, sig
         response = recovered;
     }
 
-    const svg = await response.text();
+    const svg = response.body;
 
     if (!response.ok) {
         // PlantUML server returns syntax errors as SVG with HTTP 400;
@@ -285,7 +297,7 @@ export async function renderToSvgServer(pumlContent: string, config: Config, sig
     }
 
     // Cache the result (errors are NOT cached)
-    cache.set(hash, svg);
+    if (generation === cacheGeneration) cache.set(hash, svg);
     if (isLocalServer) handleRenderSuccess();
     return svg;
 }
@@ -383,6 +395,7 @@ export async function renderAllServerPng(
 /** Clear the server SVG cache. */
 export function clearServerCache(): void {
     cache.clear();
+    cacheGeneration++;
 }
 
 // ---------------------------------------------------------------------------

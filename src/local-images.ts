@@ -4,9 +4,10 @@
  * an `<img src>` names, and which folders the webview must be allowed to load from.
  *
  * Key behaviors:
- * - A path starting with `/` is taken from the workspace folder, as a link is; on macOS, the same
+ * - A path starting with `/` is taken from the workspace folder, as a link is; except on Windows, the same
  *   path from the root of the disk is used when the file is not in the workspace folder
- * - A `file://` URI names the file as written; one naming another host is left as it is
+ * - A `file:` URI names the file as written, and is taken from the folder of the Markdown file
+ *   without `//`, `/` or a drive (`file:a.png`); one naming another host is left as it is
  * - Any other path is taken from the folder of the Markdown file, decoded first (`a%20b.png`, a
  *   name markdown-it percent-encodes); `?` and `#` stay in the name
  * - A path with another scheme (`http:`, `data:`) names no file; a Windows drive path does
@@ -23,8 +24,8 @@ const IMG_SRC_RE = /<img\s([^>]*?)(?<=[\s"'])src=(["'])(.*?)\2([^>]*?)>/gi;
 /** A `src` starting with a scheme. A Windows drive path reads as one too: {@link WINDOWS_DRIVE_RE} tells it apart. */
 const SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
 
-/** A `file:` URI with its `//`. */
-const FILE_URI_RE = /^file:\/\//i;
+/** A `file:` URI, with `//` or without. */
+const FILE_URI_RE = /^file:/i;
 
 /** A Windows drive path: one letter, `:` and a separator (markdown-it writes `\` as `%5C`). */
 const WINDOWS_DRIVE_RE = /^[a-zA-Z]:[\\/]/;
@@ -82,10 +83,10 @@ export function replaceImageSources(html: string, valueOf: (src: string) => stri
 /**
  * Whether links and images starting with `/` are also looked up from the root of the disk.
  *
- * @returns True on macOS.
+ * @returns False on Windows, where a path without a drive does not say which drive it is on.
  */
 export function searchesDiskRoot(): boolean {
-    return process.platform === 'darwin';
+    return process.platform !== 'win32';
 }
 
 /**
@@ -95,14 +96,14 @@ export function searchesDiskRoot(): boolean {
  * @param baseDirPath - Folder a relative path is taken from.
  * @param workspaceFolder - Folder a path starting with `/` is taken from; undefined when no workspace is open.
  * @param searchDisk - Whether a path starting with `/` is also looked up from the root of the disk.
- * @returns The absolute paths, and none for a value that names no file: another scheme, a `file://`
+ * @returns The absolute paths, and none for a value that names no file: another scheme, a `file:`
  *   URI naming another host, `//host/…`, `\\host\…` and an empty value.
  */
 export function imagePathsOf(src: string, baseDirPath: string, workspaceFolder: string | undefined, searchDisk = searchesDiskRoot()): string[] {
     if (src === '' || src.startsWith('//')) return [];
     if (FILE_URI_RE.test(src)) {
-        const filePath = resolveFileUri(src, path);
-        return filePath !== null && path.isAbsolute(filePath) ? [filePath] : [];
+        const filePath = resolveFileUri(src, baseDirPath, path);
+        return filePath !== null ? [filePath] : [];
     }
     const name = rootedPath(src, path);
     if (name !== null) {

@@ -28,7 +28,7 @@ import * as vscode from 'vscode';
 import { renderAllLocal } from './plantuml.js';
 import { renderAllServer, MAX_LOCAL_SERVER_CONCURRENCY } from './plantuml-server.js';
 import { getLocalServerUrl, waitForLocalServer, ensureLocalServerStarted, localServerUnavailableMessage, handleServerEvent } from './local-server.js';
-import { escapeHtml, errorHtml, rootFolderOf } from './utils.js';
+import { escapeHtml, errorHtml, findLiveSourceDocument, rootFolderOf } from './utils.js';
 import { copyImages, embedImages } from './export-images.js';
 import { renderAllD2 } from './d2-renderer.js';
 import { findBrowser } from './browser-finder.js';
@@ -45,6 +45,7 @@ import { shownScriptLoader } from './shown-script-loader.js';
 import { mermaidLoadErrorLiteral, SHOW_MERMAID_LOAD_ERROR_SCRIPT } from './mermaid-load-error.js';
 import { JUMP_TOP_GAP } from './webview/jump-top-gap.js';
 import { FLOATING_BAR, FLOATING_BOX, floatingIconButtons, floatingToneRules } from './webview/floating-bar-style.js';
+import { tocTreeStyle } from './toc-style.js';
 import { pageToneAttribute } from './webview/page-tone.js';
 
 // KaTeX plugin options. throwOnError:false renders invalid math as a katex-error
@@ -603,11 +604,32 @@ export interface SourceDiagrams {
     readonly rest: string;
 }
 
-/** Matches in a source that may have a diagram, also with a character reference in the language; one that does not match has none. */
-const DIAGRAM_FENCE_RE = /(?:```|~~~)[ \t]*(?:plantuml|mermaid|d2|[^\s`]*&)/i;
+/** Matches in a source that may have a diagram, also with any space before the language (a full-width one too) and with a character reference in it; one that does not match has none. */
+const DIAGRAM_FENCE_RE = /(?:```|~~~)[^\S\n]*(?:plantuml|mermaid|d2|[^\s`]*&)/i;
 
 /** The diagrams read last, with what they were read from. */
 let lastSourceDiagrams: { md: MarkdownIt; source: string; diagrams: SourceDiagrams } | null = null;
+
+/**
+ * Make the relative links of a page absolute, from the folder of the document. A PDF is printed from a
+ * temporary file, which its links would otherwise be taken from.
+ *
+ * @param html - The page.
+ * @param folder - Folder of the document.
+ * @param rootFolder - Folder a link starting with `/` is taken from.
+ * @returns The page with `file:` links; links to a place in the page and those with a scheme stay.
+ */
+export function linkFromFolder(html: string, folder: string, rootFolder: string | undefined): string {
+    return html.replace(/(<a\s[^>]*?(?<=\s)href=)(["'])(?!#|\/\/|[a-z][a-z\d+.-]*:|\2)(.*?)\2/gi, (whole, start: string, quote: string, href: string) => {
+        const base = href.startsWith('/') ? rootFolder : folder;
+        if (base === undefined) return whole;
+        try {
+            return start + quote + new URL(href.replace(/^\/+/, ''), url.pathToFileURL(base + path.sep)).href + quote;
+        } catch {
+            return whole;
+        }
+    });
+}
 
 /**
  * Read the diagrams of a Markdown source with the rules of the preview, without rendering it: the
@@ -721,7 +743,7 @@ async function exportHtmlImages(html: string, config: Config, mdFilePath: string
  */
 export async function exportToHtml(mdFilePath: string, config: Config, signal?: AbortSignal, fitToWidth?: boolean | number, fitToWidthAlign?: 'center' | 'left', text?: string): Promise<string> {
     const outputPath = requireOutputPath(mdFilePath, '.html');
-    const source = text ?? await fs.promises.readFile(mdFilePath, 'utf8');
+    const source = text ?? findLiveSourceDocument(mdFilePath)?.getText() ?? await fs.promises.readFile(mdFilePath, 'utf8');
     handleExportEvent(source, config);
     const exportOptions: RenderOptions = {
         mermaidTheme: config.mermaidTheme,
@@ -749,6 +771,9 @@ export async function exportToHtml(mdFilePath: string, config: Config, signal?: 
 
 /** PDF export timeout in milliseconds. */
 const PDF_TIMEOUT_MS = 30_000;
+
+/** Timeout for the page of a PDF to load, with its images and the scripts from the CDN, and for its Mermaid diagrams (ms). */
+const PDF_LOAD_TIMEOUT_MS = 60_000;
 
 /** Page margin of the PDF, in millimeters (the `@page` rule of pdfPageCss). */
 const PDF_MARGIN_MM = 15;
@@ -895,12 +920,13 @@ function httpGet(reqUrl: string): Promise<string> {
  * Minimal CDP client over raw WebSocket (no external dependency).
  * Supports sending multiple commands on a single connection.
  */
-class CdpConnection {
+export class CdpConnection {
     private socket!: import('net').Socket;
     private buf = Buffer.alloc(0);
     private nextId = 1;
     private pending = new Map<number, { resolve: (v: Record<string, unknown>) => void; reject: (e: Error) => void }>();
     private msgBuf = ''; // accumulates text across continuation frames
+    private closed = false;
 
     static connect(wsUrl: string): Promise<CdpConnection> {
         return new Promise((resolve, reject) => {
@@ -921,9 +947,11 @@ class CdpConnection {
             req.on('upgrade', (_res, socket) => {
                 conn.socket = socket;
                 socket.on('data', (chunk: Buffer) => conn.onData(chunk));
-                socket.on('error', e => {
-                    for (const p of conn.pending.values()) p.reject(e);
-                    conn.pending.clear();
+                socket.on('error', e => conn.rejectPending(e));
+                // The browser ended: no answer comes to a command still waiting.
+                socket.on('close', () => {
+                    conn.closed = true;
+                    conn.rejectPending(new Error('The browser closed the connection'));
                 });
                 resolve(conn);
             });
@@ -934,6 +962,7 @@ class CdpConnection {
 
     send(method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
         return new Promise((resolve, reject) => {
+            if (this.closed) { reject(new Error('The browser closed the connection')); return; }
             const id = this.nextId++;
             this.pending.set(id, { resolve, reject });
             const payload = Buffer.from(JSON.stringify({ id, method, params }));
@@ -965,6 +994,11 @@ class CdpConnection {
     }
 
     close(): void { this.socket.destroy(); }
+
+    private rejectPending(error: Error): void {
+        for (const p of this.pending.values()) p.reject(error);
+        this.pending.clear();
+    }
 
     private onData(chunk: Buffer): void {
         this.buf = Buffer.concat([this.buf, chunk]);
@@ -1053,7 +1087,7 @@ export async function exportToPdf(mdFilePath: string, config: Config, signal?: A
     }
 
     // Generate fit-to-width HTML to a temporary file
-    const source = text ?? await fs.promises.readFile(mdFilePath, 'utf8');
+    const source = text ?? findLiveSourceDocument(mdFilePath)?.getText() ?? await fs.promises.readFile(mdFilePath, 'utf8');
     handleExportEvent(source, config);
     const exportOptions = await pdfExportOptions(config);
     const exportConfig = { ...config, previewTheme: resolveExportTheme(config.previewTheme) };
@@ -1064,7 +1098,7 @@ export async function exportToPdf(mdFilePath: string, config: Config, signal?: A
     if (signal?.aborted) throw new Error('Aborted');
     const isLandscape = landscape ?? false;
     const pageCss = pdfPageCss(config.pdfPaperSize, isLandscape, getThemeBgColor(exportConfig.previewTheme));
-    const printHtml = embeddedHtml.replace('</head>', `<style>${pageCss}${PDF_PRINT_CSS}</style>\n</head>`);
+    const printHtml = linkFromFolder(embeddedHtml, path.dirname(mdFilePath), rootFolderOf(mdFilePath)).replace('</head>', `<style>${pageCss}${PDF_PRINT_CSS}</style>\n</head>`);
 
     const tmpHtml = path.join(os.tmpdir(), `plantuml-md-preview-${Date.now()}.html`);
 
@@ -1120,15 +1154,16 @@ export async function exportToPdf(mdFilePath: string, config: Config, signal?: A
             // so the load wait below would end on about:blank and print a blank Letter page
             const nav = await cdp.send('Page.navigate', { url: url.pathToFileURL(tmpHtml).href });
             if (typeof nav.errorText === 'string') throw new Error(`Could not open the HTML for the PDF: ${nav.errorText}`);
-            // Wait for page load and Mermaid rendering to complete
-            await cdp.send('Runtime.evaluate', {
-                expression: 'new Promise(r => { if (document.readyState === "complete") r(); else window.addEventListener("load", r); })',
+            // Wait for page load. What has loaded is still printed when a file of the page never comes.
+            const loaded = await cdp.send('Runtime.evaluate', {
+                expression: `Promise.race([new Promise(r => { if (document.readyState === "complete") r(true); else window.addEventListener("load", () => r(true)); }), new Promise(r => setTimeout(() => r(false), ${PDF_LOAD_TIMEOUT_MS}))])`,
                 awaitPromise: true,
             });
-            await cdp.send('Runtime.evaluate', {
-                expression: 'window.__renderMermaidDone || Promise.resolve()',
+            const drawn = await cdp.send('Runtime.evaluate', {
+                expression: `Promise.race([Promise.resolve(window.__renderMermaidDone).then(() => true), new Promise(r => setTimeout(() => r(false), ${PDF_LOAD_TIMEOUT_MS}))])`,
                 awaitPromise: true,
             });
+            if ((drawn.result as { value?: unknown } | undefined)?.value === false) throw new Error('The Mermaid diagrams for the PDF were not drawn in time');
             // Extra wait for any remaining async rendering (KaTeX, etc.)
             await new Promise(r => setTimeout(r, 500));
 
@@ -1159,6 +1194,9 @@ export async function exportToPdf(mdFilePath: string, config: Config, signal?: A
             // Write the base64-encoded PDF data to disk
             const pdfData = Buffer.from(result.data as string, 'base64');
             await fs.promises.writeFile(outputPath, pdfData);
+            if ((loaded.result as { value?: unknown } | undefined)?.value === false) {
+                void vscode.window.showWarningMessage(vscode.l10n.t('The PDF was exported, but some images or scripts did not finish loading within 60 seconds and may be missing.'));
+            }
         } finally {
             cdp.close();
         }
@@ -1430,27 +1468,7 @@ ${floatingToneRules('#nav-toolbar, #toc-sidebar, #find-host')}
 #toc-sidebar.open{display:block}
 html:has(>body.may-be-in-diff){scrollbar-color:transparent transparent!important}
 body.no-nav-buttons #nav-toolbar,body.no-nav-buttons #toc-sidebar{display:none}
-#toc-sidebar ul{list-style:none;margin:0;padding:0}
-#toc-sidebar li{position:relative;margin:0}
-#toc-sidebar li>ul{display:none}
-#toc-sidebar li.open>ul{display:block}
-#toc-sidebar .toc-toggle{position:absolute;top:0;left:8px;width:16px;height:22px;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0.8;z-index:1}
-#toc-sidebar .toc-toggle:hover{opacity:1}
-#toc-sidebar .toc-toggle::before{content:'';width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateX(-1px) rotate(-45deg)}
-#toc-sidebar li.open>.toc-toggle::before{transform:translateY(-1px) rotate(45deg)}
-#toc-sidebar a{position:relative;display:block;margin:0 4px;padding:0 8px;border-radius:4px;color:inherit;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#toc-sidebar a:hover{background:var(--vscode-list-hoverBackground,rgba(128,128,128,0.15));color:var(--vscode-list-hoverForeground,inherit)}
-#toc-sidebar a:focus:not(:focus-visible){outline:none}
-#toc-sidebar a.active::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:15px;border-radius:2px;background:color-mix(in srgb,currentColor 35%,transparent)}
-#toc-sidebar a{padding-left:22px}
-#toc-sidebar li ul .toc-toggle{left:20px}
-#toc-sidebar li ul a{padding-left:34px}
-#toc-sidebar li ul li ul .toc-toggle{left:32px}
-#toc-sidebar li ul li ul a{padding-left:46px}
-#toc-sidebar li ul li ul li ul .toc-toggle{left:44px}
-#toc-sidebar li ul li ul li ul a{padding-left:58px}
-#toc-sidebar li ul li ul li ul li ul .toc-toggle{left:56px}
-#toc-sidebar li ul li ul li ul li ul a{padding-left:70px}
+${tocTreeStyle('#toc-sidebar')}
   </style>` : ''}${scriptHtml ? '' : NO_SCRIPT_IN_PAGE_JUMP_STYLE}
 </head>
 <body${cspNonce ? ` class="preview${showNavButtons === false ? ' no-nav-buttons' : ''}${mayBeInDiff ? ' may-be-in-diff' : ''}"` : ''}${hideBodyInitially ? ' style="visibility:hidden"' : ''}>

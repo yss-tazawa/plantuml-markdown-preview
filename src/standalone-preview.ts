@@ -12,7 +12,7 @@
 import * as vscode from 'vscode';
 import { CONFIG_SECTION, type Config } from './config.js';
 import { VSCODE_THEME_KEYS, LIGHT_THEME_KEYS, DARK_THEME_KEYS, getThemeBgColor } from './exporter.js';
-import { getNonce, buildThemeItems, showThemeQuickPick, readSource, isLiveSourceUri, errorPage } from './utils.js';
+import { getNonce, buildThemeItems, showThemeQuickPick, readSource, isLiveSourceUri, errorPage, pathKey } from './utils.js';
 import { handleViewerMessage } from './export-handler.js';
 import type { AdoptedPanel, DiagramReadingView } from './reading-view.js';
 import { trackFindPanel } from './page-find-host.js';
@@ -212,7 +212,7 @@ export function createStandalonePreview(def: StandalonePreviewDef, adopted?: Ado
      */
     function updateIncludePaths(content: string): void {
         if (!lastConfig || !def.collectIncludePaths) { includePaths = new Set<string>(); return; }
-        includePaths = def.collectIncludePaths(content, lastConfig);
+        includePaths = new Set([...def.collectIncludePaths(content, lastConfig)].map(file => pathKey(file)));
     }
 
     // -- helpers -------------------------------------------------------------
@@ -450,7 +450,7 @@ export function createStandalonePreview(def: StandalonePreviewDef, adopted?: Ado
                     scheduleRender();
                     return;
                 }
-                if (includePaths.has(doc.uri.fsPath)) {
+                if (includePaths.has(pathKey(doc.uri.fsPath))) {
                     def.onIncludeFileSaved?.();
                     scheduleRender();
                 }

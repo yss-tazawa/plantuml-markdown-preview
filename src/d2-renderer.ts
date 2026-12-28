@@ -350,7 +350,7 @@ async function withD2Timeout<T>(work: Promise<T>): Promise<T> {
  * @param err - The error value thrown by D2 compile/render.
  * @returns Human-readable error message string.
  */
-function extractD2ErrorMessage(err: unknown): string {
+export function extractD2ErrorMessage(err: unknown): string {
     if (err == null) return 'Unknown D2 error';
     if (typeof err === 'string') return err;
 

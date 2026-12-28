@@ -75,6 +75,7 @@
   "Table of Contents": "Tabla de contenidos",
   "Exporting PDF...": "Exportando PDF...",
   "PDF exported: {0}": "PDF exportado: {0}",
+  "The PDF was exported, but some images or scripts did not finish loading within 60 seconds and may be missing.": "Se exportó el PDF, pero algunas imágenes o scripts no terminaron de cargarse en 60 segundos y es posible que falten.",
   "Open": "Abrir",
   "Chrome, Edge, or Chromium is required for PDF export. No supported browser was found.": "Se requiere Chrome, Edge o Chromium para exportar PDF. No se encontró ningún navegador compatible.",
   "The output file would overwrite the source file: {0}": "El archivo de salida sobrescribiría el archivo de origen: {0}",

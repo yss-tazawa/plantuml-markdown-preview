@@ -10,7 +10,7 @@ import * as vscode from 'vscode';
 import { PlantUMLCompletionProvider } from './plantuml-provider.js';
 import { MermaidCompletionProvider } from './mermaid-provider.js';
 import { D2CompletionProvider } from './d2-provider.js';
-import { DIAGRAM_FENCE_OPEN_RE, DIAGRAM_FENCE_CLOSE_RE } from '../utils.js';
+import { diagramFenceAt } from '../utils.js';
 import { MARKDOWN_LANGUAGE_IDS } from '../markdown-files.js';
 
 /**
@@ -87,13 +87,6 @@ class MarkdownCompletionRouter implements vscode.CompletionItemProvider {
      * @returns Language identifier string, or undefined if outside a diagram block.
      */
     private detectFencedLanguage(doc: vscode.TextDocument, line: number): string | undefined {
-        for (let i = line; i >= 0; i--) {
-            const text = doc.lineAt(i).text;
-            const open = text.match(DIAGRAM_FENCE_OPEN_RE);
-            if (open) return open[1].toLowerCase();
-            // Hit a closing fence -- outside any block (including cursor line itself)
-            if (DIAGRAM_FENCE_CLOSE_RE.test(text)) return undefined;
-        }
-        return undefined;
+        return diagramFenceAt(i => doc.lineAt(i).text, line)?.language;
     }
 }

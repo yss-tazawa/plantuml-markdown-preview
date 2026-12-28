@@ -2,7 +2,7 @@
   "name": "plantuml-markdown-preview",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.10.4",
+  "version": "0.10.5",
   "license": "MIT",
   "publisher": "yss-tazawa",
   "icon": "images/icon.png",
@@ -169,6 +169,7 @@
     "views": {
       "plantumlOutline": [
         {
+          "type": "webview",
           "id": "plantumlOutlineView",
           "name": "%view.outline.name%",
           "icon": "images/outline.svg",
@@ -1384,17 +1385,17 @@
         },
         {
           "command": "plantuml-markdown-preview.openPumlPreview",
-          "when": "resourceExtname == .puml || resourceExtname == .plantuml",
+          "when": "resourceExtname =~ /^\\.(puml|plantuml)$/i",
           "group": "plantuml-markdown-preview"
         },
         {
           "command": "plantuml-markdown-preview.openMermaidPreview",
-          "when": "resourceExtname == .mmd || resourceExtname == .mermaid",
+          "when": "resourceExtname =~ /^\\.(mmd|mermaid)$/i",
           "group": "plantuml-markdown-preview"
         },
         {
           "command": "plantuml-markdown-preview.openD2Preview",
-          "when": "resourceExtname == .d2",
+          "when": "resourceExtname =~ /^\\.(d2)$/i",
           "group": "plantuml-markdown-preview"
         },
         {

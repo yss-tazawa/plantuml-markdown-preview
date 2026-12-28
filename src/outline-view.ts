@@ -7,9 +7,10 @@
  *   source editor, the preview, a Reading View or a revision preview. In a diff of Reading Views it is
  *   the side that has the focus, the right one until a side is clicked
  * - A click on a heading moves what the outline shows: a source editor stays a source editor. The focus
- *   goes there too: in the outline, the clicked row would stay marked beside the heading being read
+ *   goes there too
  * - The pages send their headings and the one being read, and only after the outline was opened once
- * - The heading being read is selected; inside a closed branch it is the closed heading
+ * - The tree looks and works like the TOC of the preview (outline-page.ts): the heading being read has a bar on
+ *   its left; inside a closed branch it is the closed heading
  * - Closed branches are kept by file, so they stay closed when a tab switches between source and Reading View
  * - The side bar comes to the front only when the user opens the outline
  */
@@ -17,6 +18,7 @@ import path from 'path';
 import * as vscode from 'vscode';
 import type { SourceHeading } from './exporter.js';
 import { MARKDOWN_LANGUAGE_IDS } from './markdown-files.js';
+import { outlinePageHtml, outlineTreeHtml, type OutlineRow } from './outline-page.js';
 import { closeAfterRestart } from './secondary-side-bar.js';
 
 /** View id. */
@@ -94,30 +96,62 @@ let front: Outlined | null = null;
 let rightClicked: OutlinedPage | null = null;
 /** What the tree shows. */
 let shown: Outlined | null = null;
+/** The name above the tree. */
+let shownName = '';
+/** Number of the tree sent last: a click on an earlier one, still on its way, is not of the same rows. */
+let treeVersion = 0;
 /** Keys of the closed branches. */
 const closed = new Set<string>();
 /** Whether the outline was opened once: the headings are read from then on. */
 let enabled = false;
 let emptyTimer: ReturnType<typeof setTimeout> | undefined;
-let tree: vscode.TreeView<OutlineNode> | null = null;
+/** The page in the side bar, once it was shown. */
+let view: vscode.WebviewView | null = null;
+/** Workspace state; null before {@link registerOutlineView}. */
+let workspaceState: vscode.Memento | null = null;
 /** Finds the page of the other side of a diff. */
 let findOtherSide: (webview: vscode.Webview) => vscode.Webview | undefined = () => undefined;
 /** Reads the headings of a source. */
 let readHeadings: (source: string) => SourceHeading[] = () => [];
-const changed = new vscode.EventEmitter<void>();
-
-const provider: vscode.TreeDataProvider<OutlineNode> = {
-    onDidChangeTreeData: changed.event,
-    getChildren: node => (node ? node.children : shown?.roots ?? []),
-    getParent: node => node.parent,
-    getTreeItem: node => {
-        const { None, Expanded, Collapsed } = vscode.TreeItemCollapsibleState;
-        const item = new vscode.TreeItem(node.text, !node.children.length ? None : closed.has(node.key) ? Collapsed : Expanded);
-        item.id = node.key;
-        item.command = { command: 'plantuml-markdown-preview.goToOutlineHeading', title: '', arguments: [node.key] };
-        return item;
+/** Builds the page and follows it. */
+const provider: vscode.WebviewViewProvider = {
+    resolveWebviewView: resolved => {
+        view = resolved;
+        const { webview } = resolved;
+        webview.options = { enableScripts: true, localResourceRoots: [] };
+        const onVisibility = () => {
+            void workspaceState?.update(SHOWN_IN_SIDE_BAR_KEY, resolved.visible || undefined);
+            // A hidden page may not get the messages.
+            if (resolved.visible) postTree();
+        };
+        const listeners = [
+            webview.onDidReceiveMessage(handlePageMessage),
+            resolved.onDidChangeVisibility(onVisibility),
+            resolved.onDidDispose(() => {
+                listeners.forEach(listener => listener.dispose());
+                if (view === resolved) view = null;
+            }),
+        ];
+        webview.html = outlinePageHtml();
+        onVisibility();
     },
 };
+
+/** Handle a message of the page in the side bar. */
+function handlePageMessage(message: { type?: unknown; row?: unknown; version?: unknown } | null): void {
+    if (message?.type === 'ready') {
+        postTree();
+        return;
+    }
+    if (message?.version !== treeVersion) return;
+    const node = shown && allNodes(shown.roots)[Number(message.row)];
+    if (!shown || !node) return;
+    if (message.type === 'go') shown.goTo(node.id);
+    else if (message.type === 'toggle') {
+        if (!closed.delete(node.key)) closed.add(node.key);
+        postActive();
+    }
+}
 
 /** What the outline takes from the rest of the extension. */
 export interface OutlineHost {
@@ -138,23 +172,16 @@ export function registerOutlineView(state: vscode.Memento, host: OutlineHost): v
     findOtherSide = host.otherSide;
     readHeadings = host.readHeadings;
     closeAfterRestart(state, SHOWN_IN_SIDE_BAR_KEY);
-    const view = tree = vscode.window.createTreeView(OUTLINE_VIEW_ID, { treeDataProvider: provider });
-    showName();
+    workspaceState = state;
     editorActivated(vscode.window.activeTextEditor);
     return vscode.Disposable.from(
-        view,
-        view.onDidCollapseElement(({ element }) => { closed.add(element.key); }),
-        view.onDidExpandElement(({ element }) => { closed.delete(element.key); }),
-        view.onDidChangeVisibility(({ visible }) => {
-            void state.update(SHOWN_IN_SIDE_BAR_KEY, visible || undefined);
-            if (visible) selectActive();
-        }),
+        vscode.window.registerWebviewViewProvider(OUTLINE_VIEW_ID, provider),
         vscode.window.onDidChangeActiveTextEditor(editorActivated),
         vscode.window.onDidChangeVisibleTextEditors(forgetHiddenEditors),
         vscode.window.tabGroups.onDidChangeTabs(forgetHiddenEditors),
         vscode.window.onDidChangeTextEditorVisibleRanges(({ textEditor }) => {
             const source = editors.get(textEditor.document.uri.toString());
-            if (source?.editor === textEditor) editorScrolled(source);
+            if (source && shownEditor(source) === textEditor) editorScrolled(source);
         }),
         vscode.workspace.onDidChangeTextDocument(({ document }) => {
             const source = editors.get(document.uri.toString());
@@ -163,8 +190,7 @@ export function registerOutlineView(state: vscode.Memento, host: OutlineHost): v
             source.editTimer = setTimeout(() => readEditor(source), EDIT_WAIT_MS);
         }),
         vscode.commands.registerCommand('plantuml-markdown-preview.showOutline', showOutline),
-        vscode.commands.registerCommand('plantuml-markdown-preview.goToOutlineHeading', goToHeading),
-        { dispose: () => { tree = null; clearTimeout(emptyTimer); } },
+        { dispose: () => { view = null; clearTimeout(emptyTimer); } },
     );
 }
 
@@ -226,10 +252,10 @@ export async function releaseOutlineContext(): Promise<void> {
 }
 
 /** What the outline shows (for test hooks). */
-export function getOutline(): { message: string | undefined; headings: string[]; selected: string[]; visible: boolean } {
+export function getOutline(): { message: string; headings: string[]; selected: string[]; visible: boolean } {
     return {
-        message: tree?.message, visible: tree?.visible === true,
-        headings: shown?.headings.map(({ text }) => text) ?? [], selected: tree?.selection.map(({ text }) => text) ?? [],
+        message: note(), visible: view?.visible === true,
+        headings: shown?.headings.map(({ text }) => text) ?? [], selected: allNodes(shown?.roots ?? []).filter((_, row) => row === activeRow()).map(({ text }) => text),
     };
 }
 
@@ -250,7 +276,7 @@ function handleMessage(page: OutlinedPage, message: OutlineMessage | null): void
         update();
     } else if (message?.type === 'outlineActive' && typeof message.active === 'string') {
         page.active = message.active;
-        if (page === shown) selectActive();
+        if (page === shown) postActive();
     }
 }
 
@@ -295,6 +321,13 @@ function forgetHiddenEditors(): void {
     update();
 }
 
+/** The editor of a source: the one that was active last or, once that is closed, another one on screen with the same document. */
+function shownEditor(source: OutlinedEditor): vscode.TextEditor {
+    const visible = vscode.window.visibleTextEditors;
+    if (!visible.includes(source.editor)) source.editor = visible.find(e => e.document === source.editor.document) ?? source.editor;
+    return source.editor;
+}
+
 /** Read the headings of a source editor, once the outline was opened. */
 function readEditor(source: OutlinedEditor): void {
     if (!enabled) return;
@@ -306,12 +339,13 @@ function editorScrolled(source: OutlinedEditor): void {
     const active = currentHeading(source);
     if (active === source.active) return;
     source.active = active;
-    if (source === shown) selectActive();
+    if (source === shown) postActive();
 }
 
 /** Id of the heading being read in a source editor, chosen as in the pages: the one jumped to, the last one at the end of the document. */
 function currentHeading(source: OutlinedEditor): string | null {
-    const { editor: { visibleRanges, document }, lines, jump } = source;
+    const { visibleRanges, document } = shownEditor(source);
+    const { lines, jump } = source;
     if (!lines.length || !visibleRanges.length) return null;
     const top = visibleRanges[0].start.line;
     if (jump) {
@@ -329,7 +363,7 @@ async function jumpInEditor(source: OutlinedEditor | undefined, id: string): Pro
     const heading = source?.lines.find(h => h.id === id);
     if (!source || !heading) return;
     if (!source.visible()) source.editor = await vscode.window.showTextDocument(source.editor.document, { viewColumn: source.editor.viewColumn, preview: false });
-    const { editor } = source;
+    const editor = shownEditor(source);
     const at = new vscode.Position(Math.min(heading.line, editor.document.lineCount - 1), 0);
     source.jump = { id, time: Date.now(), top: -1 };
     editor.selection = new vscode.Selection(at, at);
@@ -345,9 +379,8 @@ function setHeadings(outlined: Outlined, headings: OutlineHeading[], active: str
     const file = outlined.file();
     if (file !== outlined.rootsFile || JSON.stringify(headings) !== JSON.stringify(outlined.headings)) {
         Object.assign(outlined, { headings, roots: buildTree(headings, file), rootsFile: file });
-        if (outlined === shown) changed.fire();
-    }
-    if (outlined === shown) selectActive();
+        if (outlined === shown) postTree();
+    } else if (outlined === shown) postActive();
 }
 
 function buildTree(headings: OutlineHeading[], file: string): OutlineNode[] {
@@ -379,32 +412,39 @@ function show(): void {
     // The left side of a diff only once it was clicked.
     const page = [...pages.values()].find(p => p === front);
     const next = (page?.isLeftSide && !page.hadFocus && otherSide(page)) || front;
-    if (next !== shown) {
-        shown = next;
-        changed.fire();
-        selectActive();
-    }
-    showName();
+    if (next === shown && (next?.name() ?? '') === shownName) return;
+    shown = next;
+    postTree();
 }
 
-/** Show the name of the file above the tree, or how to show the headings. */
-function showName(): void {
-    if (tree) tree.message = shown ? shown.name() : vscode.l10n.t('Right-click the text of a preview or Reading View and select Show Outline to show its headings here.');
+/** The name of the file, for the line above the tree, or how to show the headings. */
+function note(): string {
+    return shown ? shown.name() : vscode.l10n.t('Right-click the text of a preview or Reading View and select Show Outline to show its headings here.');
 }
 
 function allNodes(nodes: OutlineNode[]): OutlineNode[] {
     return nodes.flatMap(node => [node, ...allNodes(node.children)]);
 }
 
-/** Select the heading being read, or the closed heading it is under. */
-function selectActive(): void {
-    if (!tree?.visible || !shown) return;
-    const { active, roots } = shown;
-    let node = allNodes(roots).find(({ id }) => id === active) ?? null;
-    if (!node) return;
-    for (let parent = node.parent; parent; parent = parent.parent) if (closed.has(parent.key)) node = parent;
-    // A view that is hidden would come to the front. The tree may have changed again meanwhile.
-    void Promise.resolve(tree.reveal(node, { select: true, focus: false, expand: false })).catch(() => undefined);
+/** Row of the heading being read, or of the closed heading it is under; -1 for none. */
+function activeRow(): number {
+    if (!shown) return -1;
+    const nodes = allNodes(shown.roots);
+    let node = nodes.find(({ id }) => id === shown!.active) ?? null;
+    for (let parent = node?.parent ?? null; parent; parent = parent.parent) if (closed.has(parent.key)) node = parent;
+    return node ? nodes.indexOf(node) : -1;
+}
+
+/** Send the tree to the page, if there is one. */
+function postTree(): void {
+    shownName = shown?.name() ?? '';
+    const row = ({ text, key, children }: OutlineNode): OutlineRow => ({ text, closed: closed.has(key), children: children.map(row) });
+    void view?.webview.postMessage({ type: 'tree', version: ++treeVersion, note: note(), html: shown?.roots.length ? outlineTreeHtml(shown.roots.map(row)) : '', active: activeRow() });
+}
+
+/** Send the heading being read to the page. */
+function postActive(): void {
+    void view?.webview.postMessage({ type: 'active', active: activeRow() });
 }
 
 /**
@@ -429,9 +469,4 @@ async function showOutline(from?: object): Promise<void> {
     update();
     await vscode.commands.executeCommand('setContext', IN_SIDE_BAR_CONTEXT, true);
     await vscode.commands.executeCommand(`${OUTLINE_VIEW_ID}.focus`);
-}
-
-function goToHeading(key: string): void {
-    const node = shown && allNodes(shown.roots).find(n => n.key === key);
-    if (shown && node) shown.goTo(node.id);
 }

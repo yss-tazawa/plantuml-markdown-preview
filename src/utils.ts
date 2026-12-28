@@ -57,6 +57,29 @@ export function getNonce(): string {
 }
 
 /**
+ * Find the `@start` tag of PlantUML source. Lines before it, such as a comment, are not part of the diagram.
+ * PlantUML counts lines from a tag at the start of its line only.
+ *
+ * @param content - PlantUML source text.
+ * @returns Zero-based line of the tag, or -1 when there is none.
+ */
+export function startTagLine(content: string): number {
+    return content.split('\n').findIndex(line => line.startsWith('@start'));
+}
+
+/**
+ * Key to compare two file paths with. On Windows the case of the drive letter and the separators differ
+ * between a setting, an `!include` and `Uri.fsPath`.
+ *
+ * @param filePath - Absolute path.
+ * @param platform - Platform of the paths.
+ * @returns The key.
+ */
+export function pathKey(filePath: string, platform: NodeJS.Platform = process.platform): string {
+    return platform === 'win32' ? path.win32.normalize(filePath).toLowerCase() : filePath;
+}
+
+/**
  * Auto-wrap content with @startuml / @enduml if no @start tag is present.
  * Recognizes all PlantUML start tags (@startuml, @startmindmap, @startwbs, etc.).
  *
@@ -64,7 +87,7 @@ export function getNonce(): string {
  * @returns Content guaranteed to have @startuml/@enduml wrapper tags (if no @start tag was present).
  */
 export function ensureStartEndTags(content: string): string {
-    if (!content.startsWith('@start')) {
+    if (startTagLine(content) === -1) {
         return `@startuml\n${content}\n@enduml`;
     }
     return content;
@@ -96,12 +119,45 @@ export function errorPage(message: string): string {
 /**
  * Regex matching a Markdown fenced code block opener for diagram languages.
  * Captures the language identifier (plantuml, mermaid, d2), in the case it is written in.
- * Allows optional trailing text after the language (CommonMark info string).
+ * Allows a longer fence, a `~~~` fence, spaces before the language, and optional trailing text
+ * after it (CommonMark info string).
  */
-export const DIAGRAM_FENCE_OPEN_RE = /^\s*```(plantuml|mermaid|d2)(\s.*)?$/i;
+export const DIAGRAM_FENCE_OPEN_RE = /^\s*(?:`{3,}|~{3,})[ \t]*(plantuml|mermaid|d2)(\s.*)?$/i;
 
-/** Regex matching a Markdown fenced code block closing fence. */
-export const DIAGRAM_FENCE_CLOSE_RE = /^\s*```\s*$/;
+/** Regex matching a line of only a fence, which closes a block opened with the same character ({@link closesDiagramFence}). */
+const FENCE_LINE_RE = /^\s*(`{3,}|~{3,})\s*$/;
+
+/**
+ * Whether a line closes a diagram block: a fence of the character of the opening line, at least as long.
+ *
+ * @param text - The line.
+ * @param openText - The opening line that {@link DIAGRAM_FENCE_OPEN_RE} matches.
+ * @returns True for the closing line of the block.
+ */
+export function closesDiagramFence(text: string, openText: string): boolean {
+    const fence = text.match(FENCE_LINE_RE)?.[1];
+    const open = openText.match(/`{3,}|~{3,}/)?.[0];
+    return fence !== undefined && open !== undefined && fence[0] === open[0] && fence.length >= open.length;
+}
+
+/**
+ * Find the diagram block a line is in, searching upward for its opening line.
+ *
+ * @param lineAt - Returns the text of a line.
+ * @param line - Index of the line.
+ * @returns The language (lowercase) and the index of the opening line, or null outside a diagram
+ *   block and on its closing line.
+ */
+export function diagramFenceAt(lineAt: (index: number) => string, line: number): { language: string; line: number } | null {
+    const fences: string[] = [];
+    for (let i = line; i >= 0; i--) {
+        const text = lineAt(i);
+        const open = text.match(DIAGRAM_FENCE_OPEN_RE);
+        if (open) return fences.some(fence => closesDiagramFence(fence, text)) ? null : { language: open[1].toLowerCase(), line: i };
+        if (FENCE_LINE_RE.test(text)) fences.push(text);
+    }
+    return null;
+}
 
 /** Regex matching a PlantUML diagram with an `!include` directive. */
 export const INCLUDE_DIRECTIVE_RE = /^\s*!include(?:_once|_many|sub)?\s+/m;

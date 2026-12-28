@@ -30,6 +30,9 @@ const IMAGE_MIME: ReadonlyMap<string, string> = new Map([
 /** The attributes that name a file the page uses. Captures quote and value, or a value without quotes. */
 const FILE_ATTRIBUTE_RE = /(?<=[\s"'])(?:src|href|xlink:href|poster|data)=(?:(["'])(.*?)\1|([^\s"'>]+))/gi;
 
+/** The attributes that name several files, each with its size (`a.png 1x, b.png 2x`). Captures as above. */
+const FILE_LIST_ATTRIBUTE_RE = /(?<=[\s"'])(?:srcset|imagesrcset)=(?:(["'])(.*?)\1|([^\s"'>]+))/gis;
+
 /** File names tried for a name already taken in the images folder, the first one included. */
 const NAME_CANDIDATE_LIMIT = 100;
 
@@ -222,7 +225,10 @@ async function isFolderInUse(html: string, baseDirPath: string, workspaceFolder:
     if (!await folderExists(folder)) return false;
     const realFolder = await fs.promises.realpath(folder);
     if (isInside(await fs.promises.realpath(baseDirPath), realFolder)) return true;
-    const attributes = new Set([...html.matchAll(FILE_ATTRIBUTE_RE)].map(match => match[2] ?? match[3]!));
+    const attributes = new Set([
+        ...[...html.matchAll(FILE_ATTRIBUTE_RE)].map(match => match[2] ?? match[3]!),
+        ...[...html.matchAll(FILE_LIST_ATTRIBUTE_RE)].flatMap(match => (match[2] ?? match[3]!).split(',').map(item => item.trim().split(/\s+/)[0]!)),
+    ].filter(value => value !== ''));
     for (const filePath of [...attributes].flatMap(value => pathsOf(value, baseDirPath, workspaceFolder))) {
         // A path with nothing there has no real path; one that cannot be followed counts where it is.
         const realPath = await fs.promises.realpath(filePath).catch((err: NodeJS.ErrnoException) =>

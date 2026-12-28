@@ -8,7 +8,7 @@
  */
 import * as vscode from 'vscode';
 import { DiagramColorProvider, type DiagramLanguage } from './plantuml-color-provider.js';
-import { DIAGRAM_FENCE_OPEN_RE, DIAGRAM_FENCE_CLOSE_RE } from '../utils.js';
+import { DIAGRAM_FENCE_OPEN_RE, closesDiagramFence } from '../utils.js';
 import { MARKDOWN_LANGUAGE_IDS } from '../markdown-files.js';
 
 /**
@@ -54,6 +54,7 @@ class MarkdownColorRouter implements vscode.DocumentColorProvider {
     provideDocumentColors(doc: vscode.TextDocument): vscode.ColorInformation[] {
         const results: vscode.ColorInformation[] = [];
         let currentLang: DiagramLanguage | null = null;
+        let openText = '';
         let blockStart = 0;
 
         for (let i = 0; i < doc.lineCount; i++) {
@@ -63,9 +64,10 @@ class MarkdownColorRouter implements vscode.DocumentColorProvider {
                 const lang = open?.[1].toLowerCase();
                 if (lang === 'plantuml' || lang === 'mermaid' || lang === 'd2') {
                     currentLang = lang;
+                    openText = text;
                     blockStart = i + 1;
                 }
-            } else if (DIAGRAM_FENCE_CLOSE_RE.test(text)) {
+            } else if (closesDiagramFence(text, openText)) {
                 results.push(...this.getProvider(currentLang).scanLines(doc, blockStart, i));
                 currentLang = null;
             }

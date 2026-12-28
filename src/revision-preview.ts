@@ -301,7 +301,7 @@ function handlePageMessage(entry: RevisionPanel, message: PageMessage): void {
     } else if (entry.enableDiagramViewer && message.type === 'diagramCount') {
         closeStaleViewers(entry.id, message.count!);
     } else if (entry.enableDiagramViewer && message.type === 'saveDiagramContext') {
-        setPendingSaveDiagram(entry.id, makeTitle(entry.filePath, entry.revision), message.svg!, message.diagramIndex!, message.bgColor, message.diagramType, message.plantumlIndex, message.svgFile);
+        setPendingSaveDiagram(entry.id, makeTitle(entry.filePath, entry.revision), message.svg!, message.diagramIndex!, message.bgColor, message.diagramType, message.plantumlIndex, message.svgFile, entry.filePath);
     } else if (entry.enableDiagramViewer && message.type === 'exportDiagramFromPreview') {
         void handlePngFromPreview(message.data!);
     } else if (entry.enableDiagramViewer && message.type === 'copyDiagramFromPreview') {

@@ -35,7 +35,8 @@ export const STAGED_REVISION: Revision = { ref: ':0', label: 'Staged' };
 /** Run a git command in `cwd` and resolve its stdout. */
 function git(args: string[], cwd: string, maxBuffer = 1024 * 1024): Promise<string> {
     return new Promise((resolve, reject) => {
-        execFile('git', args, { cwd, timeout: GIT_TIMEOUT_MS, maxBuffer, encoding: 'utf8' },
+        // Windows runs a git.exe of the cwd before the one on PATH: git gets the folder as an option, and runs in that of VS Code.
+        execFile('git', ['-C', cwd, ...args], { cwd: path.dirname(process.execPath), timeout: GIT_TIMEOUT_MS, maxBuffer, encoding: 'utf8' },
             (err, stdout, stderr) => {
                 if (err) {
                     reject(new Error(stderr?.trim() || err.message));
@@ -105,7 +106,7 @@ export async function readFileAtRevision(filePath: string, revision: Revision): 
     } catch { /* file may not exist in the working tree; fall back to the given path */ }
     // git addresses blobs by repository-relative POSIX path, regardless of platform.
     const relative = path.relative(root, resolvedFile).split(path.sep).join('/');
-    if (relative.startsWith('..') || path.isAbsolute(relative)) return null;
+    if (relative === '..' || relative.startsWith('../') || path.isAbsolute(relative)) return null;
     try {
         return await git(['show', `${revision.ref}:${relative}`], root, MAX_BLOB_BYTES);
     } catch {

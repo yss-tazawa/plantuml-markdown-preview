@@ -7,6 +7,8 @@
  * before 1.106, or when the user asks for a new tab). Receives live SVG
  * updates when the editor content changes.
  */
+import os from 'os';
+import path from 'path';
 import * as vscode from 'vscode';
 import { getNonce, escapeHtml, CSS_COLOR_RE } from './utils.js';
 import { getPanZoomScript, DIAGRAM_TOOLBAR_STYLE } from './webview/pan-zoom-script.js';
@@ -63,12 +65,21 @@ const sideBarViewer = new DiagramViewerView({
     },
     onMessage(message) {
         const { diagram } = sideBarViewer;
-        void handleViewerMessage(message as ViewerMessage, null, diagram?.index ?? 1)
+        void handleViewerMessage(message as ViewerMessage, null, diagram?.index ?? 1, diagram?.owner)
             .catch(err => console.error('[diagram-viewer] message handler error:', err));
     },
     trackPage: (webview, requestFocus) => trackFindPage(webview, requestFocus),
     onVisibility: visible => { void workspaceState?.update(SHOWN_IN_SIDE_BAR_KEY, visible || undefined); },
 });
+
+/** Folder of the file each preview shows, by the id of the preview. */
+const folders = new Map<number, string>();
+
+/** The place a save dialog starts at: next to the file of the preview, or the workspace or home folder. */
+function defaultUri(owner: number | undefined, name: string): vscode.Uri {
+    const folder = (owner !== undefined && folders.get(owner)) || vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || os.homedir();
+    return vscode.Uri.file(path.join(folder, name));
+}
 
 /** Pending diagram data from a preview right-click (for Save/Copy as PNG/SVG and Open in Viewer). */
 let pendingSave: { owner: number; name: string; svg: string; diagramIndex: number; bgColor?: string; diagramType?: string; plantumlIndex?: number; svgFile?: string } | null = null;
@@ -141,7 +152,7 @@ export function openDiagramViewer(owner: number, svg: string, diagramIndex: numb
     // Disposed explicitly in onDidDispose below (not added to a shared disposable array).
     trackFindPanel(panel);
     const messageDisposable = panel.webview.onDidReceiveMessage((msg) => {
-        void handleViewerMessage(msg, entry, entry.index).catch(err => console.error('[diagram-viewer] message handler error:', err));
+        void handleViewerMessage(msg, entry, entry.index, entry.owner).catch(err => console.error('[diagram-viewer] message handler error:', err));
     });
     const disposeDisposable = panel.onDidDispose(() => {
         messageDisposable.dispose();
@@ -261,8 +272,10 @@ export function getDiagramViewers(): { owner: number; index: number; panel: vsco
  * @param diagramType - 'plantuml', 'mermaid', or 'd2'
  * @param plantumlIndex - 0-based index among PlantUML diagrams only (-1 if not PlantUML)
  * @param svgFile - The SVG element as XML, which Save as SVG writes: `svg` is HTML, whose `<br>` an XML reader rejects
+ * @param filePath - File the preview shows; a diagram is saved next to it by default
  */
-export function setPendingSaveDiagram(owner: number, name: string, svg: string, diagramIndex: number, bgColor?: string, diagramType?: string, plantumlIndex?: number, svgFile?: string): void {
+export function setPendingSaveDiagram(owner: number, name: string, svg: string, diagramIndex: number, bgColor?: string, diagramType?: string, plantumlIndex?: number, svgFile?: string, filePath?: string): void {
+    if (filePath) folders.set(owner, path.dirname(filePath));
     pendingSave = { owner, name, svg, diagramIndex, bgColor, diagramType, plantumlIndex, svgFile };
 }
 
@@ -445,7 +458,7 @@ export function diagramAction(action: 'save' | 'copy', format: 'png' | 'svg', pr
         vscode.window.showWarningMessage(vscode.l10n.t('No diagram selected. Right-click a diagram or open it in the Diagram Viewer first.'));
         return;
     }
-    const { svg, diagramIndex, svgFile } = pendingSave;
+    const { owner, svg, diagramIndex, svgFile } = pendingSave;
     // The diagram shows an error instead of an image.
     const svgMatch = svg.match(/<svg[\s\S]*<\/svg>/i);
     if (!svgMatch) {
@@ -455,7 +468,7 @@ export function diagramAction(action: 'save' | 'copy', format: 'png' | 'svg', pr
     }
 
     if (format === 'svg' && action === 'save') {
-        void saveSvgFile(svgFile ?? svgMatch[0], diagramIndex);
+        void saveSvgFile(owner, svgFile ?? svgMatch[0], diagramIndex);
     } else if (format === 'svg' && action === 'copy') {
         // SVG copy is normally handled via the webview clipboard API.
         // If we reach this fallback path, notify the user.
@@ -478,11 +491,12 @@ export function diagramAction(action: 'save' | 'copy', format: 'png' | 'svg', pr
 /**
  * Save an SVG to a file.
  *
+ * @param owner - Id of the preview the diagram belongs to.
  * @param svg - The SVG element's markup.
  * @param diagramIndex - 1-based diagram index for the default file name.
  */
-async function saveSvgFile(svg: string, diagramIndex: number): Promise<void> {
-    await saveDiagramFile(sanitizeSvgEntities(svg), vscode.Uri.file(`diagram-${diagramIndex}.svg`), 'svg');
+async function saveSvgFile(owner: number, svg: string, diagramIndex: number): Promise<void> {
+    await saveDiagramFile(sanitizeSvgEntities(svg), defaultUri(owner, `diagram-${diagramIndex}.svg`), 'svg');
     pendingSave = null;
 }
 
@@ -493,7 +507,7 @@ async function saveSvgFile(svg: string, diagramIndex: number): Promise<void> {
  */
 export async function handlePngFromPreview(data: string): Promise<void> {
     if (!pendingSave) return;
-    const { diagramIndex } = pendingSave;
+    const { owner, diagramIndex } = pendingSave;
     pendingSave = null;
     const bytes = decodePngDataUrl(data);
     // The preview could not make the image.
@@ -501,7 +515,7 @@ export async function handlePngFromPreview(data: string): Promise<void> {
         reportUnsavedImage('png');
         return;
     }
-    await saveDiagramFile(bytes, vscode.Uri.file(`diagram-${diagramIndex}.png`), 'png');
+    await saveDiagramFile(bytes, defaultUri(owner, `diagram-${diagramIndex}.png`), 'png');
 }
 
 /**
@@ -525,8 +539,9 @@ export function handleCopyResult(success: boolean): void {
  * @param msg - Message posted by the webview.
  * @param viewer - Panel whose webview posted the message; null for the side bar.
  * @param index - 1-based index of its diagram, which names a saved file.
+ * @param owner - Id of the preview the diagram belongs to.
  */
-async function handleViewerMessage(msg: ViewerMessage, viewer: ViewerEntry | null, index: number): Promise<void> {
+async function handleViewerMessage(msg: ViewerMessage, viewer: ViewerEntry | null, index: number, owner?: number): Promise<void> {
     if (msg.type === 'webviewReady') {
         // A page load: a webview recreated from its initial HTML (e.g. after a
         // move to another window) shows the first SVG, so re-send the latest one.
@@ -547,13 +562,13 @@ async function handleViewerMessage(msg: ViewerMessage, viewer: ViewerEntry | nul
     if (msg.type !== 'exportDiagramResult' || !msg.format) return;
     if (msg.format !== 'png' && msg.format !== 'svg') return;
     const format = msg.format;
-    const fileData = format === 'png' ? decodePngDataUrl(msg.data) : msg.data || null;
+    const fileData = format === 'png' ? decodePngDataUrl(msg.data) : msg.data ? sanitizeSvgEntities(msg.data) : null;
     if (!fileData) {
         reportUnsavedImage(format);
         return;
     }
     // The viewer that sent the image names the file.
-    await saveDiagramFile(fileData, vscode.Uri.file(`diagram-${index}.${format}`), format);
+    await saveDiagramFile(fileData, defaultUri(owner, `diagram-${index}.${format}`), format);
 }
 
 /** `webviewSection` of the page in the side bar, which tells its right-click commands from the others. */

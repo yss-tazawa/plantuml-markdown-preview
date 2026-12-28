@@ -8,9 +8,9 @@
  */
 import * as vscode from 'vscode';
 import { generateViewerHtml, scriptRoots, viewerScriptUri } from './diagram-viewer.js';
-import { renderD2ToSvg } from './d2-renderer.js';
+import { extractD2ErrorMessage, renderD2ToSvg } from './d2-renderer.js';
 import { D2_THEME_KEYS, D2_THEME_MAP, type Config } from './config.js';
-import { errorHtml, buildThemeItems } from './utils.js';
+import { errorHtml, escapeHtml, buildThemeItems } from './utils.js';
 import { createStandalonePreview, createDiagramReadingView, type StandalonePreview } from './standalone-preview.js';
 import type { AdoptedPanel, ReadingView } from './reading-view.js';
 
@@ -84,8 +84,7 @@ function createD2Preview(initialConfig: Config | null, adopted?: AdoptedPanel): 
         try {
             return await renderD2ToSvg(content, themeID, layout);
         } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            return errorHtml(msg);
+            return errorHtml(escapeHtml(extractD2ErrorMessage(err)));
         }
     }
 
@@ -110,7 +109,7 @@ function createD2Preview(initialConfig: Config | null, adopted?: AdoptedPanel): 
         },
 
         showError(panel, message, nonce) {
-            panel.webview.html = generateViewerHtml(errorHtml(message), nonce, undefined, { scriptUri: viewerScriptUri(panel.webview), standalone: true });
+            panel.webview.html = generateViewerHtml(errorHtml(escapeHtml(message)), nonce, undefined, { scriptUri: viewerScriptUri(panel.webview), standalone: true });
             return true;
         },
 

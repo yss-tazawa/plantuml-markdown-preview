@@ -8,6 +8,8 @@
  * Key behaviors:
  * - Opens the same links as the built-in Markdown preview: a path without a scheme and a `file:`
  *   URI open, other schemes are left to the webview, `#…` jumps in the page
+ * - A `file:` URI without `//` is a full path when `/` or a drive follows (`file:/x/a.md`), and
+ *   is taken from the folder of the file otherwise (`file:a.md`, like `a.md`)
  * - A path starting with `/` is taken from the workspace folder; `//host/…` and `\\host\…`
  *   never open, so no path on the network is looked up
  * - A path, or a `file:` URI, names the file as written, `?` and `#` included; when nothing is
@@ -129,12 +131,12 @@ function hasExtension(name: string): boolean {
  *   of the file, or the first one when the file is in none; undefined when no workspace is open.
  * @param env - Path functions of the platform.
  * @returns Where the link points, or null for one that is not opened (`//host/…`, `\\host\…`,
- *   a `file:` URI naming another host).
+ *   a `file:` URI naming another host or no path).
  */
 export function resolveLinkHref(href: string, sourcePath: string, workspaceFolder: string | undefined, env: LinkPathEnv): ResolvedLink | null {
     const resolve = (value: string): ResolvedLink | null => {
         if (!/^file:/i.test(href)) return resolveLocalPath(value, sourcePath, workspaceFolder, env);
-        const filePath = resolveFileUri(value, env.path);
+        const filePath = resolveFileUri(value, env.path.dirname(sourcePath), env.path);
         return filePath === null ? null : { kind: 'path', path: filePath };
     };
     const whole = resolve(href);
@@ -194,15 +196,16 @@ function pathStart(href: string): number {
  * Resolve a `file:` URI to a path on disk, keeping `?` and `#` in the name.
  *
  * @param href - The `file:` URI.
+ * @param baseDirPath - Folder a URI without `//`, `/` or a drive (`file:a.md`) is taken from.
  * @param p - Path functions of the platform.
- * @returns The path, or null for a URI naming another host.
+ * @returns The absolute path, or null for a URI naming another host or no path.
  */
-export function resolveFileUri(href: string, p: PlatformPath): string | null {
+export function resolveFileUri(href: string, baseDirPath: string, p: PlatformPath): string | null {
     const start = pathStart(href);
     const host = href.slice('file://'.length, start);
     if (host !== '' && host.toLowerCase() !== 'localhost') return null;
     const rest = href.slice(start);
-    if (rest.startsWith('//')) return null;
+    if (rest === '' || rest.startsWith('//')) return null;
     let decoded = decodeOrKeep(rest);
     if (decoded.startsWith('\\\\') || decoded.startsWith('//')) return null;
 
@@ -211,7 +214,7 @@ export function resolveFileUri(href: string, p: PlatformPath): string | null {
     const filePath = p.normalize(decoded);
     // On Windows, `/\host/share` and `\/host/share` normalize to `\\host\share`.
     if (p.sep === '\\' && filePath.startsWith('\\\\')) return null;
-    return filePath;
+    return p.isAbsolute(filePath) ? filePath : p.join(baseDirPath, filePath);
 }
 
 /**

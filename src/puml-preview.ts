@@ -12,9 +12,12 @@ import { renderToSvgAsync, listThemesAsync, prefetchThemes, extractIncludePaths,
 import { renderToSvgServer, clearServerCache } from './plantuml-server.js';
 import { getLocalServerUrl, waitForLocalServer, ensureLocalServerStarted, localServerUnavailableMessage } from './local-server.js';
 import { type Config } from './config.js';
-import { errorHtml, buildThemeItems } from './utils.js';
+import { errorHtml, escapeHtml, buildThemeItems } from './utils.js';
 import { createStandalonePreview, createDiagramReadingView, type StandalonePreview } from './standalone-preview.js';
 import type { AdoptedPanel, ReadingView } from './reading-view.js';
+
+/** Config keys a PlantUML diagram is rendered with, apart from the theme, which a preview can have of its own. */
+const PUML_RENDER_KEYS = ['mode', 'plantumlServerUrl', 'plantumlLocalServerPort', 'plantumlJarPath', 'javaPath', 'dotPath', 'plantumlIncludePath'] as const;
 
 /** A render handed to the standalone PlantUML preview's webview. */
 export interface PumlRender {
@@ -52,7 +55,7 @@ async function renderSvg(content: string, config: Config, signal?: AbortSignal):
         }
         return errorHtml(localServerUnavailableMessage(config));
     }
-    if (config.renderMode === 'server') {
+    if (config.renderMode === 'server' && config.plantumlServerUrl) {
         return renderToSvgServer(content, config, signal);
     }
     return renderToSvgAsync(content, config, signal);
@@ -125,7 +128,7 @@ function createPumlPreview(initialConfig: Config | null, adopted?: AdoptedPanel)
         },
 
         showError(panel, message, nonce) {
-            panel.webview.html = generateViewerHtml(errorHtml(message), nonce, undefined, { scriptUri: viewerScriptUri(panel.webview), standalone: true });
+            panel.webview.html = generateViewerHtml(errorHtml(escapeHtml(message)), nonce, undefined, { scriptUri: viewerScriptUri(panel.webview), standalone: true });
             return true;
         },
 
@@ -146,7 +149,7 @@ function createPumlPreview(initialConfig: Config | null, adopted?: AdoptedPanel)
         // Side-effect: updates lastPumlConfig so theme/config reads stay current.
         shouldReRenderOnConfigChange(prev, next) {
             lastPumlConfig = next;
-            return !localPlantumlTheme && prev.plantumlTheme !== next.plantumlTheme;
+            return PUML_RENDER_KEYS.some(key => prev[key] !== next[key]) || (!localPlantumlTheme && prev.plantumlTheme !== next.plantumlTheme);
         },
 
         onPanelCreated(config) {
