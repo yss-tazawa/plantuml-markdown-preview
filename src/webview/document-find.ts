@@ -58,9 +58,14 @@ function isExcluded(element: Element): boolean {
     return name === 'script' || name === 'style' || element.classList.contains('katex');
 }
 
+/** Text of a node as the page shows it: a line break in a paragraph is a space. The length stays the same. */
+function shownText(node: Text): string {
+    return node.parentElement?.closest('pre') ? node.data : node.data.replace(/[\t\n\r]/g, ' ');
+}
+
 /** Search the text of one block. */
 function findInBlock(nodes: Text[], pattern: RegExp, hits: Hit[]): void {
-    const text = nodes.map(node => node.data).join('');
+    const text = nodes.map(shownText).join('');
     if (!text) return;
     pattern.lastIndex = 0;
     // The node the search is in, and where it starts in the text.

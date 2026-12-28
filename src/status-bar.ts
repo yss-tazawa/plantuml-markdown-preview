@@ -93,7 +93,23 @@ export async function showModeQuickPick(): Promise<void> {
     });
 
     if (picked?.detail) {
-        const cfg = vscode.workspace.getConfiguration(CONFIG_SECTION);
-        await cfg.update('mode', picked.detail, vscode.ConfigurationTarget.Global);
+        await writeMode(picked.detail as Mode);
+    }
+}
+
+/**
+ * Write the mode setting, in the scope that currently decides it (a workspace value would
+ * hide a user value written underneath it).
+ *
+ * @param mode - Mode to write.
+ */
+export async function writeMode(mode: Mode): Promise<void> {
+    const cfg = vscode.workspace.getConfiguration(CONFIG_SECTION);
+    const target = cfg.inspect<Mode>('mode')?.workspaceValue !== undefined
+        ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+    try {
+        await cfg.update('mode', mode, target);
+    } catch (err) {
+        void vscode.window.showErrorMessage(vscode.l10n.t('[PlantUML Markdown Preview] {0}', (err as Error).message));
     }
 }

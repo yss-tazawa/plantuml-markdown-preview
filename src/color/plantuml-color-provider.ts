@@ -108,7 +108,8 @@ export class DiagramColorProvider implements vscode.DocumentColorProvider {
         const trimmed = line.trimStart();
         switch (this.language) {
             case 'plantuml': return trimmed.startsWith("'");
-            case 'mermaid':  return trimmed.startsWith('%%');
+            // `%%{init: …}%%` is a directive, where the colors of a theme are written
+            case 'mermaid':  return trimmed.startsWith('%%') && !trimmed.startsWith('%%{');
             case 'd2':       return /^#(\s|$)/.test(trimmed);
         }
     }

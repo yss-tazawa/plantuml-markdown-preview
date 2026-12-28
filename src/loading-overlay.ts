@@ -10,7 +10,7 @@
  */
 
 /** Element ID of the overlay. */
-export const LOADING_OVERLAY_ID = 'loading-overlay';
+export const LOADING_OVERLAY_ID = 'pmp:loading-overlay';
 
 /**
  * Build the overlay element.

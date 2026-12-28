@@ -8,7 +8,7 @@
  */
 import * as vscode from 'vscode';
 import type { KeywordContext } from './types.js';
-import { DIAGRAM_FENCE_OPEN_RE, DIAGRAM_FENCE_CLOSE_RE } from '../utils.js';
+import { diagramFenceAt } from '../utils.js';
 import { toCompletionItem } from './types.js';
 import { mermaidKeywords } from './mermaid-keywords.js';
 
@@ -32,7 +32,7 @@ export class MermaidCompletionProvider implements vscode.CompletionItemProvider 
         const blockStart = this.findBlockStart(doc, pos.line);
 
         // First content line -- diagram type declaration
-        if (this.isFirstContentLine(doc, pos.line, blockStart)) {
+        if (!/^\s*%/.test(before) && this.isFirstContentLine(doc, pos.line, blockStart)) {
             return this.getItems('diagram-type');
         }
 
@@ -45,7 +45,12 @@ export class MermaidCompletionProvider implements vscode.CompletionItemProvider 
         // Line start -- keywords for the current diagram type
         if (before.match(/^\s*\S*$/)) {
             const diagramType = this.detectDiagramType(doc, blockStart);
-            return this.getItems('line-start', undefined, undefined, diagramType);
+            // '%' is outside word boundaries, so set an explicit range
+            const prefixMatch = before.match(/^\s*(%\S*)$/);
+            const range = prefixMatch
+                ? new vscode.Range(pos.line, pos.character - prefixMatch[1].length, pos.line, pos.character)
+                : undefined;
+            return this.getItems('line-start', range, undefined, diagramType);
         }
 
         return undefined;
@@ -59,51 +64,57 @@ export class MermaidCompletionProvider implements vscode.CompletionItemProvider 
      * @returns Line number of the first content line in the block.
      */
     private findBlockStart(doc: vscode.TextDocument, line: number): number {
-        for (let i = line; i >= 0; i--) {
-            const text = doc.lineAt(i).text;
-            if (text.match(DIAGRAM_FENCE_OPEN_RE)?.[1].toLowerCase() === 'mermaid') return i + 1;
-            if (i < line && DIAGRAM_FENCE_CLOSE_RE.test(text)) return 0;
-        }
-        return 0;
+        const fence = diagramFenceAt(i => doc.lineAt(i).text, line);
+        return fence?.language === 'mermaid' ? fence.line + 1 : 0;
     }
 
     /**
-     * Detect the Mermaid diagram type from the first non-empty line after block start.
+     * Detect the Mermaid diagram type from the line that declares it.
      *
      * @param doc - The active text document.
      * @param blockStart - Line number of the first content line in the block.
      * @returns Diagram type identifier, or `undefined` if not detected.
      */
     private detectDiagramType(doc: vscode.TextDocument, blockStart: number): string | undefined {
-        for (let i = blockStart; i < Math.min(doc.lineCount, blockStart + 5); i++) {
-            const text = doc.lineAt(i).text.trim();
-            if (text) {
-                const match = text.match(
-                    /^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|gantt|pie|mindmap|timeline|gitGraph)/,
-                );
-                // Normalize v1 to v2 so keyword lookup works for both
-                const type = match?.[1];
-                return type === 'stateDiagram' ? 'stateDiagram-v2' : type;
-            }
-        }
-        return undefined;
+        const line = this.findDeclaration(doc, blockStart, doc.lineCount);
+        if (line === null) return undefined;
+        const match = doc.lineAt(line).text.trim().match(
+            /^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|gantt|pie|mindmap|timeline|gitGraph)/,
+        );
+        // Normalize v1 to v2 so keyword lookup works for both
+        const type = match?.[1];
+        return type === 'stateDiagram' ? 'stateDiagram-v2' : type;
     }
 
     /**
-     * Check whether the given line is the first non-empty line in the block.
+     * Find the line that declares the diagram type: the first one that is not empty, a comment
+     * (`%% …`) or part of a directive (`%%{init: …}%%`, which may take several lines).
+     *
+     * @param doc - The active text document.
+     * @param from - Line number of the first content line in the block.
+     * @param to - Line the search ends before.
+     * @returns Line number, or null when there is none.
+     */
+    private findDeclaration(doc: vscode.TextDocument, from: number, to: number): number | null {
+        let inDirective = false;
+        for (let i = from; i < to; i++) {
+            const text = doc.lineAt(i).text.trim();
+            if (inDirective || text.startsWith('%%{')) inDirective = !text.includes('}%%');
+            else if (text && !text.startsWith('%%')) return i;
+        }
+        return null;
+    }
+
+    /**
+     * Check whether the diagram type is still to be declared at the given line.
      *
      * @param doc - The active text document.
      * @param line - The current cursor line.
      * @param blockStart - Line number of the first content line in the block.
-     * @returns `true` if no non-empty lines exist between blockStart and line.
+     * @returns `true` if no line between blockStart and line declares it.
      */
     private isFirstContentLine(doc: vscode.TextDocument, line: number, blockStart: number): boolean {
-        for (let i = blockStart; i < line; i++) {
-            if (doc.lineAt(i).text.trim()) {
-                return false;
-            }
-        }
-        return true;
+        return this.findDeclaration(doc, blockStart, line) === null;
     }
 
     /**

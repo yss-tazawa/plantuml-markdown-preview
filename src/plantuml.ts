@@ -18,7 +18,7 @@ import * as vscode from 'vscode';
 import path from 'path';
 import type { ChildProcess } from 'child_process';
 import { existsSync } from 'fs';
-import { escapeHtml, ensureStartEndTags, errorHtml, LruCache, computeHash, resolveJavaCommand, spawnJava, spawnJavaSync } from './utils.js';
+import { escapeHtml, ensureStartEndTags, startTagLine, errorHtml, LruCache, computeHash, resolveJavaCommand, spawnJava, spawnJavaSync } from './utils.js';
 import type { Config } from './config.js';
 
 /** Resolved config paths with defaults applied. */
@@ -148,6 +148,8 @@ const activeChildren = new Set<ChildProcess>();
 
 /** LRU cache mapping SHA-256 hash -> SVG string. */
 const cache = new LruCache<string>(200);
+/** Raised when the caches are cleared: a render started before does not go into them. */
+let cacheGeneration = 0;
 
 /** Cache key for the last successful theme list fetch. Format: `jarPath + '\0' + javaPath`. */
 let themeCacheKey = '';
@@ -175,7 +177,8 @@ interface RenderContext {
     args: string[];
     content: string;
     trimmed: string;
-    tagsAdded: boolean;
+    /** Lines PlantUML counts before the source (its added tag); negative when the source has lines before its own. */
+    lineOffset: number;
     hash: string;
     includePath: string | undefined;
 }
@@ -202,7 +205,8 @@ function prepareRenderContext(pumlContent: string, config: Config): { ctx: Rende
     }
 
     const trimmed = pumlContent.trim();
-    const tagsAdded = !trimmed.startsWith('@start');
+    const startLine = startTagLine(trimmed);
+    const lineOffset = startLine === -1 ? 1 : -startLine;
     const content = ensureStartEndTags(trimmed);
     const includePath = resolveIncludePath(config);
     const hash = computeHash(content, jarPath, resolveJavaCommand(javaPath), dotPath, plantumlTheme, includePath ?? '');
@@ -215,7 +219,7 @@ function prepareRenderContext(pumlContent: string, config: Config): { ctx: Rende
         args.push('-theme', plantumlTheme);
     }
 
-    return { ctx: { javaPath, args, content, trimmed, tagsAdded, hash, includePath } };
+    return { ctx: { javaPath, args, content, trimmed, lineOffset, hash, includePath } };
 }
 
 /**
@@ -235,7 +239,7 @@ function prepareRenderContext(pumlContent: string, config: Config): { ctx: Rende
 export function renderToSvg(pumlContent: string, config: Config): string {
     const prepared = prepareRenderContext(pumlContent, config);
     if ('error' in prepared) return prepared.error;
-    const { javaPath, args, content, trimmed, tagsAdded, hash, includePath } = prepared.ctx;
+    const { javaPath, args, content, trimmed, lineOffset, hash, includePath } = prepared.ctx;
 
     const cached = cache.get(hash);
     if (cached !== undefined) return cached;
@@ -258,7 +262,7 @@ export function renderToSvg(pumlContent: string, config: Config): string {
     }
 
     if (result.status !== 0) {
-        return buildErrorMessage(result.stderr, trimmed, tagsAdded ? 1 : 0, result.status ?? -1);
+        return buildErrorMessage(result.stderr, trimmed, lineOffset, result.status ?? -1);
     }
 
     const svg = result.stdout;
@@ -281,13 +285,14 @@ export function renderToSvg(pumlContent: string, config: Config): string {
 export function renderToSvgAsync(pumlContent: string, config: Config, signal?: AbortSignal): Promise<string> {
     const prepared = prepareRenderContext(pumlContent, config);
     if ('error' in prepared) return Promise.resolve(prepared.error);
-    const { javaPath, args, content, trimmed, tagsAdded, hash, includePath } = prepared.ctx;
+    const { javaPath, args, content, trimmed, lineOffset, hash, includePath } = prepared.ctx;
 
     const cached = cache.get(hash);
     if (cached !== undefined) return Promise.resolve(cached);
 
     if (signal?.aborted) return Promise.resolve('');
 
+    const generation = cacheGeneration;
     return new Promise<string>((resolve) => {
         const child = spawnJava(javaPath, args, { stdio: ['pipe', 'pipe', 'pipe'], cwd: includePath });
         activeChildren.add(child);
@@ -332,12 +337,12 @@ export function renderToSvgAsync(pumlContent: string, config: Config, signal?: A
 
             if (code !== 0) {
                 const stderr = Buffer.concat(stderrBufs).toString('utf8');
-                settle(buildErrorMessage(stderr, trimmed, tagsAdded ? 1 : 0, code ?? -1));
+                settle(buildErrorMessage(stderr, trimmed, lineOffset, code ?? -1));
                 return;
             }
 
             const stdout = Buffer.concat(stdoutBufs).toString('utf8');
-            cache.set(hash, stdout);
+            if (generation === cacheGeneration) cache.set(hash, stdout);
             settle(stdout);
         });
 
@@ -631,6 +636,7 @@ async function renderBatchLocal(blocks: string[], config: Config, signal?: Abort
     // Dynamic timeout: 15s base + 5s per additional block, max 60s
     const timeout = Math.min(15000 + (uncached.length - 1) * 5000, 60000);
 
+    const generation = cacheGeneration;
     // Concatenate all blocks into single stdin payload
     const stdinPayload = uncached.map(b => b.content).join('\n');
 
@@ -653,7 +659,7 @@ async function renderBatchLocal(blocks: string[], config: Config, signal?: Abort
             if (isErrorSvg(svg)) {
                 errorIndices.push(i);
             } else {
-                cache.set(uncached[i].hash, svg);
+                if (generation === cacheGeneration) cache.set(uncached[i].hash, svg);
                 results.set(uncached[i].trimmed, svg);
             }
         }
@@ -697,7 +703,7 @@ export function renderAllLocal(blocks: string[], config: Config, signal?: AbortS
  *
  * @param stderr - Standard error output from the PlantUML process.
  * @param displayContent - Original PlantUML source (without auto-added tags).
- * @param lineOffset - Number of lines prepended by ensureStartEndTags (0 or 1).
+ * @param lineOffset - Lines PlantUML counts before the source: 1 for the tag ensureStartEndTags prepends, negative for lines before the source's own `@start` tag.
  * @param exitCode - Process exit code (used in fallback message).
  * @returns Styled HTML error div ready for Webview insertion.
  */
@@ -914,14 +920,10 @@ export function prefetchThemes(config: Pick<Config, 'plantumlJarPath' | 'javaPat
     });
 }
 
-/**
- * Clear all caches and kill any in-flight child processes.
- *
- * Called from deactivate() to release memory and stop background work
- * when the extension is unloaded.
- */
+/** Clear all caches, so that the next render draws every diagram again. Renders in progress go on. */
 export function clearCache(): void {
     cache.clear();
+    cacheGeneration++;
     themeCacheKey = '';
     themeCacheResult = null;
     themePendingKey = '';
@@ -930,7 +932,10 @@ export function clearCache(): void {
         themePendingChild.kill();
         themePendingChild = null;
     }
-    // Kill any in-flight render child processes (e.g. exportToHtml path)
+}
+
+/** Kill the render child processes in progress. Called from deactivate() when the extension is unloaded. */
+export function stopRenders(): void {
     for (const child of activeChildren) {
         child.kill('SIGTERM');
     }

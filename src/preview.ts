@@ -19,9 +19,9 @@ import { listThemesAsync, prefetchThemes, clearCache, resolveIncludePath, collec
 import { clearServerCache, renderToSvgServer } from './plantuml-server.js';
 import { getLocalServerUrl, isLocalServerRunning, handleServerEvent } from './local-server.js';
 import { scalePlantUmlSvg, scaleD2Svg } from './renderer.js';
-import { renderD2ToSvg } from './d2-renderer.js';
+import { extractD2ErrorMessage, renderD2ToSvg } from './d2-renderer.js';
 import { getScrollSyncScriptTag } from './scroll-sync.js';
-import { getNonce, INCLUDE_DIRECTIVE_RE, escapeHtml, errorHtml, errorPage, buildThemeItems, showThemeQuickPick, isLiveSourceUri, findLiveSourceDocument, rootFolderOf } from './utils.js';
+import { getNonce, INCLUDE_DIRECTIVE_RE, escapeHtml, errorHtml, errorPage, buildThemeItems, showThemeQuickPick, isLiveSourceUri, findLiveSourceDocument, rootFolderOf, pathKey } from './utils.js';
 import { fileNameWithoutExtension, isMarkdownFile } from './markdown-files.js';
 import { CONFIG_SECTION, MERMAID_THEME_KEYS, D2_THEME_KEYS, D2_THEME_MAP, type Config } from './config.js';
 import { updateDiagramViewer, closeStaleViewers, disposeViewersOf, releaseDiagramsOf, setPendingSaveDiagram, getPendingDiagramContext, handlePngFromPreview, handleCopyResult } from './diagram-viewer.js';
@@ -130,7 +130,7 @@ async function lookUpLinkPath(resolved: { path: string; atHash?: LinkPath }): Pr
 
 /**
  * Find where a link of a view points and how its target opens. A path starting with `/` while no
- * workspace is open shows an error instead. On macOS, a path starting with `/` that is not in the
+ * workspace is open shows an error instead. Except on Windows, a path starting with `/` that is not in the
  * workspace folder is looked up from the root of the disk.
  *
  * @param href - The link's `href`.
@@ -314,6 +314,10 @@ export class PreviewManager implements vscode.Disposable {
     private pageTextWidth: PreviewTextWidth = 'fixed';
     /** Whether the page was built with the navigation buttons shown. */
     private pageNavButtons = true;
+    /** Preview theme the page was built with. */
+    private pageTheme: string | undefined;
+    /** The render of the whole page in progress, or null; an edit of a diagram does not cut it short. */
+    private fullRenderController: AbortController | null = null;
     /** Folders of images that are outside the other resource roots. They stay until the panel
      *  closes, so switching documents does not reload the webview again. */
     private imageRoots: string[] = [];
@@ -394,7 +398,7 @@ export class PreviewManager implements vscode.Disposable {
     /** Collect all `!include` paths from PlantUML blocks and update the tracking set. */
     private updateIncludePaths(text: string): void {
         if (!this.lastConfig) { this.includePaths = new Set<string>(); return; }
-        this.includePaths = collectIncludePaths(this.readDiagrams(text).plantuml, this.lastConfig);
+        this.includePaths = new Set([...collectIncludePaths(this.readDiagrams(text).plantuml, this.lastConfig)].map(file => pathKey(file)));
     }
 
     /** Calculate the maximum scroll top-line for proportional mapping. */
@@ -650,7 +654,7 @@ export class PreviewManager implements vscode.Disposable {
                 return;
             }
 
-            if (this.includePaths.has(doc.uri.fsPath)) {
+            if (this.includePaths.has(pathKey(doc.uri.fsPath))) {
                 // Include file saved — clear caches and re-render main file
                 clearCache();
                 clearServerCache();
@@ -714,7 +718,7 @@ export class PreviewManager implements vscode.Disposable {
             } else if (this.enableDiagramViewer && message.type === 'diagramCount') {
                 closeStaleViewers(this.id, message.count);
             } else if (this.enableDiagramViewer && message.type === 'saveDiagramContext') {
-                setPendingSaveDiagram(this.id, path.basename(this.currentFilePath ?? ''), message.svg, message.diagramIndex, message.bgColor, message.diagramType, message.plantumlIndex, message.svgFile);
+                setPendingSaveDiagram(this.id, path.basename(this.currentFilePath ?? ''), message.svg, message.diagramIndex, message.bgColor, message.diagramType, message.plantumlIndex, message.svgFile, this.currentFilePath ?? undefined);
             } else if (this.enableDiagramViewer && message.type === 'exportDiagramFromPreview') {
                 void handlePngFromPreview(message.data);
             } else if (this.enableDiagramViewer && message.type === 'copyDiagramFromPreview') {
@@ -771,7 +775,12 @@ export class PreviewManager implements vscode.Disposable {
         if (this.panel && getPreviewTextWidth() !== this.pageTextWidth) postPreviewTextWidth(this.panel, true);
         // And for the navigation buttons.
         if (this.panel && getNavButtonsShown() !== this.pageNavButtons) postNavButtons(this.panel);
-        if (!this.webviewLoaded) { this.webviewLoaded = true; return; }
+        if (!this.webviewLoaded) {
+            this.webviewLoaded = true;
+            // And for the preview theme; the body update after a later load brings it.
+            if (this.lastConfig && this.lastConfig.previewTheme !== this.pageTheme) this.postTheme(this.lastConfig);
+            return;
+        }
         // A full rebuild is in progress, or deferred until the panel is shown
         // (pendingShowRender); the page it assigns brings the current state.
         if (!this.initialHtmlSet) return;
@@ -933,6 +942,8 @@ export class PreviewManager implements vscode.Disposable {
      */
     private async tryPatchDiagrams(text: string): Promise<boolean> {
         if (!this.panel || !this.lastConfig || !this.lastRenderedText) return false;
+        // A render of the whole page is in progress (a changed setting, a saved include file): it has more to show than the edit.
+        if (this.fullRenderController) return false;
 
         const newDiagrams = this.readDiagrams(text);
         const { plantuml: newPuml, mermaid: newMmd, d2: newD2 } = newDiagrams;
@@ -984,7 +995,7 @@ export class PreviewManager implements vscode.Disposable {
                     const localUrl = isLocalServerRunning() ? getLocalServerUrl() : null;
                     if (!localUrl) return false;
                     serverConfig = { ...this.lastConfig, plantumlServerUrl: localUrl };
-                } else if (this.lastConfig.renderMode === 'server') {
+                } else if (this.lastConfig.renderMode === 'server' && this.lastConfig.plantumlServerUrl) {
                     serverConfig = this.lastConfig;
                 }
                 // Collect changed block indices
@@ -1037,7 +1048,7 @@ export class PreviewManager implements vscode.Disposable {
                     if (msg.includes('returned no diagram')) {
                         // Incomplete input during editing — keep previous SVG
                     } else {
-                        d2Patches.push({ index: i, svg: errorHtml(escapeHtml(msg)) });
+                        d2Patches.push({ index: i, svg: errorHtml(escapeHtml(extractD2ErrorMessage(err))) });
                     }
                 }
             }
@@ -1091,11 +1102,14 @@ export class PreviewManager implements vscode.Disposable {
         // re-render with the correct position when the preview is shown again.
         if (!this.panel.visible) {
             this.pendingShowRender = true;
+            // A render in progress would show what this one replaces.
+            this.renderAbortController?.abort();
             return;
         }
         if (this.renderAbortController) this.renderAbortController.abort();
         const myController = new AbortController();
         this.renderAbortController = myController;
+        this.fullRenderController = myController;
         const signal = myController.signal;
 
         const mySeq = ++this.renderSeq;
@@ -1146,6 +1160,7 @@ export class PreviewManager implements vscode.Disposable {
                 // shows the overlay or the page replaces the "Rendering..." placeholder.
                 const startsLoading = (loading || this.pageToken === null) && this.readDiagrams(text).mermaid.length > 0;
                 const linkFragment = this.linkFragmentOfFile();
+                const previewTheme = this.lastConfig.previewTheme;
                 const renderOptions = {
                     sourceMap: true,
                     showFrontMatter: this.lastConfig.showFrontMatter,
@@ -1196,6 +1211,7 @@ export class PreviewManager implements vscode.Disposable {
                 this.pageZoom = renderOptions.previewZoom;
                 this.pageTextWidth = renderOptions.previewTextWidth;
                 this.pageNavButtons = renderOptions.showNavButtons;
+                this.pageTheme = previewTheme;
                 this.lastRenderedHtml = finalHtml;
                 this.initialHtmlSet = true;
                 this.initialHtmlHadMermaid = finalHtml.includes('__renderMermaid');
@@ -1292,6 +1308,7 @@ export class PreviewManager implements vscode.Disposable {
             if (this.renderAbortController === myController) {
                 this.renderAbortController = null;
             }
+            if (this.fullRenderController === myController) this.fullRenderController = null;
             if (!htmlReplaced && this.panel) {
                 void this.panel.webview.postMessage({ type: 'hideLoading' });
             }
@@ -1776,11 +1793,9 @@ export class PreviewManager implements vscode.Disposable {
         } else {
             const changed = this.changedRenderKeys(config, oldConfig);
 
-            if (changed.size === 1 && changed.has('previewTheme')) {
-                const css = getThemeCss(config.previewTheme || 'github-light');
-                this.lastPostedThemeCss = css;
-                void this.panel.webview.postMessage({ type: 'updateTheme', css });
-                return;
+            if (changed.has('previewTheme')) {
+                this.postTheme(config);
+                if (changed.size === 1) return;
             }
 
             if (changed.size === 0) return;
@@ -1833,6 +1848,17 @@ export class PreviewManager implements vscode.Disposable {
             if (text === null) return;
             this.renderPanelWithLoading(text);
         }).catch(err => this.outputChannel.appendLine(`[config update error] ${err}`));
+    }
+
+    /**
+     * Send the styles of the preview theme to the page.
+     *
+     * @param config - Configuration with the theme.
+     */
+    private postTheme(config: Config): void {
+        const css = getThemeCss(config.previewTheme || 'github-light');
+        this.lastPostedThemeCss = css;
+        void this.panel?.webview.postMessage({ type: 'updateTheme', css });
     }
 
     /** Show a theme QuickPick and apply the selected theme. */

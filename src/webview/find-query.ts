@@ -87,10 +87,12 @@ function hasNestedQuantifier(source: string): boolean {
         } else if (ch === '(') {
             quantified.push(false);
             branched.push(false);
+            // The "?" of "(?:", "(?=" and the like repeats nothing.
+            if (source[i + 1] === '?') i++;
         } else if (ch === ')') {
             const innerQuantified = quantified.pop() ?? false;
             const innerBranched = branched.pop() ?? false;
-            // "?" repeats at most once, so it does not multiply the ways to match.
+            // "?" after the group repeats it at most once, so it does not multiply the ways to match.
             const after = source[i + 1] ?? '';
             const repeated = after === '*' || after === '+' || after === '{';
             if (repeated && (innerQuantified || innerBranched)) return true;
@@ -98,7 +100,8 @@ function hasNestedQuantifier(source: string): boolean {
             if (repeated || innerQuantified || innerBranched) markGroup(quantified);
         } else if (ch === '|') {
             markGroup(branched);
-        } else if (ch === '*' || ch === '+' || ch === '{') {
+        } else if (ch === '*' || ch === '+' || ch === '{' || ch === '?') {
+            // Something that may be left out ("?") makes the length of the group vary, like a repetition.
             markGroup(quantified);
         }
     }

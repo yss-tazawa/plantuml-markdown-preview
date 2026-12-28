@@ -3,7 +3,7 @@
  * @description VS Code extension entry point.
  *
  * Responsibilities:
- * - Register commands: openPreview / exportHtml / exportHtmlAndOpen / exportHtmlWidth{640,768,960,1024,1200,1440}[AndOpen] / exportHtmlFitToWidthLeft[AndOpen] / exportHtmlWidth{640,768,960,1024,1200,1440}Left[AndOpen] / exportPdf / exportPdfAndOpen / openExportSettings / changeTheme / openDiagramViewer / saveDiagramAsPng / saveDiagramAsSvg / copyDiagramAsPng / exportAllDiagramsAsSvg / exportAllDiagramsAsPng / goToIncludeFile / openIncludeSource / reopenAsSource / reopenAsReadingView / toggleReadingView / showPreviewToSide / showPreview / reopenAsPreview / openDiagramInNewTab / openDiagramInNewWindow / openDiagramInSideBar / openDiagramViewerInNewTab / insertDiagram.* / showOutline / goToOutlineHeading / showFindBar / hideFindBar / findNextInPreview / findPreviousInPreview / showNavigationButtons / hideNavigationButtons
+ * - Register commands: openPreview / exportHtml / exportHtmlAndOpen / exportHtmlWidth{640,768,960,1024,1200,1440}[AndOpen] / exportHtmlFitToWidthLeft[AndOpen] / exportHtmlWidth{640,768,960,1024,1200,1440}Left[AndOpen] / exportPdf / exportPdfAndOpen / openExportSettings / changeTheme / openDiagramViewer / saveDiagramAsPng / saveDiagramAsSvg / copyDiagramAsPng / exportAllDiagramsAsSvg / exportAllDiagramsAsPng / goToIncludeFile / openIncludeSource / reopenAsSource / reopenAsReadingView / toggleReadingView / showPreviewToSide / showPreview / reopenAsPreview / openDiagramInNewTab / openDiagramInNewWindow / openDiagramInSideBar / openDiagramViewerInNewTab / insertDiagram.* / showOutline / showFindBar / hideFindBar / findNextInPreview / findPreviousInPreview / showNavigationButtons / hideNavigationButtons
  * - Register the Reading View custom editors (src/preview-editor.ts)
  * - Stand in for the built-in Markdown preview entries while useAsDefaultPreview is on (src/default-preview.ts)
  * - Read VS Code settings (getConfig)
@@ -17,7 +17,7 @@ import { existsSync } from 'fs';
 import { execFile } from 'child_process';
 import { exportToHtml, exportToPdf, clearMdCache, handleExportEvent, readSourceBlocks, readSourceDiagrams, readSourceHeadings } from './src/exporter.js';
 import { plantumlPlugin } from './src/renderer.js';
-import { clearCache, resolveIncludePath, extractIncludeFromLine, extractIncludePaths } from './src/plantuml.js';
+import { clearCache, stopRenders, resolveIncludePath, extractIncludeFromLine, extractIncludePaths } from './src/plantuml.js';
 import { clearServerCache } from './src/plantuml-server.js';
 import { checkJavaAvailability, checksJavaOnSettingsChange, announcesJavaPathChange, cancelRunningJavaChecks, javaCheckKeyChanged, notifyJavaUnavailable, setJavaCheckHandlers } from './src/java-check.js';
 import type { JavaCheckResult } from './src/java-check.js';
@@ -25,7 +25,7 @@ import { getShownGuidance } from './src/notify-once.js';
 import type { ShownGuidance } from './src/notify-once.js';
 import { prepareLocalServer, startLocalServer, stopLocalServer, restartLocalServer, setLocalServerOutputChannel, setOnServerStateChange, setConfigGetter, setLocalServerPidStore, cleanupStaleLocalServer, setJavaAvailabilityChecker, getLocalServerDiagnostics, handleServerEvent, setServerReadyTimeoutForTest } from './src/local-server.js';
 import type { LocalServerState, LocalServerDiagnostics } from './src/local-server.js';
-import { createStatusBarItem, updateStatusBar, showModeQuickPick, SELECT_MODE_COMMAND } from './src/status-bar.js';
+import { createStatusBarItem, updateStatusBar, showModeQuickPick, writeMode, SELECT_MODE_COMMAND } from './src/status-bar.js';
 import { initPreviewZoom, applyPreviewZoomSetting, getPreviewZoomStatus } from './src/preview-zoom.js';
 import { applyNavButtonsSetting } from './src/nav-buttons.js';
 import { initPreviewTextWidth, applyPreviewTextWidthSetting, getPreviewTextWidthStatus, getCurrentTextColumn } from './src/preview-text-width.js';
@@ -40,7 +40,7 @@ import { registerReadingViews, detectSwitchInPlace, canSwitchDiffInPlace, canSwi
 import { DIAGRAM_LINK_EXTENSIONS } from './src/link-open.js';
 import { registerDefaultPreview, syncBuiltinReplacement, releaseBuiltinReplacement, isReplacingBuiltin } from './src/default-preview.js';
 import { clearBrowserCache } from './src/browser-finder.js';
-import { exportAllDiagrams } from './src/bulk-export.js';
+import { exportAllDiagrams, queueExport } from './src/bulk-export.js';
 import {
     disposeAllViewers, diagramAction, openPendingDiagramViewer, getPendingDiagramContext, getDiagramViewers, registerDiagramViewerView, releaseDiagramViewerContext,
     openSideBarDiagramInNewTab, sideBarDiagramAction, getSideBarDiagram, SIDE_BAR_SECTION,
@@ -204,9 +204,10 @@ function showNoFileError(uri: vscode.Uri | undefined, message: string): void {
 /** PlantUML file extensions supported for standalone preview. */
 const PUML_EXTENSIONS = ['.puml', '.plantuml'];
 
-/** Check whether a file path matches any of the given extensions. */
+/** Check whether a file path matches any of the given extensions (case-insensitive). */
 function isDiagramFile(fsPath: string, extensions: readonly string[]): boolean {
-    return extensions.some(ext => fsPath.endsWith(ext));
+    const lower = fsPath.toLowerCase();
+    return extensions.some(ext => lower.endsWith(ext));
 }
 
 /**
@@ -378,7 +379,10 @@ function openInDefaultApp(filePath: string): void {
     }
     const cmd = process.platform === 'win32' ? 'explorer.exe'
         : process.platform === 'darwin' ? 'open' : 'xdg-open';
-    const child = execFile(cmd, [filePath], (err) => {
+    // explorer.exe splits a path at a comma unless it is quoted, and only a path with a space is quoted by Node.
+    const [args, options] = process.platform === 'win32'
+        ? [[`"${filePath}"`], { windowsVerbatimArguments: true }] : [[filePath], {}];
+    const child = execFile(cmd, args, options, (err) => {
         // explorer.exe returns exit code 1 on success; only show errors on non-Windows platforms
         if (err && process.platform !== 'win32') {
             vscode.window.showErrorMessage(vscode.l10n.t('Failed to open file: {0}', err.message));
@@ -424,8 +428,7 @@ async function promptSwitchToEasy(config: Config): Promise<void> {
         vscode.l10n.t('Cancel')
     );
     if (confirm === yesLabel) {
-        const cfg = vscode.workspace.getConfiguration(CONFIG_SECTION);
-        await cfg.update('mode', 'easy', vscode.ConfigurationTarget.Global);
+        await writeMode('easy');
     }
 }
 
@@ -1145,23 +1148,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
             vscode.window.showErrorMessage(vscode.l10n.t('Export failed: {0}', vscode.l10n.t('No diagrams found in this file.')));
             return;
         }
-        if (!revision && !view) {
-            try {
-                await previewManager.showLatest(filePath, getConfig());
-            } catch (err) {
-                if ((err as Error).message !== 'Aborted') {
-                    vscode.window.showErrorMessage(vscode.l10n.t('Export failed: {0}', (err as Error).message));
-                }
-                return;
-            }
-        }
-        const renderedText = revision ? revision.content : view ? view.getLastRenderedText() : previewManager.getLastRenderedText();
-        if (renderedText !== null) handleExportEvent(renderedText, getConfig());
         try {
-            const result = await vscode.window.withProgress(
-                { location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Exporting diagrams...'), cancellable: false },
-                () => exportAllDiagrams(panel, filePath, format)
-            );
+            const result = await queueExport(async () => {
+                if (!revision && !view) await previewManager.showLatest(filePath, getConfig());
+                const renderedText = revision ? revision.content : view ? view.getLastRenderedText() : previewManager.getLastRenderedText();
+                if (renderedText !== null) handleExportEvent(renderedText, getConfig());
+                return vscode.window.withProgress(
+                    { location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Exporting diagrams...'), cancellable: false },
+                    () => exportAllDiagrams(panel, filePath, format)
+                );
+            });
             const msg = result.failed > 0
                 ? vscode.l10n.t('Exported {0} diagrams ({1} failed): {2}', result.exported, result.failed, result.outputDir)
                 : vscode.l10n.t('Exported {0} diagrams: {1}', result.exported, result.outputDir);
@@ -1562,6 +1558,7 @@ export function deactivate(): Promise<void> {
     }
     stopLocalServer();
     clearCache();
+    stopRenders();
     clearServerCache();
     clearMdCache();
     clearBrowserCache();

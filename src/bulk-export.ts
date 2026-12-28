@@ -25,6 +25,21 @@ export interface BulkExportResult {
     failed: number;
 }
 
+/** Settles when the last export asked for ends. */
+let lastExport: Promise<unknown> = Promise.resolve();
+
+/**
+ * Run an export after those asked for before it: they share the preview, which shows the file of one at a time.
+ *
+ * @param run - Shows the file and exports its diagrams.
+ * @returns The result of `run`.
+ */
+export function queueExport<T>(run: () => Promise<T>): Promise<T> {
+    const result = lastExport.then(run);
+    lastExport = result.catch(() => { /* reported where the export was asked for */ });
+    return result;
+}
+
 /** Data for a single diagram returned from the webview. */
 export interface DiagramData {
     /** SVG markup (for svg format) or base64 PNG data URL (for png format). */

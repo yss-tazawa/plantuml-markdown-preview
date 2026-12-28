@@ -75,6 +75,7 @@
   "Table of Contents": "목차",
   "Exporting PDF...": "PDF 내보내는 중...",
   "PDF exported: {0}": "PDF 내보내기 완료: {0}",
+  "The PDF was exported, but some images or scripts did not finish loading within 60 seconds and may be missing.": "PDF를 내보냈지만 일부 이미지 또는 스크립트를 60초 이내에 모두 불러오지 못해 누락되었을 수 있습니다.",
   "Open": "열기",
   "Chrome, Edge, or Chromium is required for PDF export. No supported browser was found.": "PDF 내보내기에는 Chrome, Edge 또는 Chromium이 필요합니다. 지원되는 브라우저를 찾을 수 없습니다.",
   "The output file would overwrite the source file: {0}": "출력 파일이 원본 파일을 덮어쓰게 됩니다: {0}",
